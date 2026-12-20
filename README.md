@@ -20,7 +20,9 @@ Open http://localhost:3000.
     npm run typecheck
     npm run build
 
-Dependency installation and the build still need to be verified in an environment with access to the npm registry.
+The public foundation passed a TypeScript check and a production build using packages recovered from the local npm cache. The standard npm registry was unavailable in this environment.
+
+On Windows, if the required versions are already present in the npm cache, run `node scripts/bootstrap-windows-cache.cjs` from the project root as a local fallback. It uses the installed npm cache and Windows tar. A normal `npm install` is preferred when registry access is available. Generate and commit a package lock with the normal installation before team delivery.
 
 ## Planned work
 
