@@ -39,3 +39,24 @@ An optional AICIC-to-AJIC invitation must lead to a separate journal submission 
 The seven-day target is a development goal. Live launch depends on testing, approved policies, specialist assessment and available service capacity. The external service-fee target is $0. No paid services have been activated.
 
 The organization repository could not be cloned from this environment. This local foundation has the intended repository URL configured as its origin. Reconcile it with the organization repository before publishing any commits.
+
+
+## Role workspaces
+
+Open the public home page and choose **Explore sample workspaces**, or visit
+`/workspace/author`. The workspace selector opens the Author, Reviewer,
+Track Chair, Journal Editor and Administrator views.
+
+The design workspace supports sample submissions, screening, reviewer responses
+and structured reviews, Chair recommendations, human decisions, revision
+rounds, final-file records, profile edits, programme settings, deadlines,
+notification templates and CSV reports. Use the sample reviewer and track
+selectors to explore the corresponding work queues.
+
+Changes are saved in the browser's local storage. File selection records only
+a filename. The workspace does not provide live accounts, shared storage,
+email delivery or production submission handling. Use fictional information
+only. Production readiness remains a separate assessment.
+
+Run the workflow tests with `npm test`. The tests cover review targets,
+additional invitations and revision rounds.

@@ -12,6 +12,7 @@ export function Header() {
         <Link href="/">Home</Link>
         <Link href="/aicic">AICIC Conference</Link>
         <Link href="/ajic">AJIC Journal</Link>
+        <Link href="/workspace/author" className="workspace-entry">Explore sample workspaces →</Link>
       </nav>
     </div>
   </header>;
