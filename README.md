@@ -1,0 +1,39 @@
+# AbbaComms Scholarly Submission & Review Portal
+
+A shared application for AICIC conference papers and AJIC journal manuscripts. Each programme retains its own guidelines, review process and decisions.
+
+## Current foundation
+
+The public landing page, programme entry pages, responsive layout, approved colours and supplied AbbaComms and AICIC logos are in place. The research illustration is an original SVG. The AJIC wordmark is provisional pending an approved journal logo.
+
+This foundation does not yet accept submissions or provide live accounts, dashboards, reviews or decisions. Existing programme pages remain the source of current submission instructions.
+
+## Local development
+
+Use Node.js 20.9 or newer and npm.
+
+    npm install
+    npm run dev
+
+Open http://localhost:3000.
+
+    npm run typecheck
+    npm run build
+
+Dependency installation and the build still need to be verified in an environment with access to the npm registry.
+
+## Planned work
+
+1. Confirm programme policies and submission fields with the conference committee and journal team.
+2. Build author submissions and tracking, reviewer assignments and reviews.
+3. Build the conference Chair and journal editor workflows.
+4. Add human decisions, revisions, final files, notifications and administrative reporting.
+5. Test both journeys with fictional papers and assess launch readiness.
+
+An optional AICIC-to-AJIC invitation must lead to a separate journal submission and editorial decision. Conference acceptance does not guarantee journal publication or indexing.
+
+## Delivery constraints
+
+The seven-day target is a development goal. Live launch depends on testing, approved policies, specialist assessment and available service capacity. The external service-fee target is $0. No paid services have been activated.
+
+The organization repository could not be cloned from this environment. This local foundation has the intended repository URL configured as its origin. Reconcile it with the organization repository before publishing any commits.
