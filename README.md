@@ -6,7 +6,7 @@ A shared application for AICIC conference papers and AJIC journal manuscripts. E
 
 The public landing page, programme entry pages, responsive layout, approved colours and supplied AbbaComms and AICIC logos are in place. The research illustration is an original SVG. The AJIC wordmark is provisional pending an approved journal logo.
 
-This foundation does not yet accept submissions or provide live accounts, dashboards, reviews or decisions. Existing programme pages remain the source of current submission instructions.
+The role dashboards currently run as a local demonstration with fictional browser-local data; they do not provide live accounts, shared submissions, file storage or email delivery. Existing programme pages remain the source of current submission instructions.
 
 ## Local development
 
@@ -58,5 +58,13 @@ a filename. The workspace does not provide live accounts, shared storage,
 email delivery or production submission handling. Use fictional information
 only. Production readiness remains a separate assessment.
 
+## Backend foundation
+
+The first database migration and its setup notes are in [`supabase/README.md`](supabase/README.md). The migration has not been applied to a live project. Workflow writes remain intentionally disabled until server-side role checks and state-transition functions are implemented and tested. Use fictional records only until then.
+
 Run the workflow tests with `npm test`. The tests cover review targets,
 additional invitations and revision rounds.
+
+## Photography
+
+The landing page uses [Busy Diverse Colleagues Working with Documents](https://www.pexels.com/photo/busy-diverse-colleagues-working-with-documents-5273643/) by Monstera Production, available under the [Pexels license](https://www.pexels.com/license/). The people pictured are illustrative and are not presented as AbbaComms staff or participants.

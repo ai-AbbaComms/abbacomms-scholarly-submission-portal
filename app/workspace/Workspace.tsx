@@ -1,16 +1,21 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { criteria, dateLabel, decisions, initialData, roles, today, reviewStage, type Decision, type Paper, type Programme, type Role, type WorkspaceData } from "../../lib/workspace-data";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import AuthorSubmission from "./AuthorSubmission";
+import ReviewerPanel from "./ReviewerPanel";
+import EditorialPanel from "./EditorialPanel";
+import AdminOperations from "./AdminOperations";
+import { AdministrationAssignments, CommitteeDecision } from "./AdministrationActions";
+import { criteria, dateLabel, decisions, initialData, roles, today, reviewStage, recordAuthorFollowUp, authorProgress, respondToInvitation, recordReview, reviewDraftKey, restoreWorkspace, recordScreening, inviteReviewer, recordAcademicDecision, recordCommitteeDecision, deadlineReference, type Decision, type Paper, type Programme, type Role, type WorkspaceData } from "../../lib/workspace-data";
 import "./workspace.css";
 
 const navigation: Record<Role,string[]> = {
  author:["Overview","Submissions","New submission","Activity","Profile"],
- reviewer:["Overview","Assignments","Review history","Profile"],
+ reviewer:["Overview","Invitations","Assignments","Review history","Profile"],
  chair:["Overview","Track submissions","Reviewer assignments","Recommendations","Profile"],
  editor:["Overview","Editorial queue","Reviewer assignments","Decisions","Profile"],
- admin:["Overview","Submissions","People","Programmes","Deadlines","Review policies","Notifications","Reports","Activity","Profile"]
+ admin:["Overview","Submissions","Reviewer assignments","People","Programmes","Deadlines","Review policies","Notifications","Reports","Activity","Profile"]
 };
 const storageKey="abbacomms-workspace-example-v1";
 const paths:Record<string,string>={
@@ -44,14 +49,16 @@ export default function Workspace({role}:{role:Role}) {
  const router=useRouter();
  const [data,setData]=useState<WorkspaceData>(initialData);
  const [loaded,setLoaded]=useState(false);
+ const [menuOpen,setMenuOpen]=useState(false);
  const [view,setView]=useState("Overview");
  const [selected,setSelected]=useState<string|null>(null);
+ const [receipt,setReceipt]=useState<string|null>(null);
  const [persona,setPersona]=useState("Reviewer B");
  const [chairTrack,setChairTrack]=useState("Digital Inclusion");
  const [filter,setFilter]=useState("All programmes");
  const [notice,setNotice]=useState("");
  const [search,setSearch]=useState("");
- useEffect(()=>{try {const raw=localStorage.getItem(storageKey);if(raw)setData({...initialData(),...JSON.parse(raw)} as WorkspaceData);}catch{} setLoaded(true);},[]);
+ useEffect(()=>{try {const raw=localStorage.getItem(storageKey);if(raw)setData(restoreWorkspace(JSON.parse(raw) as Partial<WorkspaceData>));}catch{} setLoaded(true);},[]);
  useEffect(()=>{if(loaded) {try{localStorage.setItem(storageKey,JSON.stringify(data));}catch{}}},[data,loaded]);
  const roleInfo=roles.find(r=>r.id===role)!;
  const visible=useMemo(()=>data.papers.filter(p=>{
@@ -63,24 +70,23 @@ export default function Workspace({role}:{role:Role}) {
  const paper=visible.find(p=>p.id===selected);
  const filtered=visible.filter(p=>(filter==="All programmes"||p.programme===filter)&&(p.title+" "+p.id).toLowerCase().includes(search.toLowerCase()));
  function updatePaper(id:string,event:string,change:(p:Paper)=>Paper) {
-  setData(d=>({...d,papers:d.papers.map(p=>p.id===id?{...change(p),updated:today(),history:[...p.history,event]}:p),activity:[event+" · "+id,...d.activity]}));
+  setData(d=>({...d,papers:d.papers.map(p=>p.id===id?{...change(p),updated:today(),history:[...p.history,event]}:p),activity:[event+" · "+id,...d.activity],adminEvents:role==="admin"?[{at:new Date().toISOString(),action:event,reference:id},...d.adminEvents]:d.adminEvents}));
   setNotice(event);
  }
- function go(v:string) {setView(v);setSelected(null);setNotice("");setSearch("");setFilter("All programmes");}
- function open(id:string) {setSelected(id);setNotice("");}
- function createPaper(e:FormEvent<HTMLFormElement>) {
-  e.preventDefault();const f=new FormData(e.currentTarget);
+ function go(v:string) {setReceipt(null);setMenuOpen(false);setView(v);setSelected(null);setNotice("");setSearch("");setFilter("All programmes");}
+ function open(id:string) {setReceipt(null);setSelected(id);setNotice("");}
+ function createPaper(f:FormData) {
   const programme=f.get("programme") as Programme;const file=f.get("file") as File;
   const prefix=programme==="AICIC"?"AICIC27-":"AJIC-";
   let number=50+data.papers.length;
   while(data.papers.some(p=>p.id===prefix+String(number).padStart(4,"0")))number++;
   const id=prefix+String(number).padStart(4,"0");
-  const p:Paper={id,title:String(f.get("title")).trim(),programme,category:String(f.get("category")),track:String(f.get("track")),abstract:String(f.get("abstract")),keywords:String(f.get("keywords")),coauthors:String(f.get("coauthors")),author:data.profiles.author.name,stage:"Screening",updated:today(),deadline:data.deadlines[programme],manuscript:file.name,versions:[file.name],assignments:[],reviews:[],history:["Submission received"]};
+  const p:Paper={id,title:String(f.get("title")).trim(),programme,category:String(f.get("category")),track:String(f.get("track")),abstract:String(f.get("abstract")),keywords:String(f.get("keywords")),coauthors:String(f.get("coauthors")),author:data.profiles.author.name,contactEmail:String(f.get("email")),wordCount:Number(f.get("wordCount")),stage:"Screening",updated:today(),deadline:data.deadlines[programme],manuscript:file.name,versions:[file.name],assignments:[],reviews:[],history:["Submission received"]};
   setData(d=>({...d,papers:[p,...d.papers],activity:["Submission received · "+id,...d.activity]}));
-  setView("Submissions");setSelected(id);setNotice("Submission recorded in the sample workspace.");
+  setView("Submissions");setSelected(id);setReceipt(id);setNotice("");
  }
- function exportReport() {
-  const rows=[["Reference","Programme","Title","Stage"],...data.papers.map(p=>[p.id,p.programme,p.title,p.stage])];
+ function exportReport(papers:Paper[]=data.papers) {
+  const rows=[["Reference","Programme","Title","Stage"],...papers.map(p=>[p.id,p.programme,p.title,p.stage])];
   const csv=rows.map(r=>r.map(v=>'"'+v.replaceAll('"','""')+'"').join(",")).join("\n");
   const url=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));const a=document.createElement("a");a.href=url;a.download="sample-submission-report.csv";a.click();URL.revokeObjectURL(url);
  }
@@ -93,84 +99,68 @@ export default function Workspace({role}:{role:Role}) {
   const manage=role==="chair"||role==="editor";
   return <><button className="ws-back" onClick={()=>{setSelected(null);setNotice("");}}>← Back to {view.toLowerCase()}</button>
    <Panel title={p.title} subtitle={p.id+" · "+p.programme+" · "+p.category}>
-    <div className="ws-detail-meta"><Badge>{p.stage}</Badge><span>Track · {p.track}</span><span>Updated · {dateLabel(p.updated)}</span><span>Deadline · {dateLabel(p.deadline)} · 17:00 WAT / 16:00 UTC</span></div>
+    <div className="ws-detail-meta"><Badge>{p.stage}</Badge><span>Track · {p.track}</span><span>Updated · {dateLabel(p.updated)}</span><span>Deadline · {dateLabel(p.deadline)} · {data.deadlineTimes[p.programme]} WAT / {deadlineReference(p.deadline,data.deadlineTimes[p.programme]).utc} UTC</span></div>
+    {role==="author"&&<div className="author-progress"><h3>Submission progress</h3><ol>{authorProgress(p.stage).map(step=><li className={step.state} key={step.label}><span aria-hidden="true"/>{step.label}<small>{step.state==="done"?"Complete":step.state==="current"?"Current":"Upcoming"}</small></li>)}</ol></div>}
     <h3>Abstract</h3><p>{p.abstract}</p><p className="ws-muted">Keywords · {p.keywords}</p>
+    {role==="reviewer"&&p.sampleText&&<div className="ws-callout"><strong>Fictional manuscript excerpt</strong><p>{p.sampleText}</p></div>}
     <div className="ws-file"><Icon name="Submissions"/><div><strong>{p.manuscript}</strong><small>Sample file record · {p.versions.length} version(s)</small></div></div>
     {p.decisionMessage&&role==="author"&&<div className="ws-callout"><strong>{p.stage==="Corrections requested"?"Screening feedback":"Decision"} · {p.decision||p.stage}</strong><p>{p.decisionMessage}</p></div>}
    </Panel>
+   {role==="author"&&p.decision&&p.reviews.length>0&&<Panel title="Feedback for the author" subtitle="Comments shared for this decision.">
+    {p.reviews.filter(r=>r.authorComments.trim()&&(r.round||1)===(p.round||1)).map((r,i)=><div className="ws-callout" key={i}><strong>Review feedback {i+1}</strong><p>{r.authorComments}</p></div>)}
+   </Panel>}
    {role==="author"&&p.decision&&<Panel title="Decision response" subtitle="Record a response to the latest decision.">
     <form onSubmit={e=>{e.preventDefault();const response=String(new FormData(e.currentTarget).get("response"));updatePaper(p.id,"Author response recorded",q=>({...q,response}));}}>
      <Field label="Your response"><textarea name="response" required defaultValue={p.response||""}/></Field><Action type="submit" secondary>Save response</Action>
     </form>
    </Panel>}
    {role==="author"&&["Corrections requested","Revision requested","Accepted"].includes(p.stage)&&<Panel title={p.stage==="Accepted"?"Submit final files":p.stage==="Corrections requested"?"Correct submission":"Respond to decision"} subtitle="Record a response and select a file for the sample record.">
-    <form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);const file=(f.get("file") as File).name;updatePaper(p.id,p.stage==="Accepted"?"Final file recorded":"Revision submitted",q=>({...q,response:String(f.get("response")),stage:p.stage==="Accepted"?"Final files received":p.stage==="Corrections requested"?"Screening":"In review",finalFile:p.stage==="Accepted"?file:q.finalFile,manuscript:p.stage==="Accepted"?q.manuscript:file,versions:p.stage==="Accepted"?q.versions:[...q.versions,file],round:p.stage==="Revision requested"?(q.round||1)+1:q.round,decision:p.stage==="Accepted"?q.decision:undefined,decisionMessage:p.stage==="Accepted"?q.decisionMessage:undefined}));}}>
+    <form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);const file=(f.get("file") as File).name;const response=String(f.get("response"));if(!file||!response.trim())return;updatePaper(p.id,p.stage==="Accepted"?"Final file recorded":p.stage==="Corrections requested"?"Correction submitted":"Revision submitted",q=>recordAuthorFollowUp(q,response,file,today()));}}>
      <Field label="Response"><textarea name="response" required placeholder="Describe the changes or final materials."/></Field>
      <Field label="Manuscript file"><input name="file" type="file" required accept=".doc,.docx,.pdf"/></Field>
-     <Action type="submit">{p.stage==="Accepted"?"Record final file":"Submit revision"}</Action>
+     <Action type="submit">{p.stage==="Accepted"?"Record final file":p.stage==="Corrections requested"?"Submit correction":"Submit revision"}</Action>
     </form>
    </Panel>}
-   {role==="reviewer"&&assignment&&<Panel title="Assignment response" subtitle={"Responding as "+persona}>
-    <Badge>{assignment.response}</Badge>
-    {assignment.response==="Invited"&&<form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);const response=f.get("response") as "Accepted"|"Declined"|"Conflict";updatePaper(p.id,"Assignment "+response.toLowerCase(),q=>{const next={...q,assignments:q.assignments.map(a=>a.reviewer===persona?{...a,response,conflictNote:String(f.get("note"))}:a)};return {...next,stage:q.stage==="In review"?reviewStage(next,data.policies[q.programme].target):q.stage};});}}>
-     <Field label="Declaration"><select name="response" defaultValue="Accepted"><option value="Accepted">Accept · no known conflict</option><option value="Declined">Decline assignment</option><option value="Conflict">Declare a conflict</option></select></Field>
-     <Field label="Note to Chair or Editor"><textarea name="note" placeholder="Add context if needed."/></Field><Action type="submit">Record response</Action>
-    </form>}
-    {assignment.response==="Accepted"&&!p.reviews.some(r=>r.reviewer===persona&&(r.round||1)===(p.round||1))&&<form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);const review={reviewer:persona,scores:data.policies[p.programme].criteria.split(",").map(c=>Number(f.get(c.trim()))),authorComments:String(f.get("authorComments")),chairComments:String(f.get("chairComments")),recommendation:f.get("recommendation") as Decision,submitted:today(),round:p.round||1,criteriaLabels:data.policies[p.programme].criteria.split(",").map(x=>x.trim()).filter(Boolean)};updatePaper(p.id,"Review submitted by "+persona,q=>{const next={...q,reviews:[...q.reviews,review]};return {...next,stage:reviewStage(next,data.policies[q.programme].target)};});}}>
-     <h3>Structured review</h3><div className="ws-score-grid">{data.policies[p.programme].criteria.split(",").map(x=>x.trim()).filter(Boolean).map(c=><Field key={c} label={c}><select name={c} defaultValue="3">{[1,2,3,4,5].map(n=><option key={n}>{n}</option>)}</select></Field>)}</div>
-     <Field label="Comments for author"><textarea name="authorComments" required/></Field><Field label="Confidential comments for Chair or Editor"><textarea name="chairComments"/></Field>
-     <Field label="Recommendation"><select name="recommendation">{decisions.map(d=><option key={d}>{d}</option>)}</select></Field><Action type="submit">Submit review</Action>
-    </form>}
-    {p.reviews.filter(r=>r.reviewer===persona).map(r=><div className="ws-callout" key={r.reviewer}><strong>Round {r.round||1} · {r.recommendation}</strong><p>{r.authorComments}</p></div>)}
+   {role==="author"&&p.finalFile&&<Panel title="Final files"><div className="ws-file"><Icon name="Submissions"/><div><strong>{p.finalFile}</strong><small>Sample final-file record</small></div></div></Panel>}
+   {role==="author"&&!!p.authorResponses?.length&&<Panel title="Responses and file history">
+    {p.authorResponses.map((r,i)=><div className="ws-callout" key={i}><strong>{r.kind} · {dateLabel(r.recorded)}</strong><p>{r.message}</p><small>{r.file}</small></div>)}
    </Panel>}
-   {manage&&<Panel title={role==="chair"?"Track review actions":"Editorial actions"} subtitle="Record the next academic step for this manuscript.">
-    {p.stage==="Screening"&&<form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);const outcome=String(f.get("outcome"));const note=String(f.get("note"));updatePaper(p.id,"Screening: "+outcome+(note?" · "+note:""),q=>({...q,stage:outcome==="Complete and in scope"?"In review":"Corrections requested",decisionMessage:note}));}}>
-     <Field label="Completeness and scope"><select name="outcome"><option>Complete and in scope</option><option>Return for correction</option><option>Clarify scope with author</option></select></Field>
-     <Field label="Screening notes"><textarea name="note" placeholder="Explain any corrections required."/></Field><Action type="submit">Record screening</Action>
-    </form>}
-    {["In review","Recommendation"].includes(p.stage)&&<form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);const reviewer=String(f.get("reviewer"));updatePaper(p.id,"Reviewer invited: "+reviewer,q=>({...q,stage:q.stage==="Recommendation"?"In review":q.stage,assignments:[...q.assignments.filter(a=>a.reviewer!==reviewer),{reviewer,response:"Invited"}]}));}}>
-     <Field label="Assign reviewer"><select name="reviewer" required defaultValue=""><option value="" disabled>Select a reviewer</option>{data.people.filter(person=>person.role==="reviewer"&&!p.assignments.some(a=>a.reviewer===person.name&&["Invited","Accepted"].includes(a.response))).map(person=><option key={person.id}>{person.name}</option>)}</select></Field>
-     <Action type="submit" secondary>Record invitation</Action>
-    </form>}
-    {p.assignments.length>0&&<><h3>Assignments</h3>{p.assignments.map((a,i)=><div className="ws-inline" key={i}><span>{a.reviewer}</span><Badge>{a.response}</Badge></div>)}</>}
-    {p.reviews.length>0&&<><h3>Review summaries</h3>{p.reviews.map(r=><div className="ws-callout" key={r.reviewer}><strong>{r.reviewer} · Round {r.round||1} · {r.recommendation}</strong><p>{r.authorComments}</p>{r.chairComments&&<p className="ws-muted">Editorial note · {r.chairComments}</p>}
-     <p className="ws-muted">{r.scores.map((v,i)=>(r.criteriaLabels?.[i]||criteria[i]||"Criterion")+" "+v+"/5").join(" · ")}</p></div>)}</>}
-    {p.stage==="Recommendation"&&<form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);const rec=String(f.get("recommendation"));updatePaper(p.id,role==="chair"?"Chair recommendation recorded":"Editorial decision recorded",q=>role==="chair"?{...q,recommendation:rec,rationale:String(f.get("rationale")),stage:"Decision recorded"}:{...q,decision:rec as Decision,decisionMessage:String(f.get("rationale")),decisionHistory:[...(q.decisionHistory||[]),{decision:rec as Decision,message:String(f.get("rationale")),recorded:today()}],stage:rec==="Accept"?"Accepted":rec==="Reject"?"Rejected":"Revision requested"});}}>
-     <Field label={role==="chair"?"Chair recommendation":"Editorial decision"}><select name="recommendation">{decisions.map(d=><option key={d}>{d}</option>)}</select></Field>
-     <Field label="Rationale"><textarea name="rationale" required/></Field><Action type="submit">{role==="chair"?"Record recommendation":"Record editorial decision"}</Action>
-    </form>}
-   </Panel>}
-   {role==="admin"&&p.programme==="AICIC"&&p.stage==="Decision recorded"&&<Panel title="Record committee decision" subtitle={p.recommendation+" · "+p.rationale}>
-    <form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);const decision=f.get("decision") as Decision;updatePaper(p.id,"Committee decision recorded",q=>({...q,decision,decisionMessage:String(f.get("message")),decisionHistory:[...(q.decisionHistory||[]),{decision,message:String(f.get("message")),recorded:today()}],stage:decision==="Accept"?"Accepted":decision==="Reject"?"Rejected":"Revision requested"}));}}>
-     <Field label="Committee decision"><select name="decision">{decisions.map(d=><option key={d}>{d}</option>)}</select></Field><Field label="Message to author"><textarea name="message" required/></Field><Action type="submit">Record decision</Action>
-    </form>
-   </Panel>}
+   {role==="reviewer"&&assignment&&<ReviewerPanel key={p.id+":"+persona+":"+(p.round||1)} paper={p} reviewer={persona} policy={data.policies[p.programme]}
+    onRespond={(response,note)=>updatePaper(p.id,"Assignment "+response.toLowerCase(),q=>respondToInvitation(q,persona,response,note,data.policies[q.programme].target))}
+    onDraft={draft=>updatePaper(p.id,"Review draft saved",q=>({...q,reviewDrafts:{...(q.reviewDrafts||{}),[reviewDraftKey(persona,q.round||1)]:draft}}))}
+    onReview={(draft,labels)=>updatePaper(p.id,"Review submitted by "+persona,q=>recordReview(q,persona,draft,labels,today(),data.policies[q.programme].target))}/>}
+   {manage&&<EditorialPanel key={p.id+":"+role+":"+(p.round||1)} paper={p} chair={role==="chair"} people={data.people} policy={data.policies[p.programme]}
+    onScreen={(outcome,note)=>updatePaper(p.id,"Screening: "+outcome,q=>recordScreening(q,outcome,note))}
+    onInvite={(reviewer,reason)=>updatePaper(p.id,"Reviewer invited: "+reviewer,q=>inviteReviewer(q,reviewer,reason,data.policies[q.programme].target))}
+    onDecision={(decision,rationale)=>updatePaper(p.id,role==="chair"?"Chair recommendation recorded":"Editorial decision recorded",q=>recordAcademicDecision(q,decision,rationale,today(),role==="chair"))}/>}
+   {role==="admin"&&["In review","Recommendation"].includes(p.stage)&&<AdministrationAssignments paper={p} people={data.people}
+    onInvite={(reviewer,reason)=>updatePaper(p.id,"Reviewer invited: "+reviewer,q=>inviteReviewer(q,reviewer,reason,data.policies[q.programme].target))}/>}
+   {role==="admin"&&p.programme==="AICIC"&&p.stage==="Decision recorded"&&<CommitteeDecision paper={p}
+    onDecision={(decision,message)=>updatePaper(p.id,"Committee decision recorded",q=>recordCommitteeDecision(q,decision,message,today()))}/>}
    {role!=="reviewer"&&(p.decisionHistory?.length||0)>0&&<Panel title="Decision history">{p.decisionHistory?.map((d,i)=><div className="ws-callout" key={i}><strong>{d.decision} · {dateLabel(d.recorded)}</strong><p>{d.message}</p></div>)}</Panel>}
    <Panel title="Activity history"><ol className="ws-timeline">{p.history.map((h,i)=><li key={i}>{h}</li>)}</ol></Panel>
   </>;
  }
- const [newProgramme,setNewProgramme]=useState<Programme>("AICIC");
  const [trackName,setTrackName]=useState("");
  function addActivity(message:string,change:(d:WorkspaceData)=>WorkspaceData) {
-  setData(d=>({...change(d),activity:[message,...d.activity]}));setNotice(message);
+  setData(d=>({...change(d),activity:[message,...d.activity],adminEvents:role==="admin"?[{at:new Date().toISOString(),action:message},...d.adminEvents]:d.adminEvents}));setNotice(message);
  }
  function newForm() {
-  return <Panel title="New submission" subtitle="Enter fictional manuscript details to explore the submission journey.">
-   <form onSubmit={createPaper} className="ws-form">
-    <div className="ws-form-grid">
-     <Field label="Programme"><select name="programme" value={newProgramme} onChange={e=>setNewProgramme(e.target.value as Programme)}><option>AICIC</option><option>AJIC</option></select></Field>
-     <Field label="Category"><select name="category" key={newProgramme}>{(newProgramme==="AICIC"?["Full paper","Short paper"]:["Research article","Review paper","Case study","Policy brief"]).map(x=><option key={x}>{x}</option>)}</select></Field>
-    </div>
-    <Field label={newProgramme==="AICIC"?"Conference track":"Subject area"}><select name="track">{data.tracks.map(t=><option key={t}>{t}</option>)}</select></Field>
-    <div className="ws-form-grid"><Field label="Author"><input value={data.profiles.author.name} readOnly/></Field><Field label="Co-authors (optional)"><input name="coauthors" placeholder="Names of contributing authors"/></Field></div>
-    <Field label="Manuscript title"><input name="title" required maxLength={200}/></Field>
-    <Field label="Abstract"><textarea name="abstract" required rows={5}/></Field>
-    <Field label="Keywords"><input name="keywords" required placeholder="Separate keywords with commas"/></Field>
-    <Field label="Manuscript file"><input name="file" type="file" required accept=".doc,.docx,.pdf"/></Field>
-    <label className="ws-check"><input type="checkbox" required/> I confirm this sample manuscript is original.</label>
-    <Action type="submit">Record sample submission</Action>
-   </form>
-  </Panel>;
+  return <AuthorSubmission profile={data.profiles.author} options={data.programmeOptions} onConfirm={createPaper} onCancel={()=>go("Overview")}/>;
+ }
+ function receiptView(p:Paper) {
+  return <><Panel title="Submission recorded" subtitle="Your sample manuscript is now listed in your workspace.">
+   <div className="author-steps"><span className="complete">1. Details</span><span className="complete">2. Review</span><span className="current">3. Receipt</span></div>
+   <div className="ws-callout"><strong>Reference {p.id}</strong><p>{p.title}</p><p>Programme · {p.programme==="AICIC"?"AICIC 2027":"AJIC"} | Status · Awaiting initial assessment</p></div>
+   <div className="ws-actions"><Action onClick={()=>{setReceipt(null);}}>View submission</Action><Action secondary onClick={()=>go("Overview")}>Back to dashboard</Action></div>
+  </Panel>
+  <Panel title="Confirmation email preview" subtitle="This is a preview. No email has been sent.">
+   <div className="author-email"><strong>To</strong> {p.contactEmail||"author@example.org"}<br/><strong>Subject</strong> Manuscript received — {p.programme==="AICIC"?"AICIC 2027":"AJIC"}
+    <hr/><p>Dear {p.author},</p><p>Thank you for submitting your manuscript to {p.programme==="AICIC"?"AICIC 2027":"AJIC"}. Your submission has been recorded.</p>
+    <p><strong>Reference</strong> {p.id}<br/><strong>Title</strong> {p.title}<br/><strong>Status</strong> Awaiting initial assessment</p>
+    <p>You can follow its progress in your author workspace.</p><p>Kind regards,<br/>{p.programme==="AICIC"?"AICIC 2027 Team":"AJIC Editorial Team"}<br/>AbbaComms</p>
+   </div>
+  </Panel></>;
  }
  function profileView() {
   const profile=data.profiles[role];
@@ -191,13 +181,6 @@ export default function Workspace({role}:{role:Role}) {
     <Action type="submit">Add participant</Action>
    </form>
   </Panel>;
-  if(view==="Programmes")return <Panel title="Programmes and tracks" subtitle="Maintain the sample subject and track list.">
-   <div className="ws-inline"><strong>AICIC 2027</strong><Badge>Conference</Badge></div><div className="ws-inline"><strong>AJIC</strong><Badge>Journal</Badge></div>
-   <h3>Tracks and subject areas</h3>{data.tracks.map(t=><div className="ws-inline" key={t}>{t}</div>)}
-   <form onSubmit={e=>{e.preventDefault();const name=String(new FormData(e.currentTarget).get("track")).trim();if(!name||data.tracks.includes(name)){setNotice("Enter a new track name.");return;}addActivity("Track added: "+name,d=>({...d,tracks:[...d.tracks,name]}));e.currentTarget.reset();}}>
-    <Field label="New track or subject area"><input name="track" required/></Field><Action type="submit">Add to list</Action>
-   </form>
-  </Panel>;
   if(view==="Review policies")return <Panel title="Review policies" subtitle="Record the proposed settings for each programme.">
    {(["AICIC","AJIC"] as const).map(pr=><form key={pr} className="ws-policy" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);const target=Number(f.get("target"));const names=String(f.get("criteria")).split(",").map(x=>x.trim()).filter(Boolean);if(!names.length){setNotice("Enter at least one criterion.");return;}addActivity(pr+" review policy updated",d=>({...d,policies:{...d.policies,[pr]:{target,anonymity:String(f.get("anonymity")),criteria:names.join(", ")}}}));}}>
     <h3>{pr}</h3><div className="ws-form-grid"><Field label="Review target"><input type="number" name="target" min="1" max="5" required defaultValue={data.policies[pr].target}/></Field>
@@ -205,24 +188,11 @@ export default function Workspace({role}:{role:Role}) {
     <Field label="Review criteria"><input name="criteria" required defaultValue={data.policies[pr].criteria}/></Field><Action type="submit">Save {pr} policy</Action>
    </form>)}
   </Panel>;
-  if(view==="Deadlines")return <Panel title="Programme deadlines" subtitle="Dates are shown in WAT (UTC+1). Sample time is 17:00 WAT / 16:00 UTC.">
-   <form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);addActivity("Programme deadlines updated",d=>({...d,deadlines:{AICIC:String(f.get("AICIC")),AJIC:String(f.get("AJIC"))}}));}}>
-    {(["AICIC","AJIC"] as const).map(p=><Field label={p+" deadline"} key={p}><input type="date" name={p} defaultValue={data.deadlines[p]} required/></Field>)}
-    <Action type="submit">Save deadlines</Action>
-   </form>
-  </Panel>;
-  if(view==="Notifications")return <Panel title="Notifications" subtitle="Edit sample decision templates and review activity. No email is sent from this workspace.">
-   {(["AICIC","AJIC"] as const).map(pr=><form key={pr} className="ws-policy" onSubmit={e=>{e.preventDefault();const message=String(new FormData(e.currentTarget).get("template"));addActivity(pr+" notification template updated",d=>({...d,templates:{...d.templates,[pr]:message}}));}}>
-    <Field label={pr+" decision notification"}><textarea name="template" required defaultValue={data.templates[pr]}/></Field><Action type="submit" secondary>Save template</Action>
-   </form>)}
-   <h3>Activity</h3><ol className="ws-timeline">{data.activity.map((a,i)=><li key={i}>{a}</li>)}</ol>
-  </Panel>;
-  if(view==="Reports")return <Panel title="Submission report" subtitle="Current sample records by programme and stage.">
-   {(["AICIC","AJIC"] as const).map(pr=><div className="ws-inline" key={pr}><strong>{pr}</strong><span>{data.papers.filter(p=>p.programme===pr).length} submissions</span></div>)}
-   <h3>By status</h3>{[...new Set(data.papers.map(p=>p.stage))].map(stage=><div className="ws-inline" key={stage}><Badge>{stage}</Badge><strong>{data.papers.filter(p=>p.stage===stage).length}</strong></div>)}
-   <div className="ws-actions"><Action onClick={exportReport}>Download CSV report</Action></div>
-  </Panel>;
-  if(view==="Activity")return <Panel title="Administrative activity" subtitle="Changes recorded in this sample workspace."><ol className="ws-timeline">{data.activity.map((a,i)=><li key={i}>{a}</li>)}</ol></Panel>;
+  if(["Programmes","Deadlines","Notifications","Reports","Activity"].includes(view))return <AdminOperations key={view} view={view} data={data}
+   onOptions={(pr,options,message)=>addActivity(message,d=>({...d,programmeOptions:{...d.programmeOptions,[pr]:options}}))}
+   onDeadline={(pr,date,time)=>addActivity(pr+" deadline updated",d=>({...d,deadlines:{...d.deadlines,[pr]:date},deadlineTimes:{...d.deadlineTimes,[pr]:time}}))}
+   onTemplate={(pr,template)=>addActivity(pr+" notification template updated",d=>({...d,templates:{...d.templates,[pr]:template}}))}
+   onExport={exportReport}/>;
   return null;
  }
  const count=(fn:(p:Paper)=>boolean)=>visible.filter(fn).length;
@@ -240,32 +210,42 @@ export default function Workspace({role}:{role:Role}) {
   ["Action required",String(count(p=>["Screening","Corrections requested","Recommendation","Revision requested","Accepted","Decision recorded"].includes(p.stage))),"Items to consider"]
  ];
  const overview=view==="Overview";
- const lists=["Submissions","Assignments","Review history","Track submissions","Reviewer assignments","Recommendations","Editorial queue","Decisions"];
+ const lists=["Submissions","Invitations","Assignments","Review history","Track submissions","Reviewer assignments","Recommendations","Editorial queue","Decisions"];
  let listItems=filtered;
+ if(view==="Invitations")listItems=filtered.filter(p=>p.assignments.some(a=>a.reviewer===persona&&a.response==="Invited"));
+ if(view==="Assignments")listItems=filtered.filter(p=>p.assignments.some(a=>a.reviewer===persona&&a.response==="Accepted"));
  if(view==="Review history")listItems=filtered.filter(p=>p.reviews.some(r=>r.reviewer===persona));
+ if(view==="Reviewer assignments")listItems=filtered.filter(p=>p.assignments.length>0||p.stage==="In review");
  if(view==="Recommendations")listItems=filtered.filter(p=>["Recommendation","Decision recorded"].includes(p.stage));
  if(view==="Decisions")listItems=filtered.filter(p=>!!p.decision||p.stage==="Recommendation");
  const title=paper?"Manuscript details":overview?(role==="author"?"My submissions":role==="reviewer"?"Review workspace":role==="chair"?"Track workspace":role==="editor"?"Editorial workspace":"Platform administration"):view;
  return <div className="ws">
-  <aside className="ws-sidebar">
-   <Link href="/" className="ws-logo"><img src="/abbacomms.jpeg" alt="AbbaComms"/></Link>
-   <div className="ws-sidebar-label">SCHOLARLY PORTAL</div>
-   <nav aria-label="Workspace navigation">{navigation[role].map(v=><button key={v} className={view===v?"selected":""} onClick={()=>go(v)}><Icon name={v}/>{v}</button>)}</nav>
-   <div className="ws-person"><div className="ws-avatar">SA</div><div><strong>{data.profiles[role].name}</strong><small>{roleInfo.label} · Sample</small></div></div>
+  <header className="ws-global">
+   <Link href="/" className="ws-global-brand" aria-label="AbbaComms Scholarly Portal home"><img src="/abbacomms.jpeg" alt="AbbaComms"/><span>Scholarly Portal</span></Link>
+   <nav className="ws-global-nav" aria-label="Portal navigation"><Link href="/">Portal home</Link><Link href="/aicic">AICIC</Link><Link href="/ajic">AJIC</Link></nav>
+   <button className="ws-menu-toggle" aria-expanded={menuOpen} aria-controls="workspace-menu" onClick={()=>setMenuOpen(!menuOpen)}>{menuOpen?"Close menu":"Workspace menu"} <span aria-hidden="true">{menuOpen?"×":"☰"}</span></button>
+  </header>
+  <div className="ws-body">
+  <aside id="workspace-menu" className={"ws-sidebar "+(menuOpen?"open":"")}>
+   <nav className="ws-mobile-portal" aria-label="Portal links"><Link href="/">Portal home</Link><Link href="/aicic">AICIC Conference</Link><Link href="/ajic">AJIC Journal</Link></nav>
+   <div className="ws-sidebar-label">WORKSPACE NAVIGATION</div>
+   <div className="ws-sidebar-role">{roleInfo.label}</div>
+   <nav aria-label="Workspace navigation">{navigation[role].map(v=><button key={v} aria-current={view===v?"page":undefined} className={view===v?"selected":""} onClick={()=>go(v)}><Icon name={v}/>{v}</button>)}</nav>
+   <div className="ws-person"><div className="ws-avatar">{data.profiles[role].name.split(" ").map(n=>n[0]).slice(0,2).join("")}</div><div><strong>{data.profiles[role].name}</strong><small>{roleInfo.label} · Sample</small></div></div>
   </aside>
   <div className="ws-main">
-   <header className="ws-top"><Link href="/">← Portal home</Link><div className="ws-role-select"><label htmlFor="role-switch">Workspace</label><select id="role-switch" value={role} onChange={e=>router.push("/workspace/"+e.target.value)}>{roles.map(r=><option key={r.id} value={r.id}>{r.label}</option>)}</select></div></header>
+   <header className="ws-top"><span className="ws-breadcrumb">Scholarly Portal <span aria-hidden="true">/</span> {roleInfo.label}</span><div className="ws-role-select"><label htmlFor="role-switch">Workspace</label><select id="role-switch" value={role} onChange={e=>{setMenuOpen(false);router.push("/workspace/"+e.target.value);}}>{roles.map(r=><option key={r.id} value={r.id}>{r.label}</option>)}</select></div></header>
    <main className="ws-content">
     <div className="ws-heading"><div><div className="ws-overline">{roleInfo.label} workspace</div><h1>{title}</h1><p>{paper?paper.id+" · "+paper.programme:roleInfo.description}</p></div>
      {role==="author"&&overview&&<Action onClick={()=>go("New submission")}>+ New submission</Action>}
     </div>
     <div className="ws-demo">Design workspace · Fictional records only. File selections record names locally and do not upload files.</div>
     {notice&&<div className="ws-notice" role="status">{notice}</div>}
-    {role==="chair"&&<div className="ws-persona"><label htmlFor="track-persona">Sample track</label><select id="track-persona" value={chairTrack} onChange={e=>{setChairTrack(e.target.value);setSelected(null);setNotice("");}}>{data.tracks.map(t=><option key={t}>{t}</option>)}</select></div>}
+    {role==="chair"&&<div className="ws-persona"><label htmlFor="track-persona">Sample track</label><select id="track-persona" value={chairTrack} onChange={e=>{setChairTrack(e.target.value);setSelected(null);setNotice("");}}>{data.programmeOptions.AICIC.topics.map(t=><option key={t}>{t}</option>)}</select></div>}
     {role==="reviewer"&&<div className="ws-persona"><label htmlFor="persona">Sample reviewer</label><select id="persona" value={persona} onChange={e=>{setPersona(e.target.value);setSelected(null);setNotice("");}}>{data.people.filter(p=>p.role==="reviewer").map(p=><option key={p.id}>{p.name}</option>)}</select></div>}
-    {paper?detail(paper):<>
+    {paper?(receipt===paper.id?receiptView(paper):detail(paper)):<>
      {overview&&<>
-      <div className="ws-metrics">{metrics.map(([l,v,c])=><div className="ws-metric" key={l}><span>{l}</span><strong>{v}</strong><small>{c}</small></div>)}</div>
+      <div className="ws-metrics">{metrics.map(([l,v,c])=><div className="ws-metric" key={l}><div className="ws-metric-mark" aria-hidden="true"><Icon name={l.includes("review")||l.includes("Reviews")?"Review history":l.includes("Action")||l.includes("Screening")?"Recommendations":"Submissions"}/></div><span>{l}</span><strong>{v}</strong><small>{c}</small></div>)}</div>
       <Panel title={role==="reviewer"?"Assigned manuscripts":role==="chair"?chairTrack+" track":role==="editor"?"Editorial queue":"Recent submissions"} subtitle="Open a manuscript to view its details and available actions.">{list(visible.slice(0,5))}</Panel>
       {role==="admin"&&<Panel title="Operations"><div className="ws-shortcuts">{navigation.admin.slice(2).map(v=><Action key={v} secondary onClick={()=>go(v)}>{v} →</Action>)}</div></Panel>}
      </>}
@@ -278,6 +258,7 @@ export default function Workspace({role}:{role:Role}) {
      {role==="author"&&view==="Activity"&&<Panel title="Submission activity"><ol className="ws-timeline">{visible.flatMap(p=>p.history.map(h=>p.id+" · "+h)).map((a,i)=><li key={i}>{a}</li>)}</ol></Panel>}
     </>}
    </main>
+  </div>
   </div>
  </div>;
 }
