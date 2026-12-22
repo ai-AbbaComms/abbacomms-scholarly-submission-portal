@@ -71,6 +71,7 @@ export function Header({ initialUserEmail }: { initialUserEmail?: string | null 
             ["/", "Home"],
             ["/aicic", "AICIC 2027"],
             ["/ajic", "AJIC Journal"],
+            ["/policies", "Policies"],
           ] as const).map(([href, label]) => (
             <Link key={href} href={href} aria-current={path === href ? "page" : undefined} onClick={() => setExpanded(false)}>
               {label}
@@ -138,11 +139,12 @@ export function Footer() {
         </div>
 
         <div className="footer-col">
-          <h4>Standards &amp; Organization</h4>
+          <h4>Standards &amp; Ethics</h4>
           <ul>
-            <li><span>Double-Anonymous Peer Review</span></li>
-            <li><span>Deadlines in WAT (UTC+1)</span></li>
-            <li><a href="https://abbacomms.com/" target="_blank" rel="noreferrer">Visit AbbaComms.com ↗</a></li>
+            <li><Link href="/policies">Publication Ethics &amp; Policies</Link></li>
+            <li><Link href="/policies#duplicate-publication">Duplicate Prevention Policy</Link></li>
+            <li><a href="https://abbacomms.com/aicic2027/" target="_blank" rel="noreferrer">AICIC 2027 Website ↗</a></li>
+            <li><a href="https://abbacomms.com/ajic/guidelines/" target="_blank" rel="noreferrer">AJIC Guidelines ↗</a></li>
           </ul>
         </div>
       </div>

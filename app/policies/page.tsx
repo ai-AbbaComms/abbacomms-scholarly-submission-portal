@@ -1,0 +1,126 @@
+import Link from "next/link";
+import { Header, Footer } from "../chrome";
+import { createClient } from "../../lib/supabase/server";
+
+export const dynamic = "force-dynamic";
+
+const POLICIES = [
+  {
+    id: "peer-review",
+    num: "01",
+    title: "Peer-Review Procedures",
+    body: "All research manuscripts submitted to AICIC 2027 and AJIC undergo initial editorial screening for scope, completeness, and formatting, followed by independent double-anonymous peer review by at least two qualified reviewers. Where assessments materially disagree, the Track Chair or Journal Editor commissions a third independent review. Author identities are strictly concealed from reviewers throughout the assessment.",
+  },
+  {
+    id: "editorial-independence",
+    num: "02",
+    title: "Editorial Independence",
+    body: "Academic decisions for AICIC 2027 rest solely with the Scientific & Technical Committee, and editorial decisions for AJIC rest solely with the AJIC Editorial Board. Sponsorship, commercial partnerships, and administrative operations have zero influence on reviewer selection, recommendations, or publication decisions. AICIC conference acceptance never automatically guarantees AJIC journal publication or indexing.",
+  },
+  {
+    id: "publication-ethics",
+    num: "03",
+    title: "Research & Publication Ethics",
+    body: "AbbaComms adheres to international standards of scholarly integrity aligned with the Committee on Publication Ethics (COPE). Manuscripts involving human participants, personal data, or institutional studies must confirm appropriate ethical approval and informed consent. Fabrication, falsification, citation manipulation, and undisclosed authorship are strictly prohibited.",
+  },
+  {
+    id: "duplicate-publication",
+    num: "04",
+    title: "Duplicate & Overlapping Publication",
+    body: "Authors must submit original work that is not simultaneously under consideration elsewhere. Every submission is checked for overlap against existing AICIC submissions, AJIC manuscripts, and published records. An accepted AICIC conference paper may only be considered for AJIC when it presents a substantive scholarly extension, explicitly cites the conference version, discloses the relationship upon submission, and complies with copyright permissions.",
+  },
+  {
+    id: "conflicts-of-interest",
+    num: "05",
+    title: "Conflicts of Interest",
+    body: "Authors must declare any financial, institutional, or personal relationships that could influence their work. Reviewers must complete a formal Conflict-of-Interest (COI) declaration before accessing a manuscript and decline any assignment involving close collaborators, recent co-authors, or same-department colleagues. Editors and Chairs recuse themselves from handling submissions where a conflict exists.",
+  },
+  {
+    id: "generative-ai",
+    num: "06",
+    title: "Generative AI Use & Disclosure",
+    body: "Generative AI tools cannot be listed as authors because they cannot take responsibility for scholarly accuracy or integrity. Any use of AI tools for language editing, coding assistance, or data preparation must be transparently disclosed in the submission declaration. Reviewers must never upload confidential manuscripts into public generative AI services.",
+  },
+  {
+    id: "corrections-retractions",
+    num: "07",
+    title: "Corrections & Retractions",
+    body: "When significant errors, ethical concerns, or duplicate publications are identified after acceptance or publication, the Editorial Board investigates in accordance with COPE flowcharts. Formal Corrigenda, Expressions of Concern, or Retraction Notices are published transparently, linked permanently to the affected record, and preserved in the version history.",
+  },
+  {
+    id: "complaints-appeals",
+    num: "08",
+    title: "Complaints & Appeals",
+    body: "Authors who believe a rejection or editorial action involved a procedural error or factual misunderstanding may submit a reasoned appeal through the portal or Support Desk. Appeals are reviewed independently by a senior editor or committee member not involved in the original decision. All appeals and resolutions are logged in the confidential editorial record.",
+  },
+  {
+    id: "charges-waivers",
+    num: "09",
+    title: "Publication Charges & Waivers",
+    body: "Any applicable AICIC 2027 registration/proceedings fees or AJIC publication charges are transparently displayed prior to payment and collected securely via Paystack. Academic evaluation is strictly independent of ability to pay; authors facing institutional or financial hardship may apply for an authorized fee waiver reviewed by Programme Administration.",
+  },
+  {
+    id: "copyright-licensing",
+    num: "10",
+    title: "Copyright & Licensing",
+    body: "Authors retain moral rights to their scholarship and must confirm that all figures, tables, and third-party materials carry proper permissions. Publication licensing terms, repository archiving rights, and proceedings vs. journal copyright separation are confirmed prior to final camera-ready release.",
+  },
+] as const;
+
+export default async function PoliciesPage() {
+  let userEmail: string | null = null;
+  try {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    userEmail = user?.email ?? null;
+  } catch {
+    userEmail = null;
+  }
+
+  return (
+    <>
+      <Header initialUserEmail={userEmail} />
+      <main className="section policies-page">
+        <Link className="back-link" href="/">← Back to AbbaComms Scholarly Portal</Link>
+        <div className="overline">GOVERNANCE &amp; TRANSPARENCY</div>
+        <h1>Publication Ethics &amp; Policies</h1>
+        <p className="lead">
+          These policies govern all submissions, peer reviews, editorial decisions, and published records across the AICIC 2027 Conference and the AbbaComms Journal of Innovation &amp; Communication (AJIC).
+        </p>
+
+        <nav className="policy-toc" aria-label="Policy sections">
+          {POLICIES.map((p) => (
+            <a key={p.id} href={`#${p.id}`}>
+              <span>{p.num}</span> {p.title}
+            </a>
+          ))}
+        </nav>
+
+        <div className="policy-sections">
+          {POLICIES.map((p) => (
+            <section id={p.id} key={p.id} className="policy-card">
+              <div className="policy-card-head">
+                <span className="policy-num">{p.num}</span>
+                <h2>{p.title}</h2>
+              </div>
+              <p>{p.body}</p>
+            </section>
+          ))}
+        </div>
+
+        <section className="policy-cta-box">
+          <div>
+            <strong>Ready to submit your research?</strong>
+            <p>Confirm your pathway guidelines and start your submission with full ethics and originality declarations.</p>
+          </div>
+          <div className="form-actions">
+            <Link href="/aicic" className="button outline">AICIC 2027 Guidelines</Link>
+            <Link href="/ajic" className="button outline">AJIC Author Guidelines</Link>
+            <Link href="/workspace/author?section=new" className="button primary">Start Submission →</Link>
+          </div>
+        </section>
+      </main>
+      <Footer />
+    </>
+  );
+}

@@ -24,7 +24,7 @@ const FALLBACK_PROGRAMMES: Record<ProgrammeCode, PublicProgrammeInfo> = {
     code: "AICIC",
     name: "AICIC 2027 Conference",
     timezone: "Africa/Lagos",
-    deadline_at: "2027-06-18T17:00:00+01:00",
+    deadline_at: "2027-03-31T23:59:00+01:00",
     categories: ["Full paper", "Short paper", "Extended abstract"],
     review_policy: {
       target: 2,

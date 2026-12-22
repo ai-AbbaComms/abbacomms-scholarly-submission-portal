@@ -557,3 +557,31 @@ h3{color:var(--navy)}
 .app-sidebar-close{color:var(--navy)}
 .app-content-footer{padding-right:76px}
 .path-art{min-height:68px;margin-bottom:10px}
+
+
+/* WP 1: Official Brand Alignment, Schedule Timeline & Publication Ethics Center */
+.hero .button.primary{background:#00aa3c;color:#ffffff;border-color:#00aa3c}
+.hero .button.primary:hover{background:#009133}
+.schedule-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:14px}
+.schedule-item{padding:14px 16px;border:1px solid #dce5ed;border-left:3px solid #00aa3c;border-radius:10px;background:#f8fafc;display:flex;flex-direction:column;gap:4px}
+.schedule-item span{font-size:12px;font-weight:700;color:#52667c;text-transform:uppercase;letter-spacing:.5px}
+.schedule-item strong{font-size:15px;color:var(--navy)}
+
+.policies-page{max-width:1060px}
+.policy-toc{display:flex;flex-wrap:wrap;gap:8px;margin:24px 0 30px;padding:16px;border:1px solid #dce5ed;border-radius:14px;background:#f8fafc}
+.policy-toc a{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:white;border:1px solid #d5e0ea;text-decoration:none;font-size:12.5px;font-weight:700;color:var(--navy);transition:border-color .15s,background .15s}
+.policy-toc a:hover{border-color:#00275d;background:#eef4fb}
+.policy-toc a span{color:#8a6518;font-weight:800}
+.policy-sections{display:grid;gap:16px}
+.policy-card{padding:22px 24px;border:1px solid #dce5ed;border-radius:14px;background:white;box-shadow:0 4px 14px #00275d06;scroll-margin-top:24px}
+.policy-card-head{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.policy-num{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:8px;background:#00275d;color:white;font-size:12px;font-weight:800;flex:none}
+.policy-card h2{margin:0;font-size:20px;letter-spacing:-.4px;color:var(--navy)}
+.policy-card p{margin:0;font-size:14.5px;line-height:1.68;color:#334155}
+.policy-cta-box{margin-top:28px;padding:24px;border-radius:14px;border:1px solid #dce5ed;border-left:4px solid #c89b3c;background:#f8fafc;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px}
+.policy-cta-box strong{display:block;font-size:17px;color:var(--navy)}
+.policy-cta-box p{margin:4px 0 0;font-size:14px;color:#52667c}
+
+@media(max-width:760px){
+  .schedule-grid{grid-template-columns:1fr}
+}

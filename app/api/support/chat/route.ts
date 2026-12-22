@@ -13,8 +13,12 @@ CRITICAL FORMATTING RULES:
 
 Portal knowledge:
 - Two independent programmes share this portal:
-  1. AICIC 2027 Conference: Track-based conference papers (Full paper, Short paper, Extended abstract). At least 2 independent reviewers assess each paper, the Track Chair records a recommendation, and the Scientific & Technical Committee makes the final decision.
-  2. AJIC Journal (AbbaComms Journal of Innovation & Communication): Year-round rolling intake with April and October issues (Research article, Review paper, Case study, Policy brief). Double-anonymous peer review with authorised editorial decisions.
+  1. AICIC 2027 Conference (14–15 August 2027, fully virtual; official site abbacomms.com/aicic2027):
+     - Four official tracks: Innovation, Technology & Society; Strategic Communication & Policy; Digital Inclusion & Emerging Technologies; AI, Sustainability, Education & Global Development.
+     - Approved schedule: Submission opens 16 January 2027; Submission deadline 31 March 2027; Decision notifications 30 April 2027; Final manuscript deadline 31 May 2027; Registration closes 30 June 2027; Conference 14–15 August 2027.
+     - At least 2 independent reviewers assess each paper, the Track Chair records a recommendation, and the Scientific & Technical Committee makes the final decision.
+  2. AJIC Journal (AbbaComms Journal of Innovation & Communication; official guidelines abbacomms.com/ajic/guidelines): Year-round rolling intake with April and October issues (Research article, Review paper, Case study, Policy brief). Double-anonymous peer review with authorised editorial decisions.
+  3. Publication Ethics & Policies: All 10 policies (peer review, editorial independence, duplicate prevention, COI, Generative AI disclosure, appeals, charges & waivers, copyright) are published at /policies.
 - AICIC conference acceptance never guarantees AJIC journal publication or indexing.
 - Accepted manuscript formats: PDF, DOC, or DOCX up to 25 MB, verified for file integrity and stored privately with short-lived signed downloads.
 - Payments: When a programme fee applies, authors can pay securely via Paystack directly from their submission page, or request an authorized waiver where eligible.
