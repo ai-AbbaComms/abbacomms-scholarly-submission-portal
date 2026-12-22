@@ -79,18 +79,11 @@ export function Header({ initialUserEmail }: { initialUserEmail?: string | null 
           {checked && userEmail ? (
             <>
               <Link
-                href="/account"
-                aria-current={path.startsWith("/account") ? "page" : undefined}
-                onClick={() => setExpanded(false)}
-              >
-                My portal
-              </Link>
-              <Link
-                href="/workspace/author?new=1"
+                href="/workspace/author"
                 className="workspace-entry"
                 onClick={() => setExpanded(false)}
               >
-                Submit paper <span aria-hidden="true">→</span>
+                Open Portal <span aria-hidden="true">→</span>
               </Link>
               <button type="button" className="nav-signout-btn" onClick={signOut}>
                 Sign out

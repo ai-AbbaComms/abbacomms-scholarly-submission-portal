@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { Header, Footer } from "../../../../chrome";
 import { createClient } from "../../../../../lib/supabase/server";
+import { AppShell } from "../../../../components/AppShell";
 import {
   AjicInvitationBanner,
   AuthorFollowupPanel,
@@ -18,6 +18,7 @@ import {
   type AuthorResponseRow,
   type DecisionRow,
   type PortalRole,
+  type ProgrammeCode,
   type ReviewerAssignmentRow,
   type ReviewerDirectoryItem,
   type ReviewChairNoteRow,
@@ -48,15 +49,19 @@ export default async function SubmissionDetailPage({
     redirect(`/auth/sign-in?next=${encodeURIComponent(`/workspace/${role}/submissions/${id}`)}`);
   }
 
-  const { data: submissionData } = await supabase
-    .from("submissions")
-    .select("*")
-    .eq("id", id)
-    .maybeSingle();
+  const [{ data: submissionData }, { data: allRoles }, { data: profile }] = await Promise.all([
+    supabase.from("submissions").select("*").eq("id", id).maybeSingle(),
+    supabase.from("programme_roles").select("programme_code, role").eq("user_id", user.id),
+    supabase.from("profiles").select("display_name").eq("user_id", user.id).maybeSingle(),
+  ]);
 
   if (!submissionData) notFound();
   const submission = submissionData as SubmissionRow;
+  const userRoles = (allRoles || []) as { programme_code: ProgrammeCode; role: PortalRole }[];
+  const availableRoles = Array.from(new Set(userRoles.map((r) => r.role)));
+  if (!availableRoles.includes(role)) redirect("/account");
 
+  const displayName = profile?.display_name?.trim() || user.email?.split("@")[0] || "Researcher";
   const isStaff = ["chair", "editor", "admin"].includes(role);
 
   const [
@@ -107,12 +112,10 @@ export default async function SubmissionDetailPage({
       chairNotes = (notesData || []) as ReviewChairNoteRow[];
     }
   } else if (role === "author" && submission.final_decision) {
-    // Author can read reviews after decision via RLS even though they don't select reviewer_assignments
     const { data: revData } = await supabase.from("reviews").select("*").order("submitted_at", { ascending: false });
     reviews = (revData || []) as ReviewRow[];
   }
 
-  // Staff: load eligible reviewers directory + display names
   let reviewerDirectory: ReviewerDirectoryItem[] = [];
   if (isStaff) {
     const { data: dirData } = await supabase.rpc("list_programme_reviewers", {
@@ -122,7 +125,6 @@ export default async function SubmissionDetailPage({
   }
   const reviewerNameMap = new Map(reviewerDirectory.map((r) => [r.user_id, r.display_name]));
 
-  // Reviewer: check active assignment & draft
   const myCurrentAssignment =
     role === "reviewer"
       ? assignments.find(
@@ -156,263 +158,252 @@ export default async function SubmissionDetailPage({
   const correspondingAuthorEmail = authors.find((a) => a.is_corresponding)?.email || authors[0]?.email;
 
   return (
-    <>
-      <Header initialUserEmail={user.email} />
-      <main className="live-workspace detail-page">
-        <div className="live-workspace-top">
-          <Link href={`/workspace/${role}`} className="live-back">← Back to {role} workspace</Link>
-          <span className="live-environment"><i /> {submission.reference} · Round {submission.current_round}</span>
+    <AppShell
+      activeRole={role}
+      availableRoles={availableRoles}
+      activeSection={role === "author" || role === "admin" ? "submissions" : role === "reviewer" ? "assigned" : "queue"}
+      pageTitle={submission.reference}
+      breadcrumb={`${role.toUpperCase()} / ${submission.programme_code} / Round ${submission.current_round}`}
+      userName={displayName}
+      userEmail={user.email || ""}
+      headerAction={<Link href={`/workspace/${role}`} className="button outline">← Back to list</Link>}
+    >
+      <section className="app-card detail-hero">
+        <div className="detail-badges">
+          <span className={`status-pill ${stageTone(submission.stage)}`}>{submission.stage}</span>
+          <span className="badge">{submission.programme_code}</span>
+          <span className="detail-meta-pill">{submission.category}</span>
+          {trackRow?.name && <span className="detail-meta-pill">{trackRow.name}</span>}
+        </div>
+        <h1>{submission.title}</h1>
+        <div className="detail-timestamps">
+          <span>Reference: <strong>{submission.reference}</strong></span>
+          <span>Submitted: {formatWatDateTime(submission.submitted_at)}</span>
+          <span>Updated: {formatWatDateTime(submission.updated_at)}</span>
+          {submission.word_count && <span>Word count: ~{submission.word_count.toLocaleString()}</span>}
         </div>
 
-        <section className="live-panel detail-hero">
-          <div className="detail-badges">
-            <span className={`status-pill ${stageTone(submission.stage)}`}>{submission.stage}</span>
-            <span className="badge">{submission.programme_code}</span>
-            <span className="detail-meta-pill">{submission.category}</span>
-            {trackRow?.name && <span className="detail-meta-pill">{trackRow.name}</span>}
-          </div>
-          <h1>{submission.title}</h1>
-          <div className="detail-timestamps">
-            <span>Reference: <strong>{submission.reference}</strong></span>
-            <span>Submitted: {formatWatDateTime(submission.submitted_at)}</span>
-            <span>Updated: {formatWatDateTime(submission.updated_at)}</span>
-            {submission.word_count && <span>Word count: ~{submission.word_count.toLocaleString()}</span>}
-          </div>
-
-          {role === "author" && (
-            <div className="author-stepper">
-              <ol>
-                {authorProgressSteps(submission.stage).map((step) => (
-                  <li key={step.label} className={step.state}>
-                    <span className="step-dot" aria-hidden="true" />
-                    <strong>{step.label}</strong>
-                    <small>{step.state === "done" ? "Complete" : step.state === "current" ? "Current" : "Upcoming"}</small>
-                  </li>
-                ))}
-              </ol>
-            </div>
-          )}
-
-          <div className="detail-section">
-            <h3>Abstract</h3>
-            <p className="detail-abstract">{submission.abstract}</p>
-            {submission.keywords && <p className="muted-note"><strong>Keywords:</strong> {submission.keywords}</p>}
-          </div>
-
-          {role !== "reviewer" && authors.length > 0 && (
-            <div className="detail-section">
-              <h3>Authors</h3>
-              <ul className="author-list">
-                {authors.map((a) => (
-                  <li key={a.author_order}>
-                    <strong>{a.display_name}</strong>
-                    {a.is_corresponding && <span className="badge">Corresponding</span>}
-                    {a.affiliation && <span> · {a.affiliation}</span>}
-                    {a.email && <small> ({a.email})</small>}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {submission.screening_note && role !== "reviewer" && (
-            <div className="callout-box">
-              <strong>Screening note</strong>
-              <p>{submission.screening_note}</p>
-            </div>
-          )}
-
-          {submission.decision_message && role !== "reviewer" && (
-            <div className="callout-box highlight">
-              <strong>
-                {submission.final_decision ? `Formal decision: ${submission.final_decision}` : submission.stage}
-              </strong>
-              <p>{submission.decision_message}</p>
-            </div>
-          )}
-        </section>
-
-        {/* Private Manuscript Files */}
-        <section className="live-panel">
-          <div className="live-panel-heading">
-            <div>
-              <div className="overline">PRIVATE MANUSCRIPT STORAGE</div>
-              <h2>Manuscript files &amp; versions ({files.length})</h2>
-              <p>Downloads use short-lived signed links verified against your role permissions.</p>
-            </div>
-          </div>
-          {files.length ? (
-            <div className="file-list">
-              {files.map((f) => (
-                <div className="file-row" key={f.id}>
-                  <div>
-                    <strong>{f.original_name}</strong>
-                    <small>
-                      Round {f.round} · {f.file_kind} · {formatBytes(f.size_bytes)} · Uploaded {formatWatDateTime(f.created_at)}
-                    </small>
-                  </div>
-                  <a href={`/api/files/${f.id}/download`} className="button outline">
-                    Download ↓
-                  </a>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="muted-note">No files uploaded for this submission yet.</p>
-          )}
-        </section>
-
-        {/* Author Actions */}
         {role === "author" && (
-          <>
-            <AjicInvitationBanner
-              submissionId={submission.id}
-              status={submission.ajic_invitation_status}
-              note={submission.ajic_invitation_note}
-            />
-            <AuthorFollowupPanel submissionId={submission.id} stage={submission.stage} />
-          </>
+          <div className="author-stepper">
+            <ol>
+              {authorProgressSteps(submission.stage).map((step) => (
+                <li key={step.label} className={step.state}>
+                  <span className="step-dot" aria-hidden="true" />
+                  <strong>{step.label}</strong>
+                  <small>{step.state === "done" ? "Complete" : step.state === "current" ? "Current" : "Upcoming"}</small>
+                </li>
+              ))}
+            </ol>
+          </div>
         )}
 
-        {/* Reviewer Structured Review Form */}
-        {role === "reviewer" && myCurrentAssignment && !mySubmittedCurrentReview && submission.stage === "In review" && (
-          <ReviewerReviewForm
-            assignmentId={myCurrentAssignment.id}
+        <div className="detail-section">
+          <h3>Abstract</h3>
+          <p className="detail-abstract">{submission.abstract}</p>
+          {submission.keywords && <p className="muted-note"><strong>Keywords:</strong> {submission.keywords}</p>}
+        </div>
+
+        {role !== "reviewer" && authors.length > 0 && (
+          <div className="detail-section">
+            <h3>Authors</h3>
+            <ul className="author-list">
+              {authors.map((a) => (
+                <li key={a.author_order}>
+                  <strong>{a.display_name}</strong>
+                  {a.is_corresponding && <span className="badge">Corresponding</span>}
+                  {a.affiliation && <span> · {a.affiliation}</span>}
+                  {a.email && <small> ({a.email})</small>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {submission.screening_note && role !== "reviewer" && (
+          <div className="callout-box">
+            <strong>Screening note</strong>
+            <p>{submission.screening_note}</p>
+          </div>
+        )}
+
+        {submission.decision_message && role !== "reviewer" && (
+          <div className="callout-box highlight">
+            <strong>
+              {submission.final_decision ? `Formal decision: ${submission.final_decision}` : submission.stage}
+            </strong>
+            <p>{submission.decision_message}</p>
+          </div>
+        )}
+      </section>
+
+      <section className="app-card">
+        <div className="app-card-head">
+          <div>
+            <h2>Manuscript files ({files.length})</h2>
+            <p>Private downloads generated via short-lived signed URLs.</p>
+          </div>
+        </div>
+        {files.length ? (
+          <div className="file-list">
+            {files.map((f) => (
+              <div className="file-row" key={f.id}>
+                <div>
+                  <strong>{f.original_name}</strong>
+                  <small>
+                    Round {f.round} · {f.file_kind} · {formatBytes(f.size_bytes)} · Uploaded {formatWatDateTime(f.created_at)}
+                  </small>
+                </div>
+                <a href={`/api/files/${f.id}/download`} className="button outline">
+                  Download ↓
+                </a>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="muted-note">No files uploaded for this submission yet.</p>
+        )}
+      </section>
+
+      {role === "author" && (
+        <>
+          <AjicInvitationBanner
             submissionId={submission.id}
-            criteria={criteria}
-            initialDraft={myDraft}
+            status={submission.ajic_invitation_status}
+            note={submission.ajic_invitation_note}
           />
-        )}
+          <AuthorFollowupPanel submissionId={submission.id} stage={submission.stage} />
+        </>
+      )}
 
-        {/* Staff Workflow Actions */}
-        {isStaff && (
-          <StaffWorkflowPanels
-            role={role}
-            submission={submission}
-            reviewers={reviewerDirectory}
-            assignedReviewerIds={currentRoundAssignments
-              .filter((a) => ["Invited", "Accepted"].includes(a.response))
-              .map((a) => a.reviewer_id)}
-            hasDisagreement={hasDisagreement}
-            correspondingAuthorEmail={correspondingAuthorEmail}
-          />
-        )}
+      {role === "reviewer" && myCurrentAssignment && !mySubmittedCurrentReview && submission.stage === "In review" && (
+        <ReviewerReviewForm
+          assignmentId={myCurrentAssignment.id}
+          submissionId={submission.id}
+          criteria={criteria}
+          initialDraft={myDraft}
+        />
+      )}
 
-        {/* Staff: Reviewer Assignment Status */}
-        {isStaff && assignments.length > 0 && (
-          <section className="live-panel">
-            <div className="live-panel-heading">
-              <div>
-                <div className="overline">ASSIGNMENT TRACKING</div>
-                <h2>Reviewer invitations ({assignments.length})</h2>
-              </div>
-            </div>
-            <div className="live-table-wrap">
-              <table className="live-table">
-                <thead>
-                  <tr>
-                    <th>Reviewer</th>
-                    <th>Round</th>
-                    <th>Status</th>
-                    <th>Due date</th>
-                    <th>Notes</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {assignments.map((a) => {
-                    const hasRev = reviews.some((r) => r.assignment_id === a.id);
-                    return (
-                      <tr key={a.id}>
-                        <td><strong>{reviewerNameMap.get(a.reviewer_id) || "Assigned reviewer"}</strong></td>
-                        <td>R{a.round}</td>
-                        <td>
-                          <span className={`status-pill ${hasRev ? "green" : stageTone(a.response)}`}>
-                            {hasRev ? "Review submitted" : a.response}
-                          </span>
-                        </td>
-                        <td>{formatWatDateTime(a.due_at)}</td>
-                        <td><small>{a.conflict_note || a.invitation_note || "—"}</small></td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        )}
+      {isStaff && (
+        <StaffWorkflowPanels
+          role={role}
+          submission={submission}
+          reviewers={reviewerDirectory}
+          assignedReviewerIds={currentRoundAssignments
+            .filter((a) => ["Invited", "Accepted"].includes(a.response))
+            .map((a) => a.reviewer_id)}
+          hasDisagreement={hasDisagreement}
+          correspondingAuthorEmail={correspondingAuthorEmail}
+        />
+      )}
 
-        {/* Reviews Panel */}
-        {reviews.length > 0 && (
-          <section className="live-panel">
-            <div className="live-panel-heading">
-              <div>
-                <div className="overline">PEER REVIEW REPORTS</div>
-                <h2>{role === "author" ? "Reviewer feedback" : role === "reviewer" ? "Your submitted review" : "Submitted review reports"}</h2>
-              </div>
+      {isStaff && assignments.length > 0 && (
+        <section className="app-card">
+          <div className="app-card-head">
+            <div>
+              <h2>Reviewer invitations ({assignments.length})</h2>
             </div>
-            <div className="review-cards">
-              {reviews.map((r, idx) => {
-                const assignment = assignments.find((a) => a.id === r.assignment_id);
-                const chairNote = chairNotes.find((n) => n.review_id === r.id);
-                return (
-                  <article className="review-card" key={r.id}>
-                    <div className="review-card-head">
-                      <strong>
-                        {isStaff && assignment
-                          ? `${reviewerNameMap.get(assignment.reviewer_id) || `Reviewer ${idx + 1}`} · Round ${assignment.round}`
-                          : `Reviewer ${idx + 1}`}
-                      </strong>
-                      <span className={`status-pill ${stageTone(r.recommendation)}`}>{r.recommendation}</span>
+          </div>
+          <div className="live-table-wrap">
+            <table className="live-table">
+              <thead>
+                <tr>
+                  <th>Reviewer</th>
+                  <th>Round</th>
+                  <th>Status</th>
+                  <th>Due date</th>
+                  <th>Notes</th>
+                </tr>
+              </thead>
+              <tbody>
+                {assignments.map((a) => {
+                  const hasRev = reviews.some((r) => r.assignment_id === a.id);
+                  return (
+                    <tr key={a.id}>
+                      <td><strong>{reviewerNameMap.get(a.reviewer_id) || "Assigned reviewer"}</strong></td>
+                      <td>R{a.round}</td>
+                      <td>
+                        <span className={`status-pill ${hasRev ? "green" : stageTone(a.response)}`}>
+                          {hasRev ? "Review submitted" : a.response}
+                        </span>
+                      </td>
+                      <td>{formatWatDateTime(a.due_at)}</td>
+                      <td><small>{a.conflict_note || a.invitation_note || "—"}</small></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {reviews.length > 0 && (
+        <section className="app-card">
+          <div className="app-card-head">
+            <div>
+              <h2>{role === "author" ? "Reviewer feedback" : role === "reviewer" ? "Your submitted review" : "Review reports"}</h2>
+            </div>
+          </div>
+          <div className="review-cards">
+            {reviews.map((r, idx) => {
+              const assignment = assignments.find((a) => a.id === r.assignment_id);
+              const chairNote = chairNotes.find((n) => n.review_id === r.id);
+              return (
+                <article className="review-card" key={r.id}>
+                  <div className="review-card-head">
+                    <strong>
+                      {isStaff && assignment
+                        ? `${reviewerNameMap.get(assignment.reviewer_id) || `Reviewer ${idx + 1}`} · Round ${assignment.round}`
+                        : `Reviewer ${idx + 1}`}
+                    </strong>
+                    <span className={`status-pill ${stageTone(r.recommendation)}`}>{r.recommendation}</span>
+                  </div>
+                  <div className="review-scores-row">
+                    {Object.entries(r.scores || {}).map(([k, v]) => (
+                      <span key={k} className="score-chip">{k}: <strong>{v}/5</strong></span>
+                    ))}
+                  </div>
+                  <p>{r.author_comments}</p>
+                  {isStaff && chairNote?.chair_comments && (
+                    <div className="chair-note-box">
+                      <strong>Confidential editorial comment:</strong>
+                      <p>{chairNote.chair_comments}</p>
                     </div>
-                    <div className="review-scores-row">
-                      {Object.entries(r.scores || {}).map(([k, v]) => (
-                        <span key={k} className="score-chip">{k}: <strong>{v}/5</strong></span>
-                      ))}
-                    </div>
-                    <p>{r.author_comments}</p>
-                    {isStaff && chairNote?.chair_comments && (
-                      <div className="chair-note-box">
-                        <strong>Confidential editorial comment:</strong>
-                        <p>{chairNote.chair_comments}</p>
-                      </div>
-                    )}
-                    <small className="muted-note">Submitted {formatWatDateTime(r.submitted_at)}</small>
-                  </article>
-                );
-              })}
-            </div>
-          </section>
-        )}
+                  )}
+                  <small className="muted-note">Submitted {formatWatDateTime(r.submitted_at)}</small>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
-        {/* Decision & Author Response History */}
-        {(decisions.length > 0 || responses.length > 0) && role !== "reviewer" && (
-          <section className="live-panel">
-            <div className="live-panel-heading">
-              <div>
-                <div className="overline">EDITORIAL RECORD</div>
-                <h2>Decision &amp; revision history</h2>
+      {(decisions.length > 0 || responses.length > 0) && role !== "reviewer" && (
+        <section className="app-card">
+          <div className="app-card-head">
+            <div>
+              <h2>Decision &amp; revision history</h2>
+            </div>
+          </div>
+          <div className="history-stack">
+            {decisions.map((d) => (
+              <div className="callout-box" key={d.id}>
+                <strong>Round {d.round} Decision · {d.decision}</strong>
+                <p>{d.message_to_author}</p>
+                <small className="muted-note">Recorded {formatWatDateTime(d.recorded_at)}</small>
               </div>
-            </div>
-            <div className="history-stack">
-              {decisions.map((d) => (
-                <div className="callout-box" key={d.id}>
-                  <strong>Round {d.round} Decision · {d.decision}</strong>
-                  <p>{d.message_to_author}</p>
-                  <small className="muted-note">Recorded {formatWatDateTime(d.recorded_at)}</small>
-                </div>
-              ))}
-              {responses.map((res) => (
-                <div className="callout-box" key={res.id}>
-                  <strong>Round {res.round} Author {res.kind}</strong>
-                  <p>{res.message}</p>
-                  <small className="muted-note">Submitted {formatWatDateTime(res.created_at)}</small>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
-      </main>
-      <Footer />
-    </>
+            ))}
+            {responses.map((res) => (
+              <div className="callout-box" key={res.id}>
+                <strong>Round {res.round} Author {res.kind}</strong>
+                <p>{res.message}</p>
+                <small className="muted-note">Submitted {formatWatDateTime(res.created_at)}</small>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+    </AppShell>
   );
 }

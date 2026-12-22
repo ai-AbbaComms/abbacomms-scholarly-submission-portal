@@ -1,0 +1,235 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState, type ReactNode } from "react";
+import { createClient } from "../../lib/supabase/client";
+import type { PortalRole } from "../../lib/portal-types";
+
+type NavItem = {
+  key: string;
+  label: string;
+  href: string;
+  icon: "list" | "plus" | "inbox" | "check" | "users" | "layers" | "sliders" | "chart" | "user";
+};
+
+const ROLE_NAMES: Record<PortalRole, string> = {
+  author: "Author",
+  reviewer: "Reviewer",
+  chair: "Track Chair",
+  editor: "Journal Editor",
+  admin: "Administrator",
+};
+
+const ROLE_NAV: Record<PortalRole, NavItem[]> = {
+  author: [
+    { key: "submissions", label: "My Submissions", href: "/workspace/author", icon: "list" },
+    { key: "new", label: "New Submission", href: "/workspace/author?section=new", icon: "plus" },
+  ],
+  reviewer: [
+    { key: "invitations", label: "Invitations & COI", href: "/workspace/reviewer", icon: "inbox" },
+    { key: "assigned", label: "Assigned Manuscripts", href: "/workspace/reviewer?section=assigned", icon: "list" },
+  ],
+  chair: [
+    { key: "queue", label: "Track Queue", href: "/workspace/chair", icon: "list" },
+    { key: "ready", label: "Awaiting Recommendation", href: "/workspace/chair?section=ready", icon: "check" },
+  ],
+  editor: [
+    { key: "queue", label: "Editorial Queue", href: "/workspace/editor", icon: "list" },
+    { key: "ready", label: "Awaiting Decision", href: "/workspace/editor?section=ready", icon: "check" },
+  ],
+  admin: [
+    { key: "submissions", label: "Submissions", href: "/workspace/admin", icon: "list" },
+    { key: "people", label: "People & Roles", href: "/workspace/admin?section=people", icon: "users" },
+    { key: "tracks", label: "Tracks & Categories", href: "/workspace/admin?section=tracks", icon: "layers" },
+    { key: "settings", label: "Deadlines & Policy", href: "/workspace/admin?section=settings", icon: "sliders" },
+    { key: "audit", label: "Reports & Audit", href: "/workspace/admin?section=audit", icon: "chart" },
+  ],
+};
+
+const ICON_PATHS: Record<NavItem["icon"], string> = {
+  list: "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01",
+  plus: "M12 5v14M5 12h14",
+  inbox: "M22 12h-6l-2 3h-4l-2-3H2M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z",
+  check: "M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11",
+  users: "M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 7a4 4 0 1 0 0-8 4 4 0 0 0 0 8M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75",
+  layers: "M12 2 2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5",
+  sliders: "M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6",
+  chart: "M18 20V10M12 20V4M6 20v-6",
+  user: "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 7a4 4 0 1 0 0-8 4 4 0 0 0 0 8",
+};
+
+function NavIcon({ name }: { name: NavItem["icon"] }) {
+  return (
+    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={ICON_PATHS[name]} />
+    </svg>
+  );
+}
+
+export function AppShell({
+  activeRole,
+  availableRoles,
+  activeSection,
+  pageTitle,
+  breadcrumb,
+  userName,
+  userEmail,
+  headerAction,
+  children,
+}: {
+  activeRole: PortalRole | "account";
+  availableRoles: PortalRole[];
+  activeSection: string;
+  pageTitle: string;
+  breadcrumb: string;
+  userName: string;
+  userEmail: string;
+  headerAction?: ReactNode;
+  children: ReactNode;
+}) {
+  const router = useRouter();
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+
+  const selectedRole: PortalRole = activeRole === "account" ? availableRoles[0] || "author" : activeRole;
+  const navItems = ROLE_NAV[selectedRole] || ROLE_NAV.author;
+  const initials = userName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join("") || "U";
+
+  async function handleSignOut() {
+    setSigningOut(true);
+    try {
+      const supabase = createClient();
+      await supabase.auth.signOut();
+    } finally {
+      router.replace("/");
+      router.refresh();
+    }
+  }
+
+  return (
+    <div className="app-shell">
+      {mobileOpen && <div className="app-backdrop" onClick={() => setMobileOpen(false)} aria-hidden="true" />}
+
+      <aside className={`app-sidebar ${mobileOpen ? "open" : ""}`} aria-label="Workspace navigation">
+        <div className="app-brand">
+          <Link href="/" className="app-brand-link" onClick={() => setMobileOpen(false)}>
+            <span className="app-brand-logo-wrap">
+              <img src="/abbacomms.jpeg" alt="AbbaComms" />
+            </span>
+            <span className="app-brand-sub">Scholarly Portal</span>
+          </Link>
+          <button
+            type="button"
+            className="app-sidebar-close"
+            aria-label="Close navigation"
+            onClick={() => setMobileOpen(false)}
+          >
+            ×
+          </button>
+        </div>
+
+        <div className="app-role-block">
+          <label htmlFor="workspace-role-select" className="app-nav-heading">WORKSPACE ROLE</label>
+          <select
+            id="workspace-role-select"
+            className="app-role-select"
+            value={selectedRole}
+            onChange={(e) => {
+              setMobileOpen(false);
+              router.push(`/workspace/${e.target.value}`);
+            }}
+          >
+            {availableRoles.map((r) => (
+              <option key={r} value={r}>
+                {ROLE_NAMES[r]}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <nav className="app-nav-group" aria-label={`${ROLE_NAMES[selectedRole]} sections`}>
+          <div className="app-nav-heading">{ROLE_NAMES[selectedRole].toUpperCase()}</div>
+          {navItems.map((item) => {
+            const isCurrent = activeRole !== "account" && activeSection === item.key;
+            return (
+              <Link
+                key={item.key}
+                href={item.href}
+                className={`app-nav-item ${isCurrent ? "active" : ""}`}
+                aria-current={isCurrent ? "page" : undefined}
+                onClick={() => setMobileOpen(false)}
+              >
+                <NavIcon name={item.icon} />
+                <span>{item.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
+
+        <nav className="app-nav-group" aria-label="Account navigation">
+          <div className="app-nav-heading">ACCOUNT</div>
+          <Link
+            href="/account"
+            className={`app-nav-item ${activeRole === "account" ? "active" : ""}`}
+            aria-current={activeRole === "account" ? "page" : undefined}
+            onClick={() => setMobileOpen(false)}
+          >
+            <NavIcon name="user" />
+            <span>Profile &amp; ORCID</span>
+          </Link>
+          <Link href="/" className="app-nav-item muted" onClick={() => setMobileOpen(false)}>
+            <span className="app-nav-ext" aria-hidden="true">↗</span>
+            <span>Public Portal</span>
+          </Link>
+        </nav>
+
+        <div className="app-user-footer">
+          <div className="app-user-card">
+            <span className="app-user-avatar" aria-hidden="true">{initials}</span>
+            <div className="app-user-meta">
+              <strong>{userName}</strong>
+              <small>{userEmail}</small>
+            </div>
+          </div>
+          <button type="button" className="app-signout-btn" disabled={signingOut} onClick={handleSignOut}>
+            {signingOut ? "Signing out…" : "Sign out"}
+          </button>
+        </div>
+      </aside>
+
+      <div className="app-main">
+        <header className="app-topbar">
+          <div className="app-topbar-left">
+            <button
+              type="button"
+              className="app-menu-btn"
+              aria-label="Open navigation"
+              onClick={() => setMobileOpen(true)}
+            >
+              ☰
+            </button>
+            <div className="app-topbar-titles">
+              <span className="app-breadcrumb">{breadcrumb}</span>
+              <h1>{pageTitle}</h1>
+            </div>
+          </div>
+          {headerAction && <div className="app-topbar-action">{headerAction}</div>}
+        </header>
+
+        <main className="app-content">
+          {children}
+          <footer className="app-content-footer">
+            <span>AbbaComms Scholarly Portal · AICIC 2027 Conference &amp; AJIC Journal</span>
+            <span>All dates displayed in West Africa Time (WAT, UTC+1)</span>
+          </footer>
+        </main>
+      </div>
+    </div>
+  );
+}

@@ -121,25 +121,19 @@ export function LiveSubmissionWizard({
     <section className="live-panel wizard-panel">
       <div className="live-panel-heading">
         <div>
-          <div className="overline">NEW MANUSCRIPT SUBMISSION</div>
           <h2>
             {step === "details"
-              ? "Enter manuscript details"
+              ? "Manuscript details"
               : step === "review"
                 ? "Review and confirm submission"
-                : "Submission received"}
+                : "Submission confirmed"}
           </h2>
           <p>
             {sourceSubmission
-              ? `Starting an independent AJIC submission following AICIC invitation (${sourceSubmission.reference}).`
-              : "Your manuscript is encrypted in private storage and routed directly for initial screening."}
+              ? `Independent AJIC journal submission following AICIC invitation (${sourceSubmission.reference}).`
+              : "Complete the details below and attach your manuscript file to receive an official reference number."}
           </p>
         </div>
-        {onClose && step !== "receipt" && (
-          <button type="button" className="button outline" onClick={onClose}>
-            Cancel
-          </button>
-        )}
       </div>
 
       <div className="wizard-steps" aria-label="Submission steps">
@@ -297,21 +291,21 @@ export function LiveSubmissionWizard({
 
       {step === "receipt" && receipt && (
         <div className="receipt-box">
-          <div className="receipt-badge">✓ Recorded in portal database</div>
+          <div className="receipt-badge">✓ Submission confirmed</div>
           <h3>Reference: {receipt.reference}</h3>
           <p><strong>{title}</strong></p>
           <p>
-            Programme: {programme} · File: {receipt.fileName} · Current stage: <strong>Screening</strong>
+            Programme: {programme} · File: {receipt.fileName} · Status: <strong>Screening</strong>
           </p>
           <p className="muted-note">
-            A confirmation notification has been queued for <strong>{authorEmail}</strong>. You can follow screening, peer review, and committee decisions directly in your workspace.
+            A confirmation has been queued for <strong>{authorEmail}</strong>. You can track screening, peer review, and committee decisions from your submissions list.
           </p>
           <div className="form-actions">
             <Link href={`/workspace/author/submissions/${receipt.id}`} className="button primary">
-              Open submission record →
+              Open submission →
             </Link>
             <Link href="/workspace/author" className="button outline" onClick={onClose}>
-              Return to submissions
+              Back to My Submissions
             </Link>
           </div>
         </div>
