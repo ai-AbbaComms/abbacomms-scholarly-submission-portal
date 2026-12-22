@@ -5,18 +5,6 @@ import { formatWatDateTime, type PublicProgrammeInfo } from "../lib/portal-types
 
 export const dynamic = "force-dynamic";
 
-function StudyObject({ kind }: { kind: "conference" | "journal" }) {
-  return (
-    <div className={"study-object " + kind} aria-hidden="true">
-      <div className="object-back" />
-      <div className="object-front">
-        <span className="object-heading" />
-        <i /><i /><i />
-      </div>
-    </div>
-  );
-}
-
 async function fetchProgrammeSummary(code: "AICIC" | "AJIC"): Promise<PublicProgrammeInfo | null> {
   try {
     const supabase = await createClient();
@@ -66,13 +54,6 @@ export default async function Home() {
               <div className="photo-frame">
                 <img src="/research-collaboration.jpg" alt="Colleagues reviewing documents together at a desk" />
               </div>
-              <div className="photo-tag">
-                <span>
-                  <strong>Scholarly collaboration</strong>
-                  <small>Structured review · Human-led decisions</small>
-                </span>
-              </div>
-              <div className="hero-orbit" aria-hidden="true" />
             </div>
           </div>
         </section>
@@ -90,7 +71,6 @@ export default async function Home() {
                 <span className="card-index">01 · AICIC 2027</span>
               </div>
               <div className="path-art">
-                <StudyObject kind="conference" />
                 <img className="path-logo" src="/aicic-2027.jpeg" alt="AICIC 2027" />
               </div>
               <h3>AICIC 2027 Conference</h3>
@@ -111,7 +91,6 @@ export default async function Home() {
                 <span className="card-index">02 · AJIC</span>
               </div>
               <div className="path-art">
-                <StudyObject kind="journal" />
                 <span className="path-journal-mark" aria-hidden="true">AJIC</span>
               </div>
               <h3>AJIC Journal</h3>

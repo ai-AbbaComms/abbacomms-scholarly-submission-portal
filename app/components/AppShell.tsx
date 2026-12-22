@@ -109,7 +109,7 @@ export function AppShell({
       const supabase = createClient();
       await supabase.auth.signOut();
     } finally {
-      router.replace("/");
+      router.replace("/auth/sign-in");
       router.refresh();
     }
   }
@@ -120,10 +120,8 @@ export function AppShell({
 
       <aside className={`app-sidebar ${mobileOpen ? "open" : ""}`} aria-label="Workspace navigation">
         <div className="app-brand">
-          <Link href="/" className="app-brand-link" onClick={() => setMobileOpen(false)}>
-            <span className="app-brand-logo-wrap">
-              <img src="/abbacomms.jpeg" alt="AbbaComms" />
-            </span>
+          <Link href={`/workspace/${selectedRole}`} className="app-brand-link" onClick={() => setMobileOpen(false)}>
+            <img src="/abbacomms.jpeg" alt="AbbaComms" />
             <span className="app-brand-sub">Scholarly Portal</span>
           </Link>
           <button
@@ -136,24 +134,26 @@ export function AppShell({
           </button>
         </div>
 
-        <div className="app-role-block">
-          <label htmlFor="workspace-role-select" className="app-nav-heading">WORKSPACE ROLE</label>
-          <select
-            id="workspace-role-select"
-            className="app-role-select"
-            value={selectedRole}
-            onChange={(e) => {
-              setMobileOpen(false);
-              router.push(`/workspace/${e.target.value}`);
-            }}
-          >
-            {availableRoles.map((r) => (
-              <option key={r} value={r}>
-                {ROLE_NAMES[r]}
-              </option>
-            ))}
-          </select>
-        </div>
+        {availableRoles.length > 1 && (
+          <div className="app-role-block">
+            <label htmlFor="workspace-role-select" className="app-nav-heading">WORKSPACE ROLE</label>
+            <select
+              id="workspace-role-select"
+              className="app-role-select"
+              value={selectedRole}
+              onChange={(e) => {
+                setMobileOpen(false);
+                router.push(`/workspace/${e.target.value}`);
+              }}
+            >
+              {availableRoles.map((r) => (
+                <option key={r} value={r}>
+                  {ROLE_NAMES[r]}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
 
         <nav className="app-nav-group" aria-label={`${ROLE_NAMES[selectedRole]} sections`}>
           <div className="app-nav-heading">{ROLE_NAMES[selectedRole].toUpperCase()}</div>
@@ -184,10 +184,6 @@ export function AppShell({
           >
             <NavIcon name="user" />
             <span>Profile &amp; ORCID</span>
-          </Link>
-          <Link href="/" className="app-nav-item muted" onClick={() => setMobileOpen(false)}>
-            <span className="app-nav-ext" aria-hidden="true">↗</span>
-            <span>Public Portal</span>
           </Link>
         </nav>
 

@@ -547,3 +547,13 @@ h3{color:var(--navy)}
 .payment-due-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;padding:14px 16px;border:1px solid #dce5ed;border-radius:10px;background:#f8fafc}
 .payment-amount{font-size:24px;font-weight:800;color:var(--navy);font-variant-numeric:tabular-nums;margin-top:2px}
 .fee-settings-box{display:grid;gap:12px;padding:14px;border:1px solid #dce5ed;border-radius:10px;background:#f8fafc}
+
+
+/* Full-width crisp white sidebar header cap + footer clearance for Support FAB */
+.app-brand{height:66px;padding:0 18px;background:white;border-bottom:3px solid #c89b3c}
+.app-brand-link{flex-direction:row;align-items:center;gap:10px;color:var(--navy)}
+.app-brand-link img{height:28px;width:auto;display:block;flex:none}
+.app-brand-sub{font-size:10.5px;font-weight:800;letter-spacing:.9px;color:#00275d;border-left:1px solid #dce5ed;padding-left:10px;line-height:1.2}
+.app-sidebar-close{color:var(--navy)}
+.app-content-footer{padding-right:76px}
+.path-art{min-height:68px;margin-bottom:10px}
