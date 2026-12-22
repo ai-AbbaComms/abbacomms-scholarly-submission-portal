@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { FormEvent, useState, useTransition } from "react";
 import {
   grantRoleAction,
+  respondSupportTicketAction,
   revokeRoleAction,
   updateProgrammeSettingsAction,
   upsertTrackAction,
@@ -27,6 +28,21 @@ type SettingsRow = {
 };
 type AuditRow = { id: number; programme_code: string | null; action: string; details: Record<string, unknown>; created_at: string };
 type OutboxRow = { id: string; programme_code: string; recipient: string; template_key: string; status: string; created_at: string };
+export type AdminSupportTicket = {
+  id: string;
+  reference: string;
+  requester_name: string;
+  requester_email: string;
+  category: string;
+  subject: string;
+  message: string;
+  page_url: string | null;
+  chat_context: { role: string; text: string }[];
+  status: "Open" | "In Progress" | "Resolved" | "Closed";
+  admin_response: string | null;
+  created_at: string;
+  updated_at: string;
+};
 
 export function LiveAdminPanel({
   section,
@@ -35,13 +51,15 @@ export function LiveAdminPanel({
   settings,
   auditEvents,
   outbox,
+  supportTickets = [],
 }: {
-  section: "people" | "tracks" | "settings" | "audit";
+  section: "people" | "tracks" | "settings" | "audit" | "support";
   users: PortalUserRecord[];
   tracks: TrackRow[];
   settings: SettingsRow[];
   auditEvents: AuditRow[];
   outbox: OutboxRow[];
+  supportTickets?: AdminSupportTicket[];
 }) {
   const router = useRouter();
   const [notice, setNotice] = useState<{ type: "ok" | "error"; text: string } | null>(null);
@@ -56,6 +74,27 @@ export function LiveAdminPanel({
   // New track form state
   const [trackProg, setTrackProg] = useState<ProgrammeCode>("AICIC");
   const [trackName, setTrackName] = useState("");
+  const [ticketFilter, setTicketFilter] = useState<"ALL" | "Open" | "In Progress" | "Resolved" | "Closed">("ALL");
+
+  function handleTicketUpdate(e: FormEvent<HTMLFormElement>, ticket: AdminSupportTicket) {
+    e.preventDefault();
+    setNotice(null);
+    const fd = new FormData(e.currentTarget);
+    const status = String(fd.get("status") || ticket.status) as AdminSupportTicket["status"];
+    const adminResponse = String(fd.get("admin_response") || "");
+    startTransition(async () => {
+      const res = await respondSupportTicketAction({
+        ticketId: ticket.id,
+        reference: ticket.reference,
+        requesterEmail: ticket.requester_email,
+        subject: ticket.subject,
+        status,
+        adminResponse,
+      });
+      setNotice(res.ok ? { type: "ok", text: res.message || "Ticket updated." } : { type: "error", text: res.error });
+      if (res.ok) router.refresh();
+    });
+  }
 
   function handleGrantRole(e: FormEvent) {
     e.preventDefault();
@@ -145,6 +184,105 @@ export function LiveAdminPanel({
   return (
     <>
       {notice && <p className={`inline-feedback ${notice.type}`} role="status">{notice.text}</p>}
+
+      {section === "support" && (
+        <section className="app-card">
+          <div className="app-card-head">
+            <div>
+              <h2>Human support tickets ({supportTickets.length})</h2>
+              <p>Review escalated user inquiries, inspect attached AI chat context, and publish official resolutions.</p>
+            </div>
+            <select
+              aria-label="Filter tickets by status"
+              className="ticket-filter-select"
+              value={ticketFilter}
+              onChange={(e) => setTicketFilter(e.target.value as typeof ticketFilter)}
+            >
+              <option value="ALL">All statuses</option>
+              <option value="Open">Open</option>
+              <option value="In Progress">In Progress</option>
+              <option value="Resolved">Resolved</option>
+              <option value="Closed">Closed</option>
+            </select>
+          </div>
+
+          {supportTickets.filter((t) => ticketFilter === "ALL" || t.status === ticketFilter).length ? (
+            <div className="ticket-admin-list">
+              {supportTickets
+                .filter((t) => ticketFilter === "ALL" || t.status === ticketFilter)
+                .map((ticket) => (
+                  <article key={ticket.id} className="ticket-admin-card">
+                    <div className="ticket-admin-head">
+                      <div>
+                        <span className="detail-meta-pill">{ticket.reference}</span>
+                        <span className="detail-meta-pill">{ticket.category}</span>
+                        <span className={`status-pill ${stageTone(ticket.status === "Resolved" ? "Accepted" : ticket.status === "Closed" ? "Completed" : "Screening")}`}>
+                          {ticket.status}
+                        </span>
+                        <h3>{ticket.subject}</h3>
+                        <p className="muted-note">
+                          From <strong>{ticket.requester_name}</strong> ({ticket.requester_email}) · {formatWatDateTime(ticket.created_at)}
+                          {ticket.page_url ? ` · Page: ${ticket.page_url}` : ""}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="callout-box">
+                      <strong>User message</strong>
+                      <p>{ticket.message}</p>
+                    </div>
+
+                    {Array.isArray(ticket.chat_context) && ticket.chat_context.length > 0 && (
+                      <details className="ticket-context-details">
+                        <summary>View attached AI chat transcript ({ticket.chat_context.length} messages)</summary>
+                        <div className="ticket-context-log">
+                          {ticket.chat_context.map((m, idx) => (
+                            <p key={idx}>
+                              <strong>{m.role === "user" ? "User" : "Assistant"}:</strong> {m.text}
+                            </p>
+                          ))}
+                        </div>
+                      </details>
+                    )}
+
+                    <form className="portal-form" style={{ marginTop: 12 }} onSubmit={(e) => handleTicketUpdate(e, ticket)}>
+                      <div className="form-grid-2">
+                        <label className="form-field">
+                          <span>Ticket status</span>
+                          <select name="status" defaultValue={ticket.status}>
+                            <option value="Open">Open</option>
+                            <option value="In Progress">In Progress</option>
+                            <option value="Resolved">Resolved</option>
+                            <option value="Closed">Closed</option>
+                          </select>
+                        </label>
+                      </div>
+                      <label className="form-field">
+                        <span>Administrator response (visible to requester)</span>
+                        <textarea
+                          name="admin_response"
+                          rows={3}
+                          defaultValue={ticket.admin_response || ""}
+                          placeholder="Write your resolution or follow-up instructions for the user…"
+                        />
+                      </label>
+                      <div className="form-actions">
+                        <button type="submit" className="button primary" disabled={pending}>
+                          {pending ? "Saving…" : "Update ticket"}
+                        </button>
+                      </div>
+                    </form>
+                  </article>
+                ))}
+            </div>
+          ) : (
+            <div className="live-empty">
+              <strong>No support tickets found</strong>
+              <p>When visitors or researchers escalate an issue from the Portal Assistant, their ticket will appear here.</p>
+            </div>
+          )}
+        </section>
+      )}
 
       {section === "people" && (
         <>

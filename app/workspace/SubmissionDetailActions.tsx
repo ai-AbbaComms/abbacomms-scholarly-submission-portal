@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FormEvent, useState, useTransition } from "react";
+import { FormEvent, useEffect, useState, useTransition } from "react";
 import {
   inviteReviewerAction,
   inviteToAjicAction,
@@ -112,15 +112,30 @@ export function AuthorFollowupPanel({
             placeholder="Summarize your revisions, point-by-point responses, or final production notes…"
           />
         </label>
-        <label className="form-field">
+        <div className="form-field">
           <span>Updated manuscript file (PDF, DOC, or DOCX · max 25 MB)</span>
-          <input
-            type="file"
-            accept=".pdf,.doc,.docx"
-            required
-            onChange={(e) => setFile(e.target.files?.[0] || null)}
-          />
-        </label>
+          <label className={`upload-dropzone ${file ? "has-file" : ""}`}>
+            <input
+              type="file"
+              accept=".pdf,.doc,.docx"
+              className="sr-only"
+              onChange={(e) => setFile(e.target.files?.[0] || null)}
+            />
+            {file ? (
+              <div className="upload-selected">
+                <span className="upload-badge">FILE READY</span>
+                <strong>{file.name}</strong>
+                <small>{(file.size / (1024 * 1024)).toFixed(2)} MB · Click to replace</small>
+              </div>
+            ) : (
+              <div className="upload-empty">
+                <span className="upload-icon" aria-hidden="true">↑</span>
+                <strong>Click to select your updated manuscript</strong>
+                <small>PDF, DOC, or DOCX up to 25 MB</small>
+              </div>
+            )}
+          </label>
+        </div>
         {feedback && <p className={`inline-feedback ${feedback.type}`} role="status">{feedback.text}</p>}
         <button type="submit" className="button primary" disabled={pending}>
           {pending ? "Uploading & submitting…" : heading}
@@ -311,6 +326,11 @@ export function StaffWorkflowPanels({
   // Invite reviewer
   const availableReviewers = reviewers.filter((r) => !assignedReviewerIds.includes(r.user_id));
   const [reviewerId, setReviewerId] = useState(availableReviewers[0]?.user_id || "");
+  useEffect(() => {
+    if (!availableReviewers.some((r) => r.user_id === reviewerId)) {
+      setReviewerId(availableReviewers[0]?.user_id || "");
+    }
+  }, [availableReviewers, reviewerId]);
   const [inviteNote, setInviteNote] = useState("");
   const [dueDate, setDueDate] = useState(() => new Date(Date.now() + 14 * 86400_000).toISOString().slice(0, 10));
 
@@ -627,7 +647,7 @@ export function AjicInvitationBanner({
           <h2>You are invited to submit an extended version to AJIC</h2>
           <p>{note || "Start a separate AJIC journal submission for independent double-blind editorial review."}</p>
         </div>
-        <Link href={`/workspace/author?new=1&programme=AJIC&from=${submissionId}`} className="button primary">
+        <Link href={`/workspace/author?section=new&programme=AJIC&from=${submissionId}`} className="button primary">
           Start separate AJIC submission →
         </Link>
       </div>

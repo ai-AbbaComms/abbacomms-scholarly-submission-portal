@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { FormEvent, useState, useTransition } from "react";
 import { createSubmissionAction } from "../../lib/workflow-actions";
 import type { ProgrammeCode, PublicProgrammeInfo } from "../../lib/portal-types";
@@ -22,6 +23,7 @@ export function LiveSubmissionWizard({
   sourceSubmission?: { id: string; reference: string; title: string; abstract: string; keywords: string } | null;
   onClose?: () => void;
 }) {
+  const router = useRouter();
   const [programme, setProgramme] = useState<ProgrammeCode>(sourceSubmission ? "AJIC" : defaultProgramme);
   const currentProg = programmes[programme];
   const [trackId, setTrackId] = useState(currentProg.tracks[0]?.id || "");
@@ -128,6 +130,7 @@ export function LiveSubmissionWizard({
 
       setReceipt({ id: res.data.id, reference: res.data.reference, fileName: file.name });
       setStep("receipt");
+      router.refresh();
     });
   }
 

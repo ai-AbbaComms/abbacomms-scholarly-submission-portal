@@ -5,7 +5,7 @@ import { AppShell } from "../../components/AppShell";
 import { LiveSubmissionWizard } from "../LiveSubmissionWizard";
 import { LiveReviewerInvitations } from "../LiveReviewerInvitations";
 import { LiveSubmissionsTable, type TableSubmissionItem } from "../LiveSubmissionsTable";
-import { LiveAdminPanel } from "../LiveAdminPanel";
+import { LiveAdminPanel, type AdminSupportTicket } from "../LiveAdminPanel";
 import type {
   PortalRole,
   PortalUserRecord,
@@ -55,7 +55,7 @@ function resolveSection(role: PortalRole, rawSection?: string, isNew?: string): 
   if (role === "reviewer") return rawSection === "assigned" ? "assigned" : "invitations";
   if (role === "chair" || role === "editor") return rawSection === "ready" ? "ready" : "queue";
   if (role === "admin") {
-    if (rawSection === "people" || rawSection === "tracks" || rawSection === "settings" || rawSection === "audit") {
+    if (rawSection === "people" || rawSection === "tracks" || rawSection === "settings" || rawSection === "audit" || rawSection === "support") {
       return rawSection;
     }
     return "submissions";
@@ -86,6 +86,7 @@ function sectionMeta(role: PortalRole, section: string): { breadcrumb: string; t
   }
   const adminTitles: Record<string, { breadcrumb: string; title: string }> = {
     submissions: { breadcrumb: "Administration / Submissions", title: "Portal submissions" },
+    support: { breadcrumb: "Administration / Support Tickets", title: "Human support tickets" },
     people: { breadcrumb: "Administration / People & Roles", title: "People & role assignments" },
     tracks: { breadcrumb: "Administration / Tracks & Categories", title: "Tracks & subject areas" },
     settings: { breadcrumb: "Administration / Deadlines & Policy", title: "Deadlines & review policies" },
@@ -236,9 +237,10 @@ export default async function WorkspacePage({
   }[] = [];
   let auditEvents: { id: number; programme_code: string | null; action: string; details: Record<string, unknown>; created_at: string }[] = [];
   let outboxRows: { id: string; programme_code: string; recipient: string; template_key: string; status: string; created_at: string }[] = [];
+  let supportTickets: AdminSupportTicket[] = [];
 
   if (role === "admin" && section !== "submissions") {
-    const [usersRes, settingsRes, auditRes, outboxRes] = await Promise.all([
+    const [usersRes, settingsRes, auditRes, outboxRes, ticketsRes] = await Promise.all([
       section === "people" ? supabase.rpc("list_portal_users") : Promise.resolve({ data: [] }),
       section === "settings"
         ? supabase.from("programme_settings").select("programme_code, deadline_at, categories, review_policy, notification_templates")
@@ -249,11 +251,15 @@ export default async function WorkspacePage({
       section === "audit"
         ? supabase.from("notification_outbox").select("id, programme_code, recipient, template_key, status, created_at").order("created_at", { ascending: false }).limit(30)
         : Promise.resolve({ data: [] }),
+      section === "support"
+        ? supabase.from("support_tickets").select("*").order("created_at", { ascending: false }).limit(50)
+        : Promise.resolve({ data: [] }),
     ]);
     portalUsers = (usersRes.data as PortalUserRecord[]) || [];
     settingsRows = (settingsRes.data as typeof settingsRows) || [];
     auditEvents = (auditRes.data as typeof auditEvents) || [];
     outboxRows = (outboxRes.data as typeof outboxRows) || [];
+    supportTickets = (ticketsRes.data as AdminSupportTicket[]) || [];
   }
 
   const activeCount = submissions.filter((item) => !["Accepted", "Rejected", "Final files received"].includes(item.stage)).length;
@@ -405,12 +411,13 @@ export default async function WorkspacePage({
 
       {role === "admin" && section !== "submissions" && (
         <LiveAdminPanel
-          section={section as "people" | "tracks" | "settings" | "audit"}
+          section={section as "people" | "tracks" | "settings" | "audit" | "support"}
           users={portalUsers}
           tracks={(allTracks || []) as { id: string; programme_code: ProgrammeCode; name: string; active: boolean }[]}
           settings={settingsRows}
           auditEvents={auditEvents}
           outbox={outboxRows}
+          supportTickets={supportTickets}
         />
       )}
     </AppShell>

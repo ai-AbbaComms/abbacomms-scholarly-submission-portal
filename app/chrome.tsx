@@ -114,8 +114,8 @@ export function Footer() {
         <div className="footer-links">
           <Link href="/aicic">AICIC 2027</Link>
           <Link href="/ajic">AJIC Journal</Link>
-          <a href="https://abbacomms.com/" target="_blank" rel="noreferrer">Visit AbbaComms ↗</a>
-          <a href="https://www.pexels.com/photo/busy-diverse-colleagues-working-with-documents-5273643/" target="_blank" rel="noreferrer">Photo credit ↗</a>
+          <Link href="/auth/sign-in">Sign in</Link>
+          <a href="https://abbacomms.com/" target="_blank" rel="noreferrer">AbbaComms ↗</a>
         </div>
       </div>
     </footer>

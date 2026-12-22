@@ -375,3 +375,34 @@ export async function updateProgrammeSettingsAction(input: {
   revalidatePortal();
   return { ok: true, message: `${input.programme} settings updated.` };
 }
+
+export async function respondSupportTicketAction(input: {
+  ticketId: string;
+  reference: string;
+  requesterEmail: string;
+  subject: string;
+  status: "Open" | "In Progress" | "Resolved" | "Closed";
+  adminResponse: string;
+}): Promise<ActionResult> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("respond_support_ticket", {
+    p_ticket_id: input.ticketId,
+    p_status: input.status,
+    p_admin_response: input.adminResponse,
+  });
+  if (error) return { ok: false, error: error.message };
+
+  if (input.requesterEmail && input.adminResponse.trim()) {
+    await dispatchPortalEmail({
+      to: input.requesterEmail,
+      programme: "AICIC",
+      templateKey: "decision_published",
+      reference: input.reference,
+      title: `Support Ticket Update: ${input.subject}`,
+      customMessage: `Status: ${input.status}\n\nAdministrator response:\n${input.adminResponse.trim()}`,
+    }).catch(() => {});
+  }
+
+  revalidatePath("/workspace/admin");
+  return { ok: true, message: `Ticket ${input.reference} updated (${input.status}).` };
+}

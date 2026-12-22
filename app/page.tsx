@@ -53,7 +53,7 @@ export default async function Home() {
               <h1>Research deserves<br className="desktop-break" /> a clear path.</h1>
               <p>Submit conference papers to AICIC 2027 or original manuscripts to AJIC, and follow every stage of independent peer review from one secure workspace.</p>
               <div className="hero-cta-row">
-                <Link className="button primary" href={userEmail ? "/workspace/author?new=1" : "/auth/sign-up"}>
+                <Link className="button primary" href={userEmail ? "/workspace/author?section=new" : "/auth/sign-up"}>
                   {userEmail ? "Submit a manuscript" : "Create researcher account"} <span aria-hidden="true">→</span>
                 </Link>
                 <a className="button hero-secondary" href="#pathways">Explore pathways</a>
@@ -100,7 +100,7 @@ export default async function Home() {
                 <span><strong>{aicic?.deadline_at ? formatWatDateTime(aicic.deadline_at) : "2027 Call Open"}</strong></span>
               </div>
               <div className="path-actions">
-                <Link className="button primary" href="/workspace/author?new=1&programme=AICIC">Submit to AICIC <span aria-hidden="true">→</span></Link>
+                <Link className="button primary" href="/workspace/author?section=new&programme=AICIC">Submit to AICIC <span aria-hidden="true">→</span></Link>
                 <Link className="button outline" href="/aicic">Guidelines &amp; tracks</Link>
               </div>
             </article>
@@ -121,7 +121,7 @@ export default async function Home() {
                 <span><strong>Year-round rolling intake</strong></span>
               </div>
               <div className="path-actions">
-                <Link className="button primary" href="/workspace/author?new=1&programme=AJIC">Submit to AJIC <span aria-hidden="true">→</span></Link>
+                <Link className="button primary" href="/workspace/author?section=new&programme=AJIC">Submit to AJIC <span aria-hidden="true">→</span></Link>
                 <Link className="button outline" href="/ajic">Editorial policy</Link>
               </div>
             </article>

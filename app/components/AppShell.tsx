@@ -10,7 +10,7 @@ type NavItem = {
   key: string;
   label: string;
   href: string;
-  icon: "list" | "plus" | "inbox" | "check" | "users" | "layers" | "sliders" | "chart" | "user";
+  icon: "list" | "plus" | "inbox" | "check" | "users" | "layers" | "sliders" | "chart" | "user" | "support";
 };
 
 const ROLE_NAMES: Record<PortalRole, string> = {
@@ -40,6 +40,7 @@ const ROLE_NAV: Record<PortalRole, NavItem[]> = {
   ],
   admin: [
     { key: "submissions", label: "Submissions", href: "/workspace/admin", icon: "list" },
+    { key: "support", label: "Support Tickets", href: "/workspace/admin?section=support", icon: "support" },
     { key: "people", label: "People & Roles", href: "/workspace/admin?section=people", icon: "users" },
     { key: "tracks", label: "Tracks & Categories", href: "/workspace/admin?section=tracks", icon: "layers" },
     { key: "settings", label: "Deadlines & Policy", href: "/workspace/admin?section=settings", icon: "sliders" },
@@ -57,6 +58,7 @@ const ICON_PATHS: Record<NavItem["icon"], string> = {
   sliders: "M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6",
   chart: "M18 20V10M12 20V4M6 20v-6",
   user: "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 7a4 4 0 1 0 0-8 4 4 0 0 0 0 8",
+  support: "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z",
 };
 
 function NavIcon({ name }: { name: NavItem["icon"] }) {

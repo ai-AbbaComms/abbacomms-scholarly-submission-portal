@@ -90,7 +90,7 @@ export default async function ProgrammePage({ params }: { params: Promise<{ prog
         <p className="lead">{item.description}</p>
 
         <div className="programme-cta-bar">
-          <Link className="button primary" href={`/workspace/author?new=1&programme=${item.code}`}>
+          <Link className="button primary" href={`/workspace/author?section=new&programme=${item.code}`}>
             Submit to {item.code} <span aria-hidden="true">→</span>
           </Link>
           <a className="button outline" href={item.externalUrl} target="_blank" rel="noreferrer">
