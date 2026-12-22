@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { FormEvent, useState, useTransition } from "react";
 import { updateProfileAction } from "../../lib/workflow-actions";
 
@@ -35,6 +36,7 @@ export function ProfileEditor({
 }: {
   initial: { display_name: string; affiliation: string; country: string; orcid: string };
 }) {
+  const router = useRouter();
   const [displayName, setDisplayName] = useState(initial.display_name);
   const [affiliation, setAffiliation] = useState(initial.affiliation);
   const [country, setCountry] = useState(initial.country);
@@ -57,6 +59,7 @@ export function ProfileEditor({
       });
       if (res.ok) {
         setStatus({ type: "ok", text: res.message || "Profile saved." });
+        router.refresh();
       } else {
         setStatus({ type: "error", text: res.error });
       }

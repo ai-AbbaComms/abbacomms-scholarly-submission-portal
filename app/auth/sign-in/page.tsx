@@ -1,7 +1,7 @@
 import { AuthForm } from "../AuthForm";
 
 function safeNext(requested?: string): string {
-  if (!requested) return "/account";
+  if (!requested) return "/workspace/author";
   if (
     (requested.startsWith("/account") || requested.startsWith("/workspace")) &&
     !requested.includes("..") &&
@@ -10,7 +10,7 @@ function safeNext(requested?: string): string {
   ) {
     return requested;
   }
-  return "/account";
+  return "/workspace/author";
 }
 
 export default async function SignInPage({ searchParams }: { searchParams: Promise<{ next?: string; message?: string }> }) {

@@ -32,7 +32,23 @@ export function LiveSubmissionWizard({
   const [wordCount, setWordCount] = useState("4500");
   const [coauthors, setCoauthors] = useState<CoauthorInput[]>([]);
   const [file, setFile] = useState<File | null>(null);
+  const [dragOver, setDragOver] = useState(false);
   const [originality, setOriginality] = useState(false);
+  const abstractWords = abstract.trim() ? abstract.trim().split(/\s+/).length : 0;
+
+  function pickFile(candidate: File | null) {
+    if (!candidate) return;
+    if (!/\.(pdf|doc|docx)$/i.test(candidate.name)) {
+      setError("Only PDF, DOC, or DOCX manuscript files are accepted.");
+      return;
+    }
+    if (candidate.size > 25 * 1024 * 1024) {
+      setError("Manuscript file exceeds the 25 MB maximum size limit.");
+      return;
+    }
+    setError("");
+    setFile(candidate);
+  }
   const [step, setStep] = useState<"details" | "review" | "receipt">("details");
   const [error, setError] = useState("");
   const [receipt, setReceipt] = useState<{ id: string; reference: string; fileName: string } | null>(null);
@@ -223,7 +239,10 @@ export function LiveSubmissionWizard({
           </label>
 
           <label className="form-field">
-            <span>Abstract</span>
+            <span className="field-label-split">
+              <span>Abstract</span>
+              <small className="word-counter">{abstractWords} {abstractWords === 1 ? "word" : "words"}</small>
+            </span>
             <textarea required minLength={20} rows={5} value={abstract} onChange={(e) => setAbstract(e.target.value)} />
           </label>
 
@@ -238,16 +257,42 @@ export function LiveSubmissionWizard({
             </label>
           </div>
 
-          <label className="form-field">
+          <div className="form-field">
             <span>Manuscript file (PDF, DOC, or DOCX · max 25 MB)</span>
-            <input
-              type="file"
-              accept=".pdf,.doc,.docx"
-              required
-              onChange={(e) => setFile(e.target.files?.[0] || null)}
-            />
-            {file && <small>Selected: {file.name} ({(file.size / (1024 * 1024)).toFixed(2)} MB)</small>}
-          </label>
+            <label
+              className={`upload-dropzone ${dragOver ? "dragging" : ""} ${file ? "has-file" : ""}`}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragOver(true);
+              }}
+              onDragLeave={() => setDragOver(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDragOver(false);
+                pickFile(e.dataTransfer.files?.[0] || null);
+              }}
+            >
+              <input
+                type="file"
+                accept=".pdf,.doc,.docx"
+                className="sr-only"
+                onChange={(e) => pickFile(e.target.files?.[0] || null)}
+              />
+              {file ? (
+                <div className="upload-selected">
+                  <span className="upload-badge">FILE READY</span>
+                  <strong>{file.name}</strong>
+                  <small>{(file.size / (1024 * 1024)).toFixed(2)} MB · Click or drop another file to replace</small>
+                </div>
+              ) : (
+                <div className="upload-empty">
+                  <span className="upload-icon" aria-hidden="true">↑</span>
+                  <strong>Click to upload or drag and drop your manuscript</strong>
+                  <small>PDF, DOC, or DOCX up to 25 MB · Stored in private encrypted storage</small>
+                </div>
+              )}
+            </label>
+          </div>
 
           <label className="form-check">
             <input type="checkbox" required checked={originality} onChange={(e) => setOriginality(e.target.checked)} />

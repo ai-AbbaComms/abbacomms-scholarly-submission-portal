@@ -2,5 +2,57 @@ import "./auth.css";
 import Link from "next/link";
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
-  return <main className="auth-shell"><div className="auth-brand"><Link href="/">AbbaComms <span>Scholarly Portal</span></Link></div>{children}</main>;
+  return (
+    <div className="auth-split">
+      <aside className="auth-aside" aria-label="AbbaComms Scholarly Portal overview">
+        <div className="auth-aside-inner">
+          <Link href="/" className="auth-aside-brand">
+            <span className="auth-logo-pill">
+              <img src="/abbacomms.jpeg" alt="AbbaComms" />
+            </span>
+            <span className="auth-aside-kicker">SCHOLARLY PORTAL</span>
+          </Link>
+
+          <div className="auth-aside-copy">
+            <div className="auth-gold-rule" aria-hidden="true" />
+            <h2>Independent peer review for AICIC 2027 &amp; AJIC.</h2>
+            <p>
+              One secure researcher account for conference paper submissions, journal manuscripts,
+              peer-review assignments, and committee decisions.
+            </p>
+          </div>
+
+          <ul className="auth-trust-list">
+            <li>
+              <strong>Double-anonymous peer review</strong>
+              <span>Author identities are strictly isolated from assigned reviewers.</span>
+            </li>
+            <li>
+              <strong>Encrypted manuscript storage</strong>
+              <span>Files are stored privately with short-lived, role-verified access.</span>
+            </li>
+            <li>
+              <strong>Human-led academic decisions</strong>
+              <span>Every recommendation and decision is recorded with full audit history.</span>
+            </li>
+          </ul>
+
+          <div className="auth-aside-footer">
+            <span>AbbaComms Scholarly Publishing</span>
+            <span>AICIC 2027 · AJIC Journal</span>
+          </div>
+        </div>
+      </aside>
+
+      <main className="auth-stage">
+        <div className="auth-mobile-brand">
+          <Link href="/">
+            <img src="/abbacomms.jpeg" alt="AbbaComms" />
+            <span>Scholarly Portal</span>
+          </Link>
+        </div>
+        <div className="auth-stage-inner">{children}</div>
+      </main>
+    </div>
+  );
 }

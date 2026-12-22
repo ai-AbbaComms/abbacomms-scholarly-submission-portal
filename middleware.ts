@@ -21,6 +21,7 @@ export async function middleware(request: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser();
   const pathname = request.nextUrl.pathname;
   const isProtected = pathname.startsWith("/account") || pathname.startsWith("/workspace");
+  const isAuthEntry = pathname === "/auth/sign-in" || pathname === "/auth/sign-up";
 
   if (!user && isProtected) {
     const signIn = request.nextUrl.clone();
@@ -29,9 +30,17 @@ export async function middleware(request: NextRequest) {
     signIn.searchParams.set("next", fullTarget);
     return NextResponse.redirect(signIn);
   }
+
+  if (user && isAuthEntry) {
+    const workspace = request.nextUrl.clone();
+    workspace.pathname = "/workspace/author";
+    workspace.search = "";
+    return NextResponse.redirect(workspace);
+  }
+
   return response;
 }
 
 export const config = {
-  matcher: ["/account/:path*", "/workspace/:path*", "/auth/callback"],
+  matcher: ["/account/:path*", "/workspace/:path*", "/auth/:path*"],
 };

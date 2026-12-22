@@ -323,3 +323,83 @@ h3{color:var(--navy)}
   .app-content{padding:18px 16px 32px}
   .app-kpi-grid{grid-template-columns:1fr}
 }
+
+
+/* ==========================================================================
+   World-Class Polish: Public Harmony, Dropzone, 2-Column Editorial & States
+   ========================================================================== */
+.button.primary{background:#00275d;color:white;border:1px solid #00275d}
+.button.primary:hover{background:#0e3b7a}
+.hero .button.primary{background:#059669;color:white;border-color:#059669}
+.hero .button.primary:hover{background:#047857}
+.path-journal-mark{display:inline-flex;align-items:center;justify-content:center;padding:8px 16px;border-radius:10px;background:linear-gradient(145deg,#00214d,#0b356b);color:white;font:700 22px Georgia,serif;letter-spacing:1.4px;border:1px solid #c89b3c88;box-shadow:0 6px 16px #00275d1c}
+
+/* Drag-and-drop manuscript upload zone & word counter */
+.field-label-split{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.word-counter{font-size:11.5px;font-weight:650;color:#64748b;font-variant-numeric:tabular-nums}
+.upload-dropzone{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:28px 20px;border:1.5px dashed #b8c9d9;border-radius:12px;background:#f8fafc;cursor:pointer;transition:border-color .15s,background .15s}
+.upload-dropzone:hover,.upload-dropzone.dragging{border-color:#00275d;background:#eef5fc}
+.upload-dropzone.has-file{border-style:solid;border-color:#059669;background:#f0fdf4}
+.upload-empty,.upload-selected{display:flex;flex-direction:column;align-items:center;gap:6px}
+.upload-icon{width:40px;height:40px;border-radius:10px;background:#e2ecf6;color:var(--navy);display:grid;place-items:center;font-size:18px;font-weight:800}
+.upload-badge{display:inline-block;padding:3px 9px;border-radius:999px;background:#059669;color:white;font-size:10.5px;font-weight:800;letter-spacing:.7px}
+.upload-empty strong,.upload-selected strong{font-size:14px;color:var(--navy)}
+.upload-empty small,.upload-selected small{font-size:12px;color:#64748b}
+
+/* Table polish & tabular numerals */
+.num-cell,.app-kpi strong{font-variant-numeric:tabular-nums}
+.live-table tbody tr{transition:background .12s}
+.live-table tbody tr:hover{background:#f8fafc}
+.table-title-link{display:block;font-weight:700;color:var(--navy);text-decoration:none;line-height:1.35}
+.table-title-link:hover{color:#059669;text-decoration:underline}
+.programme-tag{display:inline-block;padding:3px 9px;border-radius:6px;font-size:11px;font-weight:800;letter-spacing:.4px}
+.programme-tag.aicic{background:#e6f4ec;color:#146334}
+.programme-tag.ajic{background:#fbf0d6;color:#785410}
+
+/* 2-Column Editorial Detail Layout */
+.editorial-layout{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:20px;align-items:start}
+.editorial-main{display:flex;flex-direction:column;gap:20px;min-width:0}
+.editorial-rail{position:sticky;top:86px;display:flex;flex-direction:column;gap:16px}
+.meta-rail-card{padding:20px}
+.meta-rail-head{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:10.5px;font-weight:800;letter-spacing:1.1px;color:#64748b}
+.meta-rail-ref{font-size:20px;font-weight:800;color:var(--navy);letter-spacing:-.4px;margin:6px 0 16px;font-variant-numeric:tabular-nums}
+.copy-ref-btn{border:1px solid #cbd5e1;border-radius:6px;background:white;color:var(--navy);padding:4px 9px;font-size:11.5px;font-weight:700;cursor:pointer}
+.copy-ref-btn:hover{background:#f1f5f9}
+.meta-rail-dl{margin:0;display:grid;gap:12px;padding-top:14px;border-top:1px solid #edf2f7}
+.meta-rail-dl dt{font-size:11px;font-weight:750;text-transform:uppercase;letter-spacing:.6px;color:#64748b}
+.meta-rail-dl dd{margin:3px 0 0;font-size:13.5px;color:var(--ink);font-weight:600}
+.meta-rail-authors{margin-top:18px;padding-top:16px;border-top:1px solid #edf2f7}
+.meta-rail-authors h3{font-size:13px;margin:0 0 10px;color:var(--navy)}
+.meta-rail-authors ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.meta-rail-authors li{display:flex;flex-direction:column;gap:2px;font-size:13px}
+.meta-rail-authors li .badge{width:fit-content;margin:2px 0;font-size:10.5px;padding:2px 8px}
+.meta-rail-authors li small{color:#64748b;font-size:12px;word-break:break-word}
+
+/* Branded 404 & Error Status Pages */
+.status-page{min-height:68vh;display:grid;place-items:center;padding:48px 20px;background:#f4f7fa}
+.status-card{width:min(100%,520px);padding:38px 34px;border-radius:16px;background:white;border:1px solid #e2e8f0;box-shadow:0 14px 36px #00275d0c;text-align:center}
+.status-code{display:inline-block;padding:4px 12px;border-radius:999px;background:#e9f2fb;color:var(--navy);font-size:12px;font-weight:800;letter-spacing:.8px;text-transform:uppercase}
+.status-card h1{font-size:30px;letter-spacing:-.8px;color:var(--navy);margin:14px 0 10px}
+.status-card p{color:#5b6f84;font-size:14.5px;margin:0 0 24px}
+.status-actions{display:flex;justify-content:center;flex-wrap:wrap;gap:10px}
+
+/* Smooth Loading Skeletons */
+@keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+.skeleton-shell{display:flex;min-height:100vh;background:#f4f7fa}
+.skeleton-sidebar{width:256px;background:#00214d;flex:none}
+.skeleton-main{flex:1;display:flex;flex-direction:column}
+.skeleton-topbar{height:66px;background:white;border-bottom:1px solid #e2e8f0}
+.skeleton-body{max-width:1160px;width:100%;margin:0 auto;padding:26px 28px;display:grid;gap:20px}
+.skeleton-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.skeleton-box{border-radius:12px;background:linear-gradient(90deg,#e9eef4 25%,#f5f8fb 50%,#e9eef4 75%);background-size:200% 100%;animation:shimmer 1.4s infinite linear}
+.skeleton-box.h-96{height:96px}
+.skeleton-box.h-320{height:320px}
+
+@media(max-width:1024px){
+  .editorial-layout{grid-template-columns:1fr}
+  .editorial-rail{position:static}
+}
+@media(max-width:960px){
+  .skeleton-sidebar{display:none}
+  .skeleton-kpis{grid-template-columns:1fr}
+}

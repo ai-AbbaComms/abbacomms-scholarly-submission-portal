@@ -21,15 +21,11 @@ export function LiveSubmissionsTable({
   items,
   emptyTitle,
   emptyDescription,
-  showNewCta = false,
-  onNewClick,
 }: {
   role: PortalRole;
   items: TableSubmissionItem[];
   emptyTitle: string;
   emptyDescription: string;
-  showNewCta?: boolean;
-  onNewClick?: () => void;
 }) {
   const [search, setSearch] = useState("");
   const [programmeFilter, setProgrammeFilter] = useState<"ALL" | ProgrammeCode>("ALL");
@@ -102,15 +98,17 @@ export function LiveSubmissionsTable({
             <tbody>
               {filtered.map((item) => (
                 <tr key={item.id}>
-                  <td><strong>{item.reference}</strong></td>
+                  <td className="num-cell"><strong>{item.reference}</strong></td>
                   <td>
-                    <strong>{item.title}</strong>
+                    <Link href={`/workspace/${role}/submissions/${item.id}`} className="table-title-link">
+                      {item.title}
+                    </Link>
                     <small>{item.category}{item.track_name ? ` · ${item.track_name}` : ""}</small>
                   </td>
-                  <td>{item.programme_code}</td>
+                  <td><span className={`programme-tag ${item.programme_code.toLowerCase()}`}>{item.programme_code}</span></td>
                   <td><span className={`status-pill ${stageTone(item.stage)}`}>{item.stage}</span></td>
-                  <td>R{item.current_round}</td>
-                  <td>{formatShortDate(item.updated_at)}</td>
+                  <td className="num-cell">R{item.current_round}</td>
+                  <td className="num-cell">{formatShortDate(item.updated_at)}</td>
                   <td>
                     <Link href={`/workspace/${role}/submissions/${item.id}`} className="account-text-link">
                       Open →
@@ -126,11 +124,6 @@ export function LiveSubmissionsTable({
           <span className="live-empty-icon" aria-hidden="true">▤</span>
           <strong>{items.length ? "No submissions match your filters" : emptyTitle}</strong>
           <p>{items.length ? "Try clearing the search query or stage filter." : emptyDescription}</p>
-          {showNewCta && !items.length && onNewClick && (
-            <button type="button" className="button primary" onClick={onNewClick}>
-              + Start new submission
-            </button>
-          )}
         </div>
       )}
     </div>

@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "../../../lib/supabase/server";
 
 function safeDestination(requested: string | null): string {
-  if (!requested) return "/account";
+  if (!requested) return "/workspace/author";
   if (
     (requested.startsWith("/account") || requested.startsWith("/workspace") || requested.startsWith("/auth/reset-password")) &&
     !requested.includes("..") &&
@@ -11,7 +11,7 @@ function safeDestination(requested: string | null): string {
   ) {
     return requested;
   }
-  return "/account";
+  return "/workspace/author";
 }
 
 export async function GET(request: NextRequest) {
