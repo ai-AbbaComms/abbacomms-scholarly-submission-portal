@@ -39,19 +39,29 @@ export async function updateProfileAction(input: {
   const displayName = input.display_name.trim();
   if (displayName.length < 2) return { ok: false, error: "Display name must be at least 2 characters." };
 
-  const { error } = await supabase.from("profiles").upsert(
-    {
-      user_id: user.id,
-      display_name: displayName.slice(0, 120),
-      affiliation: input.affiliation.trim().slice(0, 200) || null,
-      country: input.country.trim().slice(0, 100) || null,
-      orcid: input.orcid.trim().slice(0, 40) || null,
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: "user_id" }
-  );
+  const payload = {
+    display_name: displayName.slice(0, 120),
+    affiliation: input.affiliation.trim().slice(0, 200) || null,
+    country: input.country.trim().slice(0, 100) || null,
+    orcid: input.orcid.trim().slice(0, 40) || null,
+  };
 
-  if (error) return { ok: false, error: error.message };
+  // Update existing profile first (column-level UPDATE grant includes updated_at)
+  const { data: updated, error: updateError } = await supabase
+    .from("profiles")
+    .update({ ...payload, updated_at: new Date().toISOString() })
+    .eq("user_id", user.id)
+    .select("user_id");
+
+  if (updateError) return { ok: false, error: updateError.message };
+
+  // Fallback insert if profile row does not exist yet (column-level INSERT grant excludes updated_at)
+  if (!updated?.length) {
+    const { error: insertError } = await supabase
+      .from("profiles")
+      .insert({ user_id: user.id, ...payload });
+    if (insertError) return { ok: false, error: insertError.message };
+  }
   revalidatePortal();
   return { ok: true, message: "Profile updated." };
 }
