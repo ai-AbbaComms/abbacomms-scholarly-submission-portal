@@ -1,0 +1,252 @@
+export type ProgrammeCode = "AICIC" | "AJIC";
+export type PortalRole = "author" | "reviewer" | "chair" | "editor" | "admin";
+export type SubmissionStage =
+  | "Screening"
+  | "Corrections requested"
+  | "In review"
+  | "Recommendation"
+  | "Decision recorded"
+  | "Revision requested"
+  | "Accepted"
+  | "Rejected"
+  | "Final files received";
+
+export type AcademicDecision = "Accept" | "Minor revision" | "Major revision" | "Reject";
+
+export type ReviewPolicyConfig = {
+  target: number;
+  thirdReview: string;
+  anonymity: string;
+  criteria: string[];
+};
+
+export type PublicProgrammeInfo = {
+  code: ProgrammeCode;
+  name: string;
+  timezone: string;
+  deadline_at: string | null;
+  categories: string[];
+  review_policy: ReviewPolicyConfig;
+  tracks: { id: string; name: string }[];
+};
+
+export type SubmissionRow = {
+  id: string;
+  reference: string;
+  programme_code: ProgrammeCode;
+  track_id: string;
+  category: string;
+  title: string;
+  abstract: string;
+  keywords: string;
+  word_count: number | null;
+  edition: string;
+  stage: SubmissionStage;
+  current_round: number;
+  screening_note: string | null;
+  chair_recommendation: AcademicDecision | null;
+  chair_rationale: string | null;
+  final_decision: AcademicDecision | null;
+  decision_message: string | null;
+  ajic_invitation_status: "Invited" | "Accepted" | "Declined" | null;
+  ajic_invitation_note: string | null;
+  source_submission_id: string | null;
+  submitted_at: string;
+  updated_at: string;
+};
+
+export type SubmissionAuthorRow = {
+  submission_id: string;
+  user_id: string | null;
+  display_name: string;
+  email: string;
+  affiliation: string | null;
+  author_order: number;
+  is_corresponding: boolean;
+};
+
+export type SubmissionFileRow = {
+  id: string;
+  submission_id: string;
+  uploaded_by: string;
+  file_kind: "manuscript" | "revision" | "final" | "supplementary";
+  round: number;
+  object_path: string;
+  original_name: string;
+  media_type: string;
+  size_bytes: number;
+  created_at: string;
+};
+
+export type ReviewerAssignmentRow = {
+  id: string;
+  submission_id: string;
+  reviewer_id: string;
+  round: number;
+  response: "Invited" | "Accepted" | "Declined" | "Conflict";
+  conflict_note: string | null;
+  invitation_note: string | null;
+  invited_at: string;
+  responded_at: string | null;
+  due_at: string | null;
+};
+
+export type ReviewRow = {
+  id: string;
+  assignment_id: string;
+  scores: Record<string, number>;
+  author_comments: string;
+  recommendation: AcademicDecision;
+  submitted_at: string;
+  updated_at: string;
+};
+
+export type ReviewChairNoteRow = {
+  review_id: string;
+  chair_comments: string;
+  updated_at: string;
+};
+
+export type DecisionRow = {
+  id: string;
+  submission_id: string;
+  round: number;
+  decision: AcademicDecision;
+  message_to_author: string;
+  recorded_at: string;
+};
+
+export type AuthorResponseRow = {
+  id: string;
+  submission_id: string;
+  round: number;
+  kind: "Correction" | "Revision" | "Final files" | "Decision response";
+  message: string;
+  file_id: string | null;
+  created_at: string;
+};
+
+export type ReviewerCoiPreview = {
+  assignment_id: string;
+  response: "Invited" | "Accepted" | "Declined" | "Conflict";
+  round: number;
+  due_at: string | null;
+  invitation_note: string | null;
+  reference: string;
+  programme_code: ProgrammeCode;
+  category: string;
+  track_name: string;
+  title: string;
+  abstract: string;
+  keywords: string;
+};
+
+export type ReviewerDirectoryItem = {
+  user_id: string;
+  display_name: string;
+  affiliation: string | null;
+  email: string;
+};
+
+export type PortalUserRecord = {
+  user_id: string;
+  email: string;
+  display_name: string;
+  affiliation: string | null;
+  country: string | null;
+  orcid: string | null;
+  created_at: string;
+  roles: {
+    id: string;
+    programme_code: ProgrammeCode;
+    role: PortalRole;
+    track_id: string | null;
+    track_name: string | null;
+  }[];
+};
+
+export const ACADEMIC_DECISIONS: AcademicDecision[] = [
+  "Accept",
+  "Minor revision",
+  "Major revision",
+  "Reject",
+];
+
+export const DEFAULT_CRITERIA = [
+  "Originality",
+  "Relevance",
+  "Methodology",
+  "Clarity",
+  "Contribution",
+];
+
+export function formatWatDateTime(iso: string | null | undefined): string {
+  if (!iso) return "Not set";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "Not set";
+  return `${new Intl.DateTimeFormat("en-NG", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    timeZone: "Africa/Lagos",
+  }).format(date)} WAT (UTC+1)`;
+}
+
+export function formatUtcDateTime(iso: string | null | undefined): string {
+  if (!iso) return "Not set";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "Not set";
+  return `${new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    timeZone: "UTC",
+  }).format(date)} UTC`;
+}
+
+export function formatShortDate(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "—";
+  return new Intl.DateTimeFormat("en-NG", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "Africa/Lagos",
+  }).format(date);
+}
+
+export function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+export function stageTone(stage: string): "green" | "red" | "gold" | "blue" {
+  if (["Accepted", "Final files received", "Completed"].includes(stage)) return "green";
+  if (["Rejected", "Declined", "Conflict", "failed"].includes(stage)) return "red";
+  if (["Revision requested", "Corrections requested", "Invited", "Recommendation", "Screening", "queued"].includes(stage)) return "gold";
+  return "blue";
+}
+
+export function authorProgressSteps(stage: SubmissionStage): { label: string; state: "done" | "current" | "upcoming" }[] {
+  const labels = ["Submitted", "Screening", "Peer review", "Decision", "Follow-up"];
+  const current =
+    stage === "Screening" || stage === "Corrections requested"
+      ? 1
+      : stage === "In review"
+        ? 2
+        : stage === "Recommendation" || stage === "Decision recorded" || stage === "Rejected"
+          ? 3
+          : 4;
+  return labels.map((label, i) => ({
+    label,
+    state: i < current ? "done" : i === current ? "current" : "upcoming",
+  }));
+}

@@ -1,8 +1,19 @@
 import { AuthForm } from "../AuthForm";
 
-export default async function SignInPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
+function safeNext(requested?: string): string {
+  if (!requested) return "/account";
+  if (
+    (requested.startsWith("/account") || requested.startsWith("/workspace")) &&
+    !requested.includes("..") &&
+    !requested.includes("\\") &&
+    !requested.startsWith("//")
+  ) {
+    return requested;
+  }
+  return "/account";
+}
+
+export default async function SignInPage({ searchParams }: { searchParams: Promise<{ next?: string; message?: string }> }) {
   const params = await searchParams;
-  const requested = params.next || "/account";
-  const nextPath = requested.startsWith("/account/") && !requested.includes("..") && !requested.includes("\\") ? requested : "/account";
-  return <AuthForm mode="sign-in" nextPath={nextPath} />;
+  return <AuthForm mode="sign-in" nextPath={safeNext(params.next)} bannerMessage={params.message} />;
 }

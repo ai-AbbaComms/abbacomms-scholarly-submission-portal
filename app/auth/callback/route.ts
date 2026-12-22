@@ -1,10 +1,22 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "../../../lib/supabase/server";
 
+function safeDestination(requested: string | null): string {
+  if (!requested) return "/account";
+  if (
+    (requested.startsWith("/account") || requested.startsWith("/workspace") || requested.startsWith("/auth/reset-password")) &&
+    !requested.includes("..") &&
+    !requested.includes("\\") &&
+    !requested.startsWith("//")
+  ) {
+    return requested;
+  }
+  return "/account";
+}
+
 export async function GET(request: NextRequest) {
   const code = request.nextUrl.searchParams.get("code");
-  const requested = request.nextUrl.searchParams.get("next") || "/account";
-  const destination = requested.startsWith("/account/") && !requested.includes("..") && !requested.includes("\\") ? requested : "/account";
+  const destination = safeDestination(request.nextUrl.searchParams.get("next"));
   if (code) {
     const supabase = await createClient();
     const { error } = await supabase.auth.exchangeCodeForSession(code);

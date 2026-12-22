@@ -19,15 +19,19 @@ export async function middleware(request: NextRequest) {
   });
 
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user && request.nextUrl.pathname.startsWith("/account")) {
+  const pathname = request.nextUrl.pathname;
+  const isProtected = pathname.startsWith("/account") || pathname.startsWith("/workspace");
+
+  if (!user && isProtected) {
     const signIn = request.nextUrl.clone();
     signIn.pathname = "/auth/sign-in";
-    signIn.searchParams.set("next", request.nextUrl.pathname);
+    const fullTarget = `${pathname}${request.nextUrl.search}`;
+    signIn.searchParams.set("next", fullTarget);
     return NextResponse.redirect(signIn);
   }
   return response;
 }
 
 export const config = {
-  matcher: ["/account/:path*", "/auth/callback"],
+  matcher: ["/account/:path*", "/workspace/:path*", "/auth/callback"],
 };

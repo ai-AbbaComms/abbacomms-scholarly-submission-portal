@@ -1,0 +1,138 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { formatShortDate, stageTone, type PortalRole, type ProgrammeCode } from "../../lib/portal-types";
+
+export type TableSubmissionItem = {
+  id: string;
+  reference: string;
+  programme_code: ProgrammeCode;
+  category: string;
+  title: string;
+  stage: string;
+  current_round: number;
+  updated_at: string;
+  track_name?: string;
+};
+
+export function LiveSubmissionsTable({
+  role,
+  items,
+  emptyTitle,
+  emptyDescription,
+  showNewCta = false,
+  onNewClick,
+}: {
+  role: PortalRole;
+  items: TableSubmissionItem[];
+  emptyTitle: string;
+  emptyDescription: string;
+  showNewCta?: boolean;
+  onNewClick?: () => void;
+}) {
+  const [search, setSearch] = useState("");
+  const [programmeFilter, setProgrammeFilter] = useState<"ALL" | ProgrammeCode>("ALL");
+  const [stageFilter, setStageFilter] = useState("ALL");
+
+  const stages = useMemo(() => Array.from(new Set(items.map((i) => i.stage))), [items]);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return items.filter((item) => {
+      if (programmeFilter !== "ALL" && item.programme_code !== programmeFilter) return false;
+      if (stageFilter !== "ALL" && item.stage !== stageFilter) return false;
+      if (!q) return true;
+      return (
+        item.reference.toLowerCase().includes(q) ||
+        item.title.toLowerCase().includes(q) ||
+        item.category.toLowerCase().includes(q) ||
+        (item.track_name || "").toLowerCase().includes(q)
+      );
+    });
+  }, [items, search, programmeFilter, stageFilter]);
+
+  return (
+    <div>
+      {items.length > 0 && (
+        <div className="table-toolbar">
+          <input
+            type="search"
+            aria-label="Search submissions"
+            placeholder="Search reference, title, track, or category…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          <select
+            aria-label="Filter by programme"
+            value={programmeFilter}
+            onChange={(e) => setProgrammeFilter(e.target.value as "ALL" | ProgrammeCode)}
+          >
+            <option value="ALL">All programmes</option>
+            <option value="AICIC">AICIC 2027</option>
+            <option value="AJIC">AJIC Journal</option>
+          </select>
+          <select
+            aria-label="Filter by stage"
+            value={stageFilter}
+            onChange={(e) => setStageFilter(e.target.value)}
+          >
+            <option value="ALL">All stages</option>
+            {stages.map((s) => (
+              <option key={s} value={s}>{s}</option>
+            ))}
+          </select>
+        </div>
+      )}
+
+      {filtered.length ? (
+        <div className="live-table-wrap">
+          <table className="live-table">
+            <thead>
+              <tr>
+                <th>Reference</th>
+                <th>Manuscript</th>
+                <th>Programme</th>
+                <th>Status</th>
+                <th>Round</th>
+                <th>Updated</th>
+                <th><span className="sr-only">Action</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((item) => (
+                <tr key={item.id}>
+                  <td><strong>{item.reference}</strong></td>
+                  <td>
+                    <strong>{item.title}</strong>
+                    <small>{item.category}{item.track_name ? ` · ${item.track_name}` : ""}</small>
+                  </td>
+                  <td>{item.programme_code}</td>
+                  <td><span className={`status-pill ${stageTone(item.stage)}`}>{item.stage}</span></td>
+                  <td>R{item.current_round}</td>
+                  <td>{formatShortDate(item.updated_at)}</td>
+                  <td>
+                    <Link href={`/workspace/${role}/submissions/${item.id}`} className="account-text-link">
+                      Open →
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <div className="live-empty">
+          <span className="live-empty-icon" aria-hidden="true">▤</span>
+          <strong>{items.length ? "No submissions match your filters" : emptyTitle}</strong>
+          <p>{items.length ? "Try clearing the search query or stage filter." : emptyDescription}</p>
+          {showNewCta && !items.length && onNewClick && (
+            <button type="button" className="button primary" onClick={onNewClick}>
+              + Start new submission
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

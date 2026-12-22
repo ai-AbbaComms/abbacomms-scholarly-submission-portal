@@ -1,0 +1,367 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { createClient } from "./supabase/server";
+import { dispatchPortalEmail } from "./email";
+import type { AcademicDecision, PortalRole, ProgrammeCode, ReviewPolicyConfig } from "./portal-types";
+
+export type ActionResult<T = undefined> = { ok: true; data?: T; message?: string } | { ok: false; error: string };
+
+function revalidatePortal(submissionId?: string) {
+  revalidatePath("/");
+  revalidatePath("/aicic");
+  revalidatePath("/ajic");
+  revalidatePath("/account");
+  revalidatePath("/workspace/author");
+  revalidatePath("/workspace/reviewer");
+  revalidatePath("/workspace/chair");
+  revalidatePath("/workspace/editor");
+  revalidatePath("/workspace/admin");
+  if (submissionId) {
+    revalidatePath(`/workspace/author/submissions/${submissionId}`);
+    revalidatePath(`/workspace/reviewer/submissions/${submissionId}`);
+    revalidatePath(`/workspace/chair/submissions/${submissionId}`);
+    revalidatePath(`/workspace/editor/submissions/${submissionId}`);
+    revalidatePath(`/workspace/admin/submissions/${submissionId}`);
+  }
+}
+
+export async function updateProfileAction(input: {
+  display_name: string;
+  affiliation: string;
+  country: string;
+  orcid: string;
+}): Promise<ActionResult> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "Authentication required." };
+
+  const displayName = input.display_name.trim();
+  if (displayName.length < 2) return { ok: false, error: "Display name must be at least 2 characters." };
+
+  const { error } = await supabase.from("profiles").upsert(
+    {
+      user_id: user.id,
+      display_name: displayName.slice(0, 120),
+      affiliation: input.affiliation.trim().slice(0, 200) || null,
+      country: input.country.trim().slice(0, 100) || null,
+      orcid: input.orcid.trim().slice(0, 40) || null,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "user_id" }
+  );
+
+  if (error) return { ok: false, error: error.message };
+  revalidatePortal();
+  return { ok: true, message: "Profile updated." };
+}
+
+export async function createSubmissionAction(input: {
+  programme: ProgrammeCode;
+  trackId: string;
+  category: string;
+  title: string;
+  abstract: string;
+  keywords: string;
+  wordCount: number;
+  originalityDeclared: boolean;
+  coauthors: { display_name: string; email: string; affiliation: string }[];
+  sourceSubmissionId?: string | null;
+}): Promise<ActionResult<{ id: string; reference: string }>> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "Authentication required." };
+
+  const { data, error } = await supabase.rpc("create_submission", {
+    p_programme: input.programme,
+    p_track_id: input.trackId,
+    p_category: input.category,
+    p_title: input.title,
+    p_abstract: input.abstract,
+    p_keywords: input.keywords,
+    p_word_count: input.wordCount,
+    p_originality_declared: input.originalityDeclared,
+    p_coauthors: input.coauthors,
+    p_source_submission_id: input.sourceSubmissionId || null,
+  });
+
+  if (error || !data) {
+    return { ok: false, error: error?.message || "Could not create submission." };
+  }
+
+  const result = data as { id: string; reference: string };
+  if (user.email) {
+    await dispatchPortalEmail({
+      to: user.email,
+      programme: input.programme,
+      templateKey: "submission_received",
+      reference: result.reference,
+      title: input.title,
+    }).catch(() => {});
+  }
+
+  revalidatePortal(result.id);
+  return { ok: true, data: result, message: `Submission ${result.reference} recorded.` };
+}
+
+export async function respondToInvitationAction(input: {
+  assignmentId: string;
+  response: "Accepted" | "Declined" | "Conflict";
+  conflictNote?: string;
+}): Promise<ActionResult<{ response: string; stage: string }>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("respond_to_reviewer_invitation", {
+    p_assignment_id: input.assignmentId,
+    p_response: input.response,
+    p_conflict_note: input.conflictNote || null,
+  });
+  if (error) return { ok: false, error: error.message };
+  revalidatePortal();
+  return { ok: true, data: data as { response: string; stage: string }, message: `Invitation ${input.response.toLowerCase()}.` };
+}
+
+export async function saveReviewDraftAction(input: {
+  assignmentId: string;
+  scores: Record<string, number>;
+  authorComments: string;
+  chairComments: string;
+  recommendation: AcademicDecision;
+}): Promise<ActionResult> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("save_review_draft", {
+    p_assignment_id: input.assignmentId,
+    p_scores: input.scores,
+    p_author_comments: input.authorComments,
+    p_chair_comments: input.chairComments,
+    p_recommendation: input.recommendation,
+  });
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, message: "Review draft saved." };
+}
+
+export async function submitReviewAction(input: {
+  assignmentId: string;
+  submissionId: string;
+  scores: Record<string, number>;
+  authorComments: string;
+  chairComments: string;
+  recommendation: AcademicDecision;
+}): Promise<ActionResult<{ review_id: string; stage: string }>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("submit_review", {
+    p_assignment_id: input.assignmentId,
+    p_scores: input.scores,
+    p_author_comments: input.authorComments,
+    p_chair_comments: input.chairComments,
+    p_recommendation: input.recommendation,
+  });
+  if (error) return { ok: false, error: error.message };
+  revalidatePortal(input.submissionId);
+  return { ok: true, data: data as { review_id: string; stage: string }, message: "Structured review submitted." };
+}
+
+export async function recordScreeningAction(input: {
+  submissionId: string;
+  outcome: "Complete and in scope" | "Return for correction" | "Clarify scope with author";
+  note: string;
+}): Promise<ActionResult<string>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("record_screening", {
+    p_submission_id: input.submissionId,
+    p_outcome: input.outcome,
+    p_note: input.note,
+  });
+  if (error) return { ok: false, error: error.message };
+  revalidatePortal(input.submissionId);
+  return { ok: true, data: String(data), message: `Screening recorded: ${input.outcome}.` };
+}
+
+export async function inviteReviewerAction(input: {
+  submissionId: string;
+  reviewerId: string;
+  reviewerEmail?: string;
+  programme: ProgrammeCode;
+  reference: string;
+  title: string;
+  note: string;
+  dueAt?: string;
+}): Promise<ActionResult<string>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("invite_reviewer", {
+    p_submission_id: input.submissionId,
+    p_reviewer_id: input.reviewerId,
+    p_note: input.note || null,
+    p_due_at: input.dueAt || null,
+  });
+  if (error) return { ok: false, error: error.message };
+
+  if (input.reviewerEmail) {
+    await dispatchPortalEmail({
+      to: input.reviewerEmail,
+      programme: input.programme,
+      templateKey: "reviewer_invited",
+      reference: input.reference,
+      title: input.title,
+    }).catch(() => {});
+  }
+
+  revalidatePortal(input.submissionId);
+  return { ok: true, data: String(data), message: "Reviewer invitation recorded." };
+}
+
+export async function recordChairRecommendationAction(input: {
+  submissionId: string;
+  recommendation: AcademicDecision;
+  rationale: string;
+}): Promise<ActionResult> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("record_chair_recommendation", {
+    p_submission_id: input.submissionId,
+    p_recommendation: input.recommendation,
+    p_rationale: input.rationale,
+  });
+  if (error) return { ok: false, error: error.message };
+  revalidatePortal(input.submissionId);
+  return { ok: true, message: "Track Chair recommendation recorded for committee review." };
+}
+
+export async function recordFinalDecisionAction(input: {
+  submissionId: string;
+  programme: ProgrammeCode;
+  reference: string;
+  title: string;
+  authorEmail?: string;
+  decision: AcademicDecision;
+  message: string;
+}): Promise<ActionResult<string>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("record_final_decision", {
+    p_submission_id: input.submissionId,
+    p_decision: input.decision,
+    p_message: input.message,
+  });
+  if (error) return { ok: false, error: error.message };
+
+  if (input.authorEmail) {
+    await dispatchPortalEmail({
+      to: input.authorEmail,
+      programme: input.programme,
+      templateKey: "decision_published",
+      reference: input.reference,
+      title: input.title,
+      customMessage: input.message,
+    }).catch(() => {});
+  }
+
+  revalidatePortal(input.submissionId);
+  return { ok: true, data: String(data), message: `Decision recorded: ${input.decision}.` };
+}
+
+export async function submitAuthorFollowupAction(input: {
+  submissionId: string;
+  message: string;
+  fileId?: string | null;
+}): Promise<ActionResult<string>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("submit_author_followup", {
+    p_submission_id: input.submissionId,
+    p_message: input.message,
+    p_file_id: input.fileId || null,
+  });
+  if (error) return { ok: false, error: error.message };
+  revalidatePortal(input.submissionId);
+  return { ok: true, data: String(data), message: "Follow-up submitted successfully." };
+}
+
+export async function inviteToAjicAction(input: {
+  submissionId: string;
+  note: string;
+  authorEmail?: string;
+  reference: string;
+  title: string;
+}): Promise<ActionResult> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("invite_to_ajic", {
+    p_submission_id: input.submissionId,
+    p_note: input.note,
+  });
+  if (error) return { ok: false, error: error.message };
+
+  if (input.authorEmail) {
+    await dispatchPortalEmail({
+      to: input.authorEmail,
+      programme: "AJIC",
+      templateKey: "ajic_invitation",
+      reference: input.reference,
+      title: input.title,
+      customMessage: input.note,
+    }).catch(() => {});
+  }
+
+  revalidatePortal(input.submissionId);
+  return { ok: true, message: "Optional AJIC journal invitation recorded." };
+}
+
+export async function grantRoleAction(input: {
+  targetUserId: string;
+  programme: ProgrammeCode;
+  role: PortalRole;
+  trackId?: string | null;
+}): Promise<ActionResult> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("grant_programme_role", {
+    p_target_user_id: input.targetUserId,
+    p_programme: input.programme,
+    p_role: input.role,
+    p_track_id: input.role === "chair" ? input.trackId || null : null,
+  });
+  if (error) return { ok: false, error: error.message };
+  revalidatePortal();
+  return { ok: true, message: `Granted ${input.role} role for ${input.programme}.` };
+}
+
+export async function revokeRoleAction(roleId: string): Promise<ActionResult> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("revoke_programme_role", { p_role_id: roleId });
+  if (error) return { ok: false, error: error.message };
+  revalidatePortal();
+  return { ok: true, message: "Role assignment revoked." };
+}
+
+export async function upsertTrackAction(input: {
+  programme: ProgrammeCode;
+  name: string;
+  active: boolean;
+  trackId?: string | null;
+}): Promise<ActionResult> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("upsert_track", {
+    p_programme: input.programme,
+    p_name: input.name,
+    p_active: input.active,
+    p_track_id: input.trackId || null,
+  });
+  if (error) return { ok: false, error: error.message };
+  revalidatePortal();
+  return { ok: true, message: `${input.programme} track saved.` };
+}
+
+export async function updateProgrammeSettingsAction(input: {
+  programme: ProgrammeCode;
+  deadlineAt: string | null;
+  categories: string[];
+  reviewPolicy: ReviewPolicyConfig;
+  notificationTemplates: Record<string, string>;
+}): Promise<ActionResult> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("update_programme_settings", {
+    p_programme: input.programme,
+    p_deadline_at: input.deadlineAt,
+    p_categories: input.categories,
+    p_review_policy: input.reviewPolicy,
+    p_notification_templates: input.notificationTemplates,
+  });
+  if (error) return { ok: false, error: error.message };
+  revalidatePortal();
+  return { ok: true, message: `${input.programme} settings updated.` };
+}

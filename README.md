@@ -1,20 +1,17 @@
 # AbbaComms Scholarly Submission Portal
 
-A shared entry point for the AICIC conference and AJIC journal. Each programme keeps its own submission instructions, editorial policy and decisions.
+A shared scholarly submission and peer-review portal for the **AICIC 2027 Conference** and **AJIC Journal**. Each programme maintains its own tracks, categories, review policy, and independent decision authority.
 
-## Current implementation
+## Implemented capabilities
 
-- Responsive public landing and programme pages using the approved AbbaComms palette and supplied logos.
-- Supabase email/password sign-in, account confirmation and server-managed sessions.
-- A signed-in account overview that reads the user profile, programme roles, reviewer assignments and author submission records from Supabase.
-- Role workspaces that query live records under Supabase Row Level Security. They do not display the retired fictional sample manuscripts or save workflow changes to browser storage.
-- Private manuscript storage bucket and initial database schema in `supabase/migrations/`.
-
-## Important launch status
-
-The deployed portal is not ready to accept real papers. Secure database actions for submission creation, file upload, invitation response and conflict declaration, structured reviews, recommendations, committee decisions, revisions and notifications still need to be implemented and verified. The current author view says intake is closed; the reviewer view keeps unaccepted manuscripts hidden. Do not send real manuscripts through the portal until those workflows, committee settings and access checks have been tested.
-
-An AICIC conference decision is separate from AJIC editorial review. Conference acceptance does not guarantee journal publication or indexing.
+- **Live Public & Programme Pages (`/`, `/aicic`, `/ajic`)**: Reads active tracks, categories, review policy, and deadlines from Supabase, displaying deadlines in **WAT (UTC+1)**, **UTC**, and the visitor's **local browser timezone**.
+- **Complete Auth & Academic Profile (`/auth/*`, `/account`)**: Supabase SSR sessions, sign-up/sign-in, password reset (`/auth/forgot-password`, `/auth/reset-password`), auth-aware navigation, and live researcher profile editing (display name, affiliation, country, ORCID).
+- **End-to-End Live Role Workspaces (`/workspace/[role]`, `/workspace/[role]/submissions/[id]`)**:
+  - **Author**: Multi-step manuscript submission wizard with co-authors, private file upload (PDF/DOC/DOCX up to 25 MB), atomic reference generation (`AICIC27-0001` / `AJIC-0001`), 5-stage progress stepper, decision feedback viewer, correction/revision/camera-ready final file uploads, and optional AICIC → AJIC invitation pathway.
+  - **Reviewer**: Conflict-of-interest (COI) preview showing only title, abstract, and keywords before acceptance, Accept/Decline/Conflict response workflow, signed manuscript download after acceptance, auto-saved structured review drafts, and confidential editorial comments.
+  - **Track Chair (AICIC) & Journal Editor (AJIC)**: Completeness & scope screening, registered reviewer directory with author-conflict guardrails, disagreement alerts for 3rd-review requests, review comparison reports, Chair recommendations, and authorised AJIC editorial decisions.
+  - **Administrator**: Formal AICIC Committee decisions, user & role management (grant/revoke Track Chair, Editor, Admin), track & subject management, deadline/policy/template configuration, live CSV export (`/api/reports/csv`), notification outbox monitor, and immutable audit log.
+- **Private Storage & Email Pipeline**: Authenticated upload (`/api/files/upload`) and 60-second signed download (`/api/files/[fileId]/download`) backed by the private Supabase `manuscripts` bucket, plus Resend email dispatch (`lib/email.ts`).
 
 ## Local development
 
@@ -25,7 +22,14 @@ npm install
 npm run dev
 ```
 
-Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in `.env.local` and in the matching Vercel environments. Never use a Supabase secret key or database password in a `NEXT_PUBLIC_` variable or commit one to Git.
+Required environment variables in `.env.local` (and Vercel):
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+
+Optional environment variables for live email delivery:
+- `RESEND_API_KEY`
+- `EMAIL_FROM` (e.g. `AbbaComms Scholarly Portal <noreply@abbacomms.com>`)
+- `NEXT_PUBLIC_SITE_URL` (e.g. `https://submissions.abbacomms.com`)
 
 Useful commands:
 
@@ -35,26 +39,26 @@ npm run build
 npm test
 ```
 
-## Supabase setup
+## Supabase migrations
 
-Review the SQL migrations and setup notes in `supabase/` against the organization-owned project before applying them. Confirm that the live project has the expected schema, private `manuscripts` bucket, Row Level Security policies and role-provisioning trigger. The portal must use only the public URL and publishable key in browser-accessible configuration.
+Apply the SQL migrations in order in your Supabase SQL Editor (or via Supabase CLI):
+1. `supabase/migrations/202612190001_initial_portal_schema.sql`
+2. `supabase/migrations/202612190002_auth_profile_and_member_roles.sql`
+3. `supabase/migrations/202612220001_workflow_rpcs_and_seeds.sql`
 
-Auth URL configuration should use the exact production origin as Site URL and include the production and local auth callback URLs in the redirect allowlist. Email confirmation and password recovery should be tested before inviting real authors.
+To promote your first portal administrator in Supabase SQL Editor:
+```sql
+insert into public.programme_roles (user_id, programme_code, role)
+select id, code, 'admin'
+from auth.users, (values ('AICIC'), ('AJIC')) as p(code)
+where email = 'your-admin-email@abbacomms.com'
+on conflict do nothing;
+```
 
-New public accounts receive low-privilege member roles. Chair, Editor and Administrator roles must be granted separately by authorized staff. Reviewer manuscript access must remain assignment-specific and begin only after the required conflict check and acceptance.
+## Academic governance
 
-## Review and launch checklist
-
-1. Confirm AICIC and AJIC categories, deadlines, criteria, anonymity and decision rules with the relevant committees.
-2. Add server-validated database functions for every workflow transition and write an audit event for each staff action.
-3. Implement private file upload/download with type and size validation, version retention and role checks.
-4. Add reviewer conflict declaration, invitation response, structured review, Chair recommendation and human committee decision flows.
-5. Configure email delivery, notification retries, reports, backup and restore procedures.
-6. Verify access with separate accounts for authors, assigned and unassigned reviewers, Chairs, Editors and Administrators, including cross-programme and wrong-track cases.
-7. Complete security and restore checks before the portal handles real submissions.
-
-The target is a zero-cost first version where service quotas and limitations permit. Availability, secure backup and restore must be confirmed before launch. AICIC proceedings and the AJIC journal pathway stay separate, and sponsorship must not affect academic review or decisions.
+AICIC conference proceedings and the AJIC journal pathway remain strictly separate. Conference acceptance never guarantees journal publication or indexing, and sponsorship has no influence on academic assignments, recommendations, or decisions.
 
 ## Photography
 
-The public landing page uses [Busy Diverse Colleagues Working with Documents](https://www.pexels.com/photo/busy-diverse-colleagues-working-with-documents-5273643/) by Monstera Production under the [Pexels license](https://www.pexels.com/license/). The people pictured are illustrative and are not represented as AbbaComms staff or conference participants.
+The public landing page uses [Busy Diverse Colleagues Working with Documents](https://www.pexels.com/photo/busy-diverse-colleagues-working-with-documents-5273643/) by Monstera Production under the [Pexels license](https://www.pexels.com/license/).

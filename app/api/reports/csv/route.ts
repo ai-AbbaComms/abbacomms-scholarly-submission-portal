@@ -1,0 +1,86 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { createClient } from "../../../../lib/supabase/server";
+
+function csvCell(value: unknown): string {
+  const str = String(value ?? "");
+  return `"${str.replaceAll('"', '""')}"`;
+}
+
+export async function GET(request: NextRequest) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+
+  const { data: adminRoles } = await supabase
+    .from("programme_roles")
+    .select("programme_code")
+    .eq("user_id", user.id)
+    .eq("role", "admin");
+
+  if (!adminRoles?.length) {
+    return NextResponse.json({ error: "Administrator role required." }, { status: 403 });
+  }
+
+  const programme = request.nextUrl.searchParams.get("programme");
+  const stage = request.nextUrl.searchParams.get("stage");
+
+  let query = supabase
+    .from("submissions")
+    .select("reference, programme_code, edition, category, title, stage, current_round, chair_recommendation, final_decision, submitted_at, updated_at")
+    .order("submitted_at", { ascending: false });
+
+  if (programme === "AICIC" || programme === "AJIC") {
+    query = query.eq("programme_code", programme);
+  }
+  if (stage && stage !== "All") {
+    query = query.eq("stage", stage);
+  }
+
+  const { data: rows, error } = await query;
+  if (error) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+
+  const header = [
+    "Reference",
+    "Programme",
+    "Edition",
+    "Category",
+    "Title",
+    "Stage",
+    "Round",
+    "Chair Recommendation",
+    "Final Decision",
+    "Submitted At (UTC)",
+    "Updated At (UTC)",
+  ];
+  const lines = [
+    header.map(csvCell).join(","),
+    ...(rows || []).map((row) =>
+      [
+        row.reference,
+        row.programme_code,
+        row.edition,
+        row.category,
+        row.title,
+        row.stage,
+        row.current_round,
+        row.chair_recommendation || "",
+        row.final_decision || "",
+        row.submitted_at,
+        row.updated_at,
+      ]
+        .map(csvCell)
+        .join(",")
+    ),
+  ];
+
+  return new NextResponse(lines.join("\n"), {
+    status: 200,
+    headers: {
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": `attachment; filename="abbacomms-submissions-${new Date().toISOString().slice(0, 10)}.csv"`,
+      "Cache-Control": "no-store",
+    },
+  });
+}
