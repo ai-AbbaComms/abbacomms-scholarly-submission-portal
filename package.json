@@ -10,6 +10,8 @@
     "test": "node --test tests/workspace-data.test.cjs"
   },
   "dependencies": {
+    "@supabase/ssr": "0.12.7",
+    "@supabase/supabase-js": "2.120.1",
     "next": "15.5.24",
     "react": "19.2.8",
     "react-dom": "19.2.8"

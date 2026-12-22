@@ -62,6 +62,12 @@ only. Production readiness remains a separate assessment.
 
 The first database migration and its setup notes are in [`supabase/README.md`](supabase/README.md). The migration has not been applied to a live project. Workflow writes remain intentionally disabled until server-side role checks and state-transition functions are implemented and tested. Use fictional records only until then.
 
+## Account connection
+
+The account pages use Supabase Auth with SSR-managed cookies. Copy `.env.example` to `.env.local` and set the Supabase Project URL and Publishable Key there. Add the same two variables to the Vercel project for each environment, then redeploy. Never add a Supabase secret key or database password to a `NEXT_PUBLIC_` variable.
+
+Before testing email confirmation, set the Supabase Auth Site URL to the Vercel production origin and add only the required callback URLs, including the local development callback `http://localhost:3000/auth/callback`. A new account receives Author and Reviewer member roles for both programmes; Chair, Editor and Administrator roles are not self-assigned. The signed-in account page is connected to profiles and roles, while submission handling remains a sample preview until the workflow database actions are added.
+
 Run the workflow tests with `npm test`. The tests cover review targets,
 additional invitations and revision rounds.
 

@@ -16,7 +16,9 @@ export function Header() {
       <nav id="public-nav" className={expanded?"expanded":""} aria-label="Main navigation">
         {[["/","Home"],["/aicic","AICIC Conference"],["/ajic","AJIC Journal"]].map(([href,label])=>
           <Link key={href} href={href} aria-current={path===href?"page":undefined} onClick={()=>setExpanded(false)}>{label}</Link>)}
-        <Link href="/workspace/author" className="workspace-entry" onClick={()=>setExpanded(false)}>Explore workspaces <span aria-hidden="true">→</span></Link>
+        <Link href="/workspace/author" onClick={()=>setExpanded(false)}>Sample workspace</Link>
+        <Link href="/auth/sign-in" onClick={()=>setExpanded(false)}>Sign in</Link>
+        <Link href="/auth/sign-up" className="workspace-entry" onClick={()=>setExpanded(false)}>Create account <span aria-hidden="true">→</span></Link>
       </nav>
     </div>
   </header>;
