@@ -1,76 +1,60 @@
-# AbbaComms Scholarly Submission & Review Portal
+# AbbaComms Scholarly Submission Portal
 
-A shared application for AICIC conference papers and AJIC journal manuscripts. Each programme retains its own guidelines, review process and decisions.
+A shared entry point for the AICIC conference and AJIC journal. Each programme keeps its own submission instructions, editorial policy and decisions.
 
-## Current foundation
+## Current implementation
 
-The public landing page, programme entry pages, responsive layout, approved colours and supplied AbbaComms and AICIC logos are in place. The research illustration is an original SVG. The AJIC wordmark is provisional pending an approved journal logo.
+- Responsive public landing and programme pages using the approved AbbaComms palette and supplied logos.
+- Supabase email/password sign-in, account confirmation and server-managed sessions.
+- A signed-in account overview that reads the user profile, programme roles, reviewer assignments and author submission records from Supabase.
+- Role workspaces that query live records under Supabase Row Level Security. They do not display the retired fictional sample manuscripts or save workflow changes to browser storage.
+- Private manuscript storage bucket and initial database schema in `supabase/migrations/`.
 
-The role dashboards currently run as a local demonstration with fictional browser-local data; they do not provide live accounts, shared submissions, file storage or email delivery. Existing programme pages remain the source of current submission instructions.
+## Important launch status
+
+The deployed portal is not ready to accept real papers. Secure database actions for submission creation, file upload, invitation response and conflict declaration, structured reviews, recommendations, committee decisions, revisions and notifications still need to be implemented and verified. The current author view says intake is closed; the reviewer view keeps unaccepted manuscripts hidden. Do not send real manuscripts through the portal until those workflows, committee settings and access checks have been tested.
+
+An AICIC conference decision is separate from AJIC editorial review. Conference acceptance does not guarantee journal publication or indexing.
 
 ## Local development
 
-Use Node.js 20.9 or newer and npm.
+Use Node.js 20.9 or newer.
 
-    npm install
-    npm run dev
+```text
+npm install
+npm run dev
+```
 
-Open http://localhost:3000.
+Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in `.env.local` and in the matching Vercel environments. Never use a Supabase secret key or database password in a `NEXT_PUBLIC_` variable or commit one to Git.
 
-    npm run typecheck
-    npm run build
+Useful commands:
 
-The public foundation passed a TypeScript check and a production build using packages recovered from the local npm cache. The standard npm registry was unavailable in this environment.
+```text
+npm run typecheck
+npm run build
+npm test
+```
 
-On Windows, if the required versions are already present in the npm cache, run `node scripts/bootstrap-windows-cache.cjs` from the project root as a local fallback. It uses the installed npm cache and Windows tar. A normal `npm install` is preferred when registry access is available. Generate and commit a package lock with the normal installation before team delivery.
+## Supabase setup
 
-## Planned work
+Review the SQL migrations and setup notes in `supabase/` against the organization-owned project before applying them. Confirm that the live project has the expected schema, private `manuscripts` bucket, Row Level Security policies and role-provisioning trigger. The portal must use only the public URL and publishable key in browser-accessible configuration.
 
-1. Confirm programme policies and submission fields with the conference committee and journal team.
-2. Build author submissions and tracking, reviewer assignments and reviews.
-3. Build the conference Chair and journal editor workflows.
-4. Add human decisions, revisions, final files, notifications and administrative reporting.
-5. Test both journeys with fictional papers and assess launch readiness.
+Auth URL configuration should use the exact production origin as Site URL and include the production and local auth callback URLs in the redirect allowlist. Email confirmation and password recovery should be tested before inviting real authors.
 
-An optional AICIC-to-AJIC invitation must lead to a separate journal submission and editorial decision. Conference acceptance does not guarantee journal publication or indexing.
+New public accounts receive low-privilege member roles. Chair, Editor and Administrator roles must be granted separately by authorized staff. Reviewer manuscript access must remain assignment-specific and begin only after the required conflict check and acceptance.
 
-## Delivery constraints
+## Review and launch checklist
 
-The seven-day target is a development goal. Live launch depends on testing, approved policies, specialist assessment and available service capacity. The external service-fee target is $0. No paid services have been activated.
+1. Confirm AICIC and AJIC categories, deadlines, criteria, anonymity and decision rules with the relevant committees.
+2. Add server-validated database functions for every workflow transition and write an audit event for each staff action.
+3. Implement private file upload/download with type and size validation, version retention and role checks.
+4. Add reviewer conflict declaration, invitation response, structured review, Chair recommendation and human committee decision flows.
+5. Configure email delivery, notification retries, reports, backup and restore procedures.
+6. Verify access with separate accounts for authors, assigned and unassigned reviewers, Chairs, Editors and Administrators, including cross-programme and wrong-track cases.
+7. Complete security and restore checks before the portal handles real submissions.
 
-The organization repository could not be cloned from this environment. This local foundation has the intended repository URL configured as its origin. Reconcile it with the organization repository before publishing any commits.
-
-
-## Role workspaces
-
-Open the public home page and choose **Explore sample workspaces**, or visit
-`/workspace/author`. The workspace selector opens the Author, Reviewer,
-Track Chair, Journal Editor and Administrator views.
-
-The design workspace supports sample submissions, screening, reviewer responses
-and structured reviews, Chair recommendations, human decisions, revision
-rounds, final-file records, profile edits, programme settings, deadlines,
-notification templates and CSV reports. Use the sample reviewer and track
-selectors to explore the corresponding work queues.
-
-Changes are saved in the browser's local storage. File selection records only
-a filename. The workspace does not provide live accounts, shared storage,
-email delivery or production submission handling. Use fictional information
-only. Production readiness remains a separate assessment.
-
-## Backend foundation
-
-The first database migration and its setup notes are in [`supabase/README.md`](supabase/README.md). The migration has not been applied to a live project. Workflow writes remain intentionally disabled until server-side role checks and state-transition functions are implemented and tested. Use fictional records only until then.
-
-## Account connection
-
-The account pages use Supabase Auth with SSR-managed cookies. Copy `.env.example` to `.env.local` and set the Supabase Project URL and Publishable Key there. Add the same two variables to the Vercel project for each environment, then redeploy. Never add a Supabase secret key or database password to a `NEXT_PUBLIC_` variable.
-
-Before testing email confirmation, set the Supabase Auth Site URL to the Vercel production origin and add only the required callback URLs, including the local development callback `http://localhost:3000/auth/callback`. A new account receives Author and Reviewer member roles for both programmes; Chair, Editor and Administrator roles are not self-assigned. The signed-in account page is connected to profiles and roles, while submission handling remains a sample preview until the workflow database actions are added.
-
-Run the workflow tests with `npm test`. The tests cover review targets,
-additional invitations and revision rounds.
+The target is a zero-cost first version where service quotas and limitations permit. Availability, secure backup and restore must be confirmed before launch. AICIC proceedings and the AJIC journal pathway stay separate, and sponsorship must not affect academic review or decisions.
 
 ## Photography
 
-The landing page uses [Busy Diverse Colleagues Working with Documents](https://www.pexels.com/photo/busy-diverse-colleagues-working-with-documents-5273643/) by Monstera Production, available under the [Pexels license](https://www.pexels.com/license/). The people pictured are illustrative and are not presented as AbbaComms staff or participants.
+The public landing page uses [Busy Diverse Colleagues Working with Documents](https://www.pexels.com/photo/busy-diverse-colleagues-working-with-documents-5273643/) by Monstera Production under the [Pexels license](https://www.pexels.com/license/). The people pictured are illustrative and are not represented as AbbaComms staff or conference participants.
