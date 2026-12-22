@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect, notFound } from "next/navigation";
 import { createClient } from "../../../lib/supabase/server";
 import { AppShell } from "../../components/AppShell";
+import { DeadlineDisplay } from "../../components/DeadlineDisplay";
 import { LiveSubmissionWizard } from "../LiveSubmissionWizard";
 import { LiveReviewerInvitations } from "../LiveReviewerInvitations";
 import { LiveSubmissionsTable, type TableSubmissionItem } from "../LiveSubmissionsTable";
@@ -358,6 +359,11 @@ export default async function WorkspacePage({
             <article className="app-kpi"><span>Action required</span><strong>{actionNeededCount}</strong><small>Corrections, revisions, or final files</small></article>
           </section>
 
+          <DeadlineDisplay
+            iso="2027-03-31T23:59:00+01:00"
+            label="AICIC 2027 submission deadline · AJIC intake open year-round"
+          />
+
           <section className="app-card">
             <div className="app-card-head">
               <div>
@@ -459,6 +465,42 @@ export default async function WorkspacePage({
             <article className="app-kpi"><span>Awaiting Committee Decision</span><strong>{submissions.filter((s) => s.stage === "Decision recorded").length}</strong><small>With Track Chair recommendation</small></article>
             <article className="app-kpi"><span>Accepted / Final Ready</span><strong>{submissions.filter((s) => ["Accepted", "Final files received"].includes(s.stage)).length}</strong><small>For AICIC 2027 proceedings</small></article>
           </section>
+
+          {section === "overview" && submissions.length > 0 && (
+            <section className="app-card">
+              <div className="app-card-head">
+                <div>
+                  <h2>Submission totals by track &amp; category</h2>
+                  <p>Consolidated AICIC 2027 distribution across academic tracks and paper categories.</p>
+                </div>
+              </div>
+              <div className="disclosure-summary">
+                <div>
+                  <span>By Academic Track</span>
+                  {Object.entries(
+                    submissions.reduce<Record<string, number>>((acc, s) => {
+                      const key = s.track_name || "Unassigned";
+                      acc[key] = (acc[key] || 0) + 1;
+                      return acc;
+                    }, {})
+                  ).map(([trackName, count]) => (
+                    <strong key={trackName}>{trackName}: {count}</strong>
+                  ))}
+                </div>
+                <div>
+                  <span>By Category</span>
+                  {Object.entries(
+                    submissions.reduce<Record<string, number>>((acc, s) => {
+                      acc[s.category] = (acc[s.category] || 0) + 1;
+                      return acc;
+                    }, {})
+                  ).map(([cat, count]) => (
+                    <strong key={cat}>{cat}: {count}</strong>
+                  ))}
+                </div>
+              </div>
+            </section>
+          )}
 
           <section className="app-card">
             <div className="app-card-head">

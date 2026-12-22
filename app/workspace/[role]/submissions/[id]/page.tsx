@@ -79,6 +79,7 @@ export default async function SubmissionDetailPage({
     { data: paymentsData },
     { data: similarityFlagsData },
     { data: productionRow },
+    { data: relatedRow },
   ] = await Promise.all([
     supabase.from("tracks").select("name").eq("id", submission.track_id).maybeSingle(),
     supabase.from("submission_files").select("*").eq("submission_id", id).order("created_at", { ascending: false }),
@@ -98,6 +99,9 @@ export default async function SubmissionDetailPage({
     ["Accepted", "Final files received"].includes(submission.stage)
       ? supabase.from("production_records").select("*").eq("submission_id", id).maybeSingle()
       : Promise.resolve({ data: null }),
+    submission.source_submission_id && role !== "reviewer"
+      ? supabase.from("submissions").select("id, reference, programme_code, title").eq("id", submission.source_submission_id).maybeSingle()
+      : Promise.resolve({ data: null }),
   ]);
 
   const files = (filesData || []) as SubmissionFileRow[];
@@ -108,6 +112,7 @@ export default async function SubmissionDetailPage({
   const payments = (paymentsData || []) as PaymentRecord[];
   const similarityFlags = (similarityFlagsData || []) as SimilarityFlagRow[];
   const productionRecord = (productionRow as ProductionRecordRow) || null;
+  const relatedRecord = relatedRow as { id: string; reference: string; programme_code: string; title: string } | null;
   const feeRequired = Boolean((settingsRow as { fee_required?: boolean } | null)?.fee_required);
   const feeKobo = Number((settingsRow as { submission_fee_kobo?: number } | null)?.submission_fee_kobo || 0);
   const feeCurrency = String((settingsRow as { currency?: string } | null)?.currency || "NGN");
@@ -469,6 +474,16 @@ export default async function SubmissionDetailPage({
               {submission.word_count && <div><dt>Word count</dt><dd>~{submission.word_count.toLocaleString()} words</dd></div>}
               <div><dt>Submitted</dt><dd>{formatWatDateTime(submission.submitted_at)}</dd></div>
               <div><dt>Last updated</dt><dd>{formatWatDateTime(submission.updated_at)}</dd></div>
+              {relatedRecord && (
+                <div>
+                  <dt>Related {relatedRecord.programme_code} record</dt>
+                  <dd>
+                    <Link href={`/workspace/${role}/submissions/${relatedRecord.id}`} className="account-text-link">
+                      {relatedRecord.reference} ↗
+                    </Link>
+                  </dd>
+                </div>
+              )}
             </dl>
 
             {role !== "reviewer" && authors.length > 0 && (

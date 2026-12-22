@@ -51,6 +51,31 @@ export function ProductionPanel({
   const apaCitation = `${authorList} (${year}). ${submission.title}. ${venue}${volume ? `, ${volume}` : ""}${issue ? `(${issue})` : ""}${doi ? `. https://doi.org/${doi}` : "."}`;
   const bibtexCitation = `@${submission.programme_code === "AICIC" ? "inproceedings" : "article"}{${submission.reference.toLowerCase().replace(/[^a-z0-9]/g, "")},\n  title = {${submission.title}},\n  author = {${authors.map((a) => a.display_name).join(" and ")}},\n  ${submission.programme_code === "AICIC" ? "booktitle" : "journal"} = {${venue}},\n  year = {${year}}${volume ? `,\n  volume = {${volume}}` : ""}${issue ? `,\n  number = {${issue}}` : ""}${doi ? `,\n  doi = {${doi}}` : ""}\n}`;
 
+  const risCitation = [
+    `TY  - ${submission.programme_code === "AICIC" ? "CONF" : "JOUR"}`,
+    `TI  - ${submission.title}`,
+    ...authors.map((a) => `AU  - ${a.display_name}`),
+    `JO  - ${venue}`,
+    `PY  - ${year}`,
+    volume ? `VL  - ${volume}` : "",
+    issue ? `IS  - ${issue}` : "",
+    doi ? `DO  - ${doi}` : "",
+    `AN  - ${articleId || submission.reference}`,
+    "ER  -",
+  ]
+    .filter(Boolean)
+    .join("\r\n");
+
+  function downloadRis() {
+    const blob = new Blob([risCitation], { type: "application/x-research-info-systems;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${submission.reference.toLowerCase()}.ris`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   function handleSave(e: FormEvent) {
     e.preventDefault();
     setNotice(null);
@@ -152,6 +177,9 @@ export function ProductionPanel({
           </button>
           <button type="button" className="button outline" onClick={() => copyCitation("BibTeX", bibtexCitation)}>
             {copied === "BibTeX" ? "✓ Copied BibTeX" : "Copy BibTeX"}
+          </button>
+          <button type="button" className="button outline" onClick={downloadRis}>
+            Download RIS (.ris) ↓
           </button>
         </div>
       </form>
