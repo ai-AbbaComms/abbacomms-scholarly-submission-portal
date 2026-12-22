@@ -77,6 +77,12 @@ export async function createSubmissionAction(input: {
   originalityDeclared: boolean;
   coauthors: { display_name: string; email: string; affiliation: string }[];
   sourceSubmissionId?: string | null;
+  fundingStatement?: string;
+  coiDeclaration?: string;
+  aiUseDisclosure?: string;
+  relatedPublicationsDisclosed?: boolean;
+  relatedPublicationsNote?: string;
+  extensionExplanation?: string;
 }): Promise<ActionResult<{ id: string; reference: string }>> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -93,6 +99,12 @@ export async function createSubmissionAction(input: {
     p_originality_declared: input.originalityDeclared,
     p_coauthors: input.coauthors,
     p_source_submission_id: input.sourceSubmissionId || null,
+    p_funding_statement: input.fundingStatement || null,
+    p_coi_declaration: input.coiDeclaration || null,
+    p_ai_use_disclosure: input.aiUseDisclosure || null,
+    p_related_publications_disclosed: Boolean(input.relatedPublicationsDisclosed),
+    p_related_publications_note: input.relatedPublicationsNote || null,
+    p_extension_explanation: input.extensionExplanation || null,
   });
 
   if (error || !data) {
@@ -438,4 +450,36 @@ export async function updateProgrammeFeeAction(input: {
   if (error) return { ok: false, error: error.message };
   revalidatePortal();
   return { ok: true, message: `${input.programme} Paystack fee settings updated.` };
+}
+
+export async function runOriginalityCheckAction(submissionId: string): Promise<ActionResult<{ flags_found: number }>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("run_originality_check", {
+    p_submission_id: submissionId,
+  });
+  if (error) return { ok: false, error: error.message };
+  revalidatePortal(submissionId);
+  const count = (data as { flags_found?: number } | null)?.flags_found ?? 0;
+  return {
+    ok: true,
+    data: { flags_found: count },
+    message: count > 0 ? `Originality check complete: ${count} overlap flag(s) identified.` : "Originality check complete: no overlaps detected.",
+  };
+}
+
+export async function resolveSimilarityFlagAction(input: {
+  flagId: string;
+  submissionId: string;
+  status: "Pending review" | "Cleared" | "Extension verified" | "Rejected as duplicate";
+  editorialNote: string;
+}): Promise<ActionResult> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("resolve_similarity_flag", {
+    p_flag_id: input.flagId,
+    p_status: input.status,
+    p_editorial_note: input.editorialNote,
+  });
+  if (error) return { ok: false, error: error.message };
+  revalidatePortal(input.submissionId);
+  return { ok: true, message: `Overlap flag marked as "${input.status}".` };
 }

@@ -4,6 +4,7 @@ import { createClient } from "../../../../../lib/supabase/server";
 import { AppShell } from "../../../../components/AppShell";
 import { CopyReferenceButton } from "../../../../components/CopyReferenceButton";
 import { PaymentCard, type PaymentRecord } from "../../../PaymentCard";
+import { OriginalityPanel, type SimilarityFlagRow } from "../../../OriginalityPanel";
 import {
   AjicInvitationBanner,
   AuthorFollowupPanel,
@@ -75,6 +76,7 @@ export default async function SubmissionDetailPage({
     { data: responsesData },
     { data: settingsRow },
     { data: paymentsData },
+    { data: similarityFlagsData },
   ] = await Promise.all([
     supabase.from("tracks").select("name").eq("id", submission.track_id).maybeSingle(),
     supabase.from("submission_files").select("*").eq("submission_id", id).order("created_at", { ascending: false }),
@@ -88,6 +90,9 @@ export default async function SubmissionDetailPage({
     role === "author" || role === "admin"
       ? supabase.from("payments").select("id, reference, amount_kobo, currency, status, channel, waiver_reason, paid_at").eq("submission_id", id).order("created_at", { ascending: false })
       : Promise.resolve({ data: [] }),
+    isStaff
+      ? supabase.from("similarity_flags").select("*").eq("submission_id", id).order("similarity_score", { ascending: false })
+      : Promise.resolve({ data: [] }),
   ]);
 
   const files = (filesData || []) as SubmissionFileRow[];
@@ -96,6 +101,7 @@ export default async function SubmissionDetailPage({
   const decisions = (decisionsData || []) as DecisionRow[];
   const responses = (responsesData || []) as AuthorResponseRow[];
   const payments = (paymentsData || []) as PaymentRecord[];
+  const similarityFlags = (similarityFlagsData || []) as SimilarityFlagRow[];
   const feeRequired = Boolean((settingsRow as { fee_required?: boolean } | null)?.fee_required);
   const feeKobo = Number((settingsRow as { submission_fee_kobo?: number } | null)?.submission_fee_kobo || 0);
   const feeCurrency = String((settingsRow as { currency?: string } | null)?.currency || "NGN");
@@ -285,6 +291,22 @@ export default async function SubmissionDetailPage({
           )}
 
           {isStaff && (
+            <OriginalityPanel
+              role={role}
+              submissionId={submission.id}
+              flags={similarityFlags}
+              disclosures={submission as unknown as {
+                funding_statement?: string | null;
+                coi_declaration?: string | null;
+                ai_use_disclosure?: string | null;
+                related_publications_disclosed?: boolean;
+                related_publications_note?: string | null;
+                extension_explanation?: string | null;
+              }}
+            />
+          )}
+
+          {isStaff && (
             <StaffWorkflowPanels
               role={role}
               submission={submission}
@@ -413,6 +435,15 @@ export default async function SubmissionDetailPage({
               <CopyReferenceButton reference={submission.reference} />
             </div>
             <div className="meta-rail-ref">{submission.reference}</div>
+            {role !== "reviewer" && (
+              <Link
+                href={`/workspace/${role}/submissions/${submission.id}/receipt`}
+                className="button outline"
+                style={{ width: "100%", marginBottom: 14 }}
+              >
+                Download official receipt ↓
+              </Link>
+            )}
 
             <dl className="meta-rail-dl">
               <div><dt>Status</dt><dd><span className={`status-pill ${stageTone(submission.stage)}`}>{submission.stage}</span></dd></div>
