@@ -81,3 +81,15 @@
   .auth-card{padding:26px 20px}
   .pw-checks{grid-template-columns:1fr}
 }
+
+
+/* Dedicated Check-Your-Inbox Confirmation State */
+.auth-sent-card{text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px}
+.auth-sent-icon{width:54px;height:54px;border-radius:14px;background:#ecfdf5;color:#059669;border:1px solid #a7f3d0;display:grid;place-items:center;margin-bottom:4px}
+.auth-sent-copy{margin:0 0 8px;font-size:14px;line-height:1.6;color:#475569;max-width:360px}
+.auth-sent-copy strong{color:var(--navy)}
+.auth-sent-actions{width:100%;display:grid;gap:10px;margin-top:6px}
+.auth-btn-link{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+.auth-secondary-btn{width:100%;min-height:43px;border:1px solid #cbd5e1;border-radius:9px;background:white;color:var(--navy);font:inherit;font-size:13.5px;font-weight:700;cursor:pointer}
+.auth-secondary-btn:hover:not(:disabled){background:#f8fafc;border-color:#94a3b8}
+.auth-secondary-btn:disabled{opacity:.6;cursor:not-allowed}

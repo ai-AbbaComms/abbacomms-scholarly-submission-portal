@@ -21,6 +21,17 @@ function EyeIcon({ visible }: { visible: boolean }) {
   );
 }
 
+function MailSentIcon() {
+  return (
+    <div className="auth-sent-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
+        <polyline points="22,6 12,13 2,6" />
+      </svg>
+    </div>
+  );
+}
+
 export function AuthForm({
   mode,
   nextPath = "/workspace/author",
@@ -46,6 +57,7 @@ export function AuthForm({
   );
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [sentState, setSentState] = useState<"signup" | "reset" | null>(null);
   const [canResend, setCanResend] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
   const [recoveryReady, setRecoveryReady] = useState(mode !== "reset-password");
@@ -87,15 +99,23 @@ export function AuthForm({
     setError("");
     try {
       const supabase = createClient();
-      const { error: resendErr } = await supabase.auth.resend({
-        type: "signup",
-        email: email.trim(),
-        options: {
-          emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent("/workspace/author")}`,
-        },
-      });
-      if (resendErr) throw resendErr;
-      setMessage(`A fresh confirmation email has been sent to ${email.trim()}.`);
+      if (sentState === "reset") {
+        const { error: resetErr } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+          redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent("/auth/reset-password")}`,
+        });
+        if (resetErr) throw resetErr;
+        setMessage(`A new password reset link has been sent to ${email.trim()}.`);
+      } else {
+        const { error: resendErr } = await supabase.auth.resend({
+          type: "signup",
+          email: email.trim(),
+          options: {
+            emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent("/workspace/author")}`,
+          },
+        });
+        if (resendErr) throw resendErr;
+        setMessage(`A fresh confirmation email has been sent to ${email.trim()}.`);
+      }
       setResendCooldown(60);
     } catch (caught) {
       const mapped = friendlyAuthError(caught instanceof Error ? caught.message : "");
@@ -140,8 +160,7 @@ export function AuthForm({
           router.replace("/workspace/author");
           router.refresh();
         } else {
-          setMessage(`Account created. Check ${email.trim()} for a confirmation link before signing in.`);
-          setCanResend(true);
+          setSentState("signup");
           setResendCooldown(60);
         }
       } else if (forgot) {
@@ -149,7 +168,8 @@ export function AuthForm({
           redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent("/auth/reset-password")}`,
         });
         if (resetError) throw resetError;
-        setMessage("If an account exists for that email address, a password reset link has been sent. Please check your inbox and spam folder.");
+        setSentState("reset");
+        setResendCooldown(60);
       } else if (resetting) {
         const { error: updateError } = await supabase.auth.updateUser({ password });
         if (updateError) throw updateError;
@@ -172,6 +192,48 @@ export function AuthForm({
     } finally {
       setBusy(false);
     }
+  }
+
+  // Dedicated, zero-clutter "Check your inbox" screen after Sign Up or Forgot Password
+  if (sentState) {
+    return (
+      <section className="auth-card auth-sent-card">
+        <MailSentIcon />
+        <div className="auth-kicker">
+          {sentState === "signup" ? "EMAIL VERIFICATION" : "PASSWORD RECOVERY"}
+        </div>
+        <h1>{sentState === "signup" ? "Check your inbox" : "Reset link sent"}</h1>
+        <p className="auth-sent-copy">
+          {sentState === "signup" ? (
+            <>
+              We have sent an activation link to <strong>{email.trim()}</strong>. Open the email and select{" "}
+              <strong>Confirm Email Address</strong> to activate your account.
+            </>
+          ) : (
+            <>
+              If an account exists for <strong>{email.trim()}</strong>, we have sent a secure password reset link. Check your inbox and spam folder.
+            </>
+          )}
+        </p>
+
+        {error && <p className="auth-alert error" role="alert">{error}</p>}
+        {message && <p className="auth-alert success" role="status">{message}</p>}
+
+        <div className="auth-sent-actions">
+          <Link href="/auth/sign-in" className="auth-submit auth-btn-link">
+            Proceed to Sign In
+          </Link>
+          <button
+            type="button"
+            className="auth-secondary-btn"
+            disabled={resendCooldown > 0}
+            onClick={handleResend}
+          >
+            {resendCooldown > 0 ? `Resend email in ${resendCooldown}s` : "Resend email"}
+          </button>
+        </div>
+      </section>
+    );
   }
 
   return (
@@ -204,7 +266,7 @@ export function AuthForm({
               : "Sign in to manage your manuscripts, complete peer reviews, or access your committee workspace."}
       </p>
 
-      <form onSubmit={submit} noValidate={false}>
+      <form onSubmit={submit}>
         {signingUp && (
           <div className="auth-field">
             <label htmlFor="auth-name">Full name</label>
@@ -328,7 +390,7 @@ export function AuthForm({
 
         {canResend && email.trim() && (
           <div className="auth-resend-box">
-            <span>Didn’t receive the confirmation email?</span>
+            <span>Need a fresh confirmation link?</span>
             <button
               type="button"
               className="auth-resend-btn"
@@ -368,7 +430,6 @@ export function AuthForm({
             </Link>
           </span>
         )}
-        <Link className="auth-back" href="/">← Return to AbbaComms Scholarly Portal</Link>
       </div>
     </section>
   );
