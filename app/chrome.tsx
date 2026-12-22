@@ -106,16 +106,51 @@ export function Header({ initialUserEmail }: { initialUserEmail?: string | null 
 export function Footer() {
   return (
     <footer className="site-footer">
-      <div className="footer-inner">
-        <div>
-          <strong>AbbaComms Scholarly Portal</strong>
-          <p>AICIC 2027 Conference &amp; AJIC Journal — Independent Peer-Reviewed Pathways</p>
+      <div className="footer-main">
+        <div className="footer-brand-col">
+          <Link href="/" className="footer-logo-wrap" aria-label="AbbaComms Scholarly Portal">
+            <span className="footer-logo-pill">
+              <img src="/abbacomms.jpeg" alt="AbbaComms" />
+            </span>
+          </Link>
+          <p className="footer-desc">
+            The unified scholarly submission and independent peer-review platform for the AICIC 2027 Conference and the AbbaComms Journal of Innovation &amp; Communication (AJIC).
+          </p>
         </div>
-        <div className="footer-links">
-          <Link href="/aicic">AICIC 2027</Link>
-          <Link href="/ajic">AJIC Journal</Link>
-          <Link href="/auth/sign-in">Sign in</Link>
-          <a href="https://abbacomms.com/" target="_blank" rel="noreferrer">AbbaComms ↗</a>
+
+        <div className="footer-col">
+          <h4>Pathways</h4>
+          <ul>
+            <li><Link href="/aicic">AICIC 2027 Conference</Link></li>
+            <li><Link href="/ajic">AJIC Journal</Link></li>
+            <li><Link href="/workspace/author?section=new">Submit a Manuscript</Link></li>
+          </ul>
+        </div>
+
+        <div className="footer-col">
+          <h4>Researcher Access</h4>
+          <ul>
+            <li><Link href="/auth/sign-in">Sign In</Link></li>
+            <li><Link href="/auth/sign-up">Create Account</Link></li>
+            <li><Link href="/auth/forgot-password">Password Recovery</Link></li>
+            <li><Link href="/account">Profile &amp; ORCID</Link></li>
+          </ul>
+        </div>
+
+        <div className="footer-col">
+          <h4>Standards &amp; Organization</h4>
+          <ul>
+            <li><span>Double-Anonymous Peer Review</span></li>
+            <li><span>Deadlines in WAT (UTC+1)</span></li>
+            <li><a href="https://abbacomms.com/" target="_blank" rel="noreferrer">Visit AbbaComms.com ↗</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <div className="footer-bottom">
+        <div className="footer-bottom-inner">
+          <span>© 2027 AbbaComms Scholarly Publishing. All rights reserved.</span>
+          <span>AICIC 2027 Conference · AJIC Journal</span>
         </div>
       </div>
     </footer>

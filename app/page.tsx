@@ -130,24 +130,70 @@ export default async function Home() {
 
         <section className="guide">
           <div className="section">
-            <div className="overline">HOW IT WORKS</div>
-            <h2>Transparent from submission to final files</h2>
+            <div className="guide-header">
+              <div>
+                <div className="overline">PUBLICATION WORKFLOW</div>
+                <h2>Transparent from submission to final files</h2>
+                <p>Every manuscript follows a structured, auditable scholarly workflow with clear status tracking at every stage.</p>
+              </div>
+              <Link className="button primary" href={userEmail ? "/workspace/author?section=new" : "/auth/sign-up"}>
+                {userEmail ? "Start a submission" : "Get started"} <span aria-hidden="true">→</span>
+              </Link>
+            </div>
+
             <div className="guide-grid">
               {[
-                ["01", "Submit & receive a reference", "Choose your programme, track, and category, upload your PDF or DOCX manuscript, and get an official reference number immediately."],
-                ["02", "Independent peer review", "Track Chairs and Editors screen submissions for scope, manage conflict-of-interest checks, and collect structured reviewer reports."],
-                ["03", "Human-led decisions & revisions", "Read formal committee or editorial feedback, respond with revised versions, and upload camera-ready final files after acceptance."],
-              ].map(([n, t, d]) => (
-                <div className="guide-item" key={n}>
-                  <span>{n}</span>
-                  <h3>{t}</h3>
-                  <p>{d}</p>
-                </div>
+                {
+                  num: "01",
+                  tag: "Intake",
+                  title: "Submit & receive a reference",
+                  desc: "Choose AICIC 2027 or AJIC, select your track and category, upload your PDF or DOCX manuscript, and receive an official reference number immediately.",
+                  icon: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M12 18v-6M9 15h6",
+                },
+                {
+                  num: "02",
+                  tag: "Assessment",
+                  title: "Independent peer review",
+                  desc: "Track Chairs and Editors verify completeness and scope, enforce conflict-of-interest checks, and collect structured double-anonymous reviewer reports.",
+                  icon: "M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 7a4 4 0 1 0 0-8 4 4 0 0 0 0 8M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75",
+                },
+                {
+                  num: "03",
+                  tag: "Outcome",
+                  title: "Decisions, revisions & final files",
+                  desc: "Review formal committee or editorial feedback in your workspace, respond with revised rounds when requested, and submit camera-ready final files.",
+                  icon: "M22 11.08V12a10 10 0 1 1-5.93-9.14M22 4 12 14.01l-3-3",
+                },
+              ].map((step) => (
+                <article className="guide-item" key={step.num}>
+                  <div className="guide-item-top">
+                    <span className="guide-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                        <path d={step.icon} />
+                      </svg>
+                    </span>
+                    <span className="guide-step-pill">{step.num} · {step.tag}</span>
+                  </div>
+                  <h3>{step.title}</h3>
+                  <p>{step.desc}</p>
+                </article>
               ))}
             </div>
-            <p className="note">
-              Sponsorship has no influence on academic review or decisions. AICIC conference proceedings and the AJIC journal pathway remain strictly separate; conference acceptance does not guarantee journal publication or indexing.
-            </p>
+
+            <div className="governance-card">
+              <div className="governance-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                  <path d="M9 12l2 2 4-4" />
+                </svg>
+              </div>
+              <div>
+                <strong>Editorial Independence &amp; Academic Integrity</strong>
+                <p>
+                  Sponsorship has no influence on academic review, reviewer assignments, or decisions. AICIC conference proceedings and the AJIC journal pathway remain strictly separate; conference acceptance does not guarantee journal publication or indexing.
+                </p>
+              </div>
+            </div>
           </div>
         </section>
       </main>
