@@ -243,7 +243,7 @@ export default async function WorkspacePage({
     const [usersRes, settingsRes, auditRes, outboxRes, ticketsRes] = await Promise.all([
       section === "people" ? supabase.rpc("list_portal_users") : Promise.resolve({ data: [] }),
       section === "settings"
-        ? supabase.from("programme_settings").select("programme_code, deadline_at, categories, review_policy, notification_templates")
+        ? supabase.from("programme_settings").select("programme_code, deadline_at, categories, review_policy, notification_templates, fee_required, submission_fee_kobo, currency")
         : Promise.resolve({ data: [] }),
       section === "audit"
         ? supabase.from("audit_events").select("id, programme_code, action, details, created_at").order("created_at", { ascending: false }).limit(50)

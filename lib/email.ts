@@ -25,6 +25,15 @@ const DEFAULT_BODIES: Record<string, string> = {
   ajic_invitation: "Following acceptance at AICIC, you are invited to submit an extended, original manuscript to the AbbaComms Journal of Innovation & Communication (AJIC) for independent editorial review.",
 };
 
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
 export async function dispatchPortalEmail(payload: EmailPayload): Promise<{ sent: boolean; skipped?: boolean; error?: string }> {
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.EMAIL_FROM || "AbbaComms Scholarly Portal <noreply@abbacomms.com>";
@@ -60,10 +69,10 @@ export async function dispatchPortalEmail(payload: EmailPayload): Promise<{ sent
         <div style="font-size:20px;font-weight:700;margin-top:4px;">${payload.programme === "AICIC" ? "AICIC 2027 Conference" : "AJIC Journal"}</div>
       </div>
       <div style="border:1px solid #dce5ed;border-top:0;padding:24px;border-radius:0 0 10px 10px;background:#ffffff;">
-        ${payload.reference ? `<p style="margin:0 0 6px;font-size:13px;color:#52667c;"><strong>Reference:</strong> ${payload.reference}</p>` : ""}
-        ${payload.title ? `<p style="margin:0 0 16px;font-size:15px;font-weight:700;color:#00275d;">${payload.title}</p>` : ""}
-        <p style="margin:0 0 20px;">${body.replaceAll("\n", "<br/>")}</p>
-        <a href="${origin}/account" style="display:inline-block;background:#00aa3c;color:#002713;text-decoration:none;font-weight:700;padding:11px 18px;border-radius:8px;">Open Scholarly Portal &rarr;</a>
+        ${payload.reference ? `<p style="margin:0 0 6px;font-size:13px;color:#52667c;"><strong>Reference:</strong> ${escapeHtml(payload.reference)}</p>` : ""}
+        ${payload.title ? `<p style="margin:0 0 16px;font-size:15px;font-weight:700;color:#00275d;">${escapeHtml(payload.title)}</p>` : ""}
+        <p style="margin:0 0 20px;">${escapeHtml(body).replaceAll("\n", "<br/>")}</p>
+        <a href="${escapeHtml(origin)}/account" style="display:inline-block;background:#00275d;color:#ffffff;text-decoration:none;font-weight:700;padding:11px 18px;border-radius:8px;">Open Scholarly Portal &rarr;</a>
         <p style="margin:24px 0 0;font-size:12px;color:#52667c;border-top:1px solid #edf1f5;padding-top:14px;">
           AICIC conference decisions and AJIC editorial review remain independent pathways.
         </p>

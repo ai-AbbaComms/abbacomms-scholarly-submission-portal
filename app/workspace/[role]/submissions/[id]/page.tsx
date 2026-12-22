@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { createClient } from "../../../../../lib/supabase/server";
 import { AppShell } from "../../../../components/AppShell";
 import { CopyReferenceButton } from "../../../../components/CopyReferenceButton";
+import { PaymentCard, type PaymentRecord } from "../../../PaymentCard";
 import {
   AjicInvitationBanner,
   AuthorFollowupPanel,
@@ -73,6 +74,7 @@ export default async function SubmissionDetailPage({
     { data: decisionsData },
     { data: responsesData },
     { data: settingsRow },
+    { data: paymentsData },
   ] = await Promise.all([
     supabase.from("tracks").select("name").eq("id", submission.track_id).maybeSingle(),
     supabase.from("submission_files").select("*").eq("submission_id", id).order("created_at", { ascending: false }),
@@ -82,7 +84,10 @@ export default async function SubmissionDetailPage({
     supabase.from("reviewer_assignments").select("*").eq("submission_id", id).order("invited_at", { ascending: false }),
     supabase.from("decisions").select("*").eq("submission_id", id).order("recorded_at", { ascending: false }),
     supabase.from("author_responses").select("*").eq("submission_id", id).order("created_at", { ascending: false }),
-    supabase.from("programme_settings").select("review_policy").eq("programme_code", submission.programme_code).maybeSingle(),
+    supabase.from("programme_settings").select("review_policy, fee_required, submission_fee_kobo, currency").eq("programme_code", submission.programme_code).maybeSingle(),
+    role === "author" || role === "admin"
+      ? supabase.from("payments").select("id, reference, amount_kobo, currency, status, channel, waiver_reason, paid_at").eq("submission_id", id).order("created_at", { ascending: false })
+      : Promise.resolve({ data: [] }),
   ]);
 
   const files = (filesData || []) as SubmissionFileRow[];
@@ -90,6 +95,10 @@ export default async function SubmissionDetailPage({
   const assignments = (assignmentsData || []) as ReviewerAssignmentRow[];
   const decisions = (decisionsData || []) as DecisionRow[];
   const responses = (responsesData || []) as AuthorResponseRow[];
+  const payments = (paymentsData || []) as PaymentRecord[];
+  const feeRequired = Boolean((settingsRow as { fee_required?: boolean } | null)?.fee_required);
+  const feeKobo = Number((settingsRow as { submission_fee_kobo?: number } | null)?.submission_fee_kobo || 0);
+  const feeCurrency = String((settingsRow as { currency?: string } | null)?.currency || "NGN");
   const criteria: string[] =
     (settingsRow?.review_policy as { criteria?: string[] } | null)?.criteria || DEFAULT_CRITERIA;
 
@@ -215,6 +224,17 @@ export default async function SubmissionDetailPage({
               </div>
             )}
           </section>
+
+          {(role === "author" || role === "admin") && (
+            <PaymentCard
+              role={role}
+              submissionId={submission.id}
+              feeRequired={feeRequired}
+              feeKobo={feeKobo}
+              currency={feeCurrency}
+              payments={payments}
+            />
+          )}
 
           <section className="app-card">
             <div className="app-card-head">

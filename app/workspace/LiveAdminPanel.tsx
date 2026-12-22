@@ -6,6 +6,7 @@ import {
   grantRoleAction,
   respondSupportTicketAction,
   revokeRoleAction,
+  updateProgrammeFeeAction,
   updateProgrammeSettingsAction,
   upsertTrackAction,
 } from "../../lib/workflow-actions";
@@ -25,6 +26,9 @@ type SettingsRow = {
   categories: string[];
   review_policy: ReviewPolicyConfig;
   notification_templates: Record<string, string>;
+  fee_required?: boolean;
+  submission_fee_kobo?: number;
+  currency?: string;
 };
 type AuditRow = { id: number; programme_code: string | null; action: string; details: Record<string, unknown>; created_at: string };
 type OutboxRow = { id: string; programme_code: string; recipient: string; template_key: string; status: string; created_at: string };
@@ -159,6 +163,9 @@ export function LiveAdminPanel({
     const target = Math.max(1, Math.min(5, Number(fd.get("target")) || 2));
     const anonymity = String(fd.get("anonymity") || "Double anonymous");
     const decisionTemplate = String(fd.get("decision_template") || "").trim();
+    const feeRequired = fd.get("fee_required") === "on";
+    const feeMajor = Math.max(0, Number(fd.get("submission_fee_major")) || 0);
+    const currency = (String(fd.get("currency") || "NGN") === "USD" ? "USD" : "NGN") as "NGN" | "USD";
 
     startTransition(async () => {
       const res = await updateProgrammeSettingsAction({
@@ -176,8 +183,18 @@ export function LiveAdminPanel({
           decision_published: decisionTemplate,
         },
       });
-      setNotice(res.ok ? { type: "ok", text: res.message || "Settings saved." } : { type: "error", text: res.error });
-      if (res.ok) router.refresh();
+      if (!res.ok) {
+        setNotice({ type: "error", text: res.error });
+        return;
+      }
+      const feeRes = await updateProgrammeFeeAction({
+        programme: prog,
+        feeRequired,
+        amountMajor: feeMajor,
+        currency,
+      });
+      setNotice(feeRes.ok ? { type: "ok", text: `${prog} policy and Paystack fee saved.` } : { type: "error", text: feeRes.error });
+      if (feeRes.ok) router.refresh();
     });
   }
 
@@ -518,6 +535,31 @@ export function LiveAdminPanel({
                     <span>Decision notification template</span>
                     <textarea name="decision_template" rows={3} defaultValue={current?.notification_templates?.decision_published || ""} />
                   </label>
+                  <div className="fee-settings-box">
+                    <label className="form-check">
+                      <input type="checkbox" name="fee_required" defaultChecked={Boolean(current?.fee_required)} />
+                      <span>Require Paystack fee for {prog} submissions</span>
+                    </label>
+                    <div className="form-grid-2">
+                      <label className="form-field">
+                        <span>Submission fee amount</span>
+                        <input
+                          type="number"
+                          name="submission_fee_major"
+                          min={0}
+                          step="0.01"
+                          defaultValue={((current?.submission_fee_kobo || 0) / 100).toString()}
+                        />
+                      </label>
+                      <label className="form-field">
+                        <span>Currency</span>
+                        <select name="currency" defaultValue={current?.currency || "NGN"}>
+                          <option value="NGN">NGN (₦)</option>
+                          <option value="USD">USD ($)</option>
+                        </select>
+                      </label>
+                    </div>
+                  </div>
                   <div className="form-actions">
                     <button type="submit" className="button primary" disabled={pending}>Save {prog} policy</button>
                   </div>

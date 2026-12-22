@@ -18,32 +18,73 @@ type UserTicket = {
 const QUICK_PROMPTS = [
   "How do I submit to AICIC 2027?",
   "What file formats are accepted?",
-  "How does double-anonymous review work?",
-  "I need help from an Administrator",
+  "How does peer review work?",
+  "How do Paystack fees work?",
 ];
 
 const CATEGORIES = [
   "Submission Issue",
   "Account & Login",
   "Peer Review",
+  "Payment & Billing",
   "Technical Bug",
   "General Inquiry",
 ] as const;
 
+function FormattedMessage({ text }: { text: string }) {
+  const blocks = text
+    .replace(/\*\*(.*?)\*\*/g, "$1")
+    .replace(/^\s*\*\s+/gm, "- ")
+    .split(/\n\n+/);
+
+  return (
+    <div className="support-msg-content">
+      {blocks.map((block, bIdx) => {
+        const lines = block.split("\n").map((l) => l.trim()).filter(Boolean);
+        const isBulletList = lines.length > 0 && lines.every((l) => /^[-•]\s+/.test(l));
+        const isNumberedList = lines.length > 0 && lines.every((l) => /^\d+\.\s+/.test(l));
+
+        if (isBulletList) {
+          return (
+            <ul key={bIdx}>
+              {lines.map((l, i) => (
+                <li key={i}>{l.replace(/^[-•]\s+/, "")}</li>
+              ))}
+            </ul>
+          );
+        }
+        if (isNumberedList) {
+          return (
+            <ol key={bIdx}>
+              {lines.map((l, i) => (
+                <li key={i}>{l.replace(/^\d+\.\s+/, "")}</li>
+              ))}
+            </ol>
+          );
+        }
+        return (
+          <p key={bIdx}>
+            {lines.join(" ")}
+          </p>
+        );
+      })}
+    </div>
+  );
+}
+
 export function SupportWidget() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState<"ai" | "human">("ai");
+  const [tab, setTab] = useState<"chat" | "ticket">("chat");
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       role: "assistant",
-      text: "Welcome to the AbbaComms Scholarly Portal. Ask me anything about AICIC 2027, AJIC submissions, peer review, or your account — or escalate directly to a human administrator anytime.",
+      text: "Hello! Welcome to the AbbaComms Support Desk. Ask any question about AICIC 2027, AJIC submissions, peer review, or payments — or switch to Submit Ticket above to reach an administrator directly.",
     },
   ]);
   const [input, setInput] = useState("");
   const [thinking, setThinking] = useState(false);
 
-  // Human support ticket state
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [category, setCategory] = useState<(typeof CATEGORIES)[number]>("Submission Issue");
@@ -59,7 +100,7 @@ export function SupportWidget() {
   const chatEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (open && tab === "ai") {
+    if (open && tab === "chat") {
       chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
     }
   }, [messages, thinking, open, tab]);
@@ -84,11 +125,6 @@ export function SupportWidget() {
     const clean = text.trim();
     if (!clean || thinking) return;
 
-    if (clean.toLowerCase().includes("human") && clean.toLowerCase().includes("administrator")) {
-      setTab("human");
-      return;
-    }
-
     const nextMessages: ChatMessage[] = [...messages, { role: "user", text: clean }];
     setMessages(nextMessages);
     setInput("");
@@ -107,7 +143,7 @@ export function SupportWidget() {
           role: "assistant",
           text:
             data.reply ||
-            "I couldn't process that right now. Please use Human Support below to contact our Portal Administrator.",
+            "We could not process that right now. Please switch to the Submit Ticket tab above to reach our administrators.",
         },
       ]);
     } catch {
@@ -115,7 +151,7 @@ export function SupportWidget() {
         ...prev,
         {
           role: "assistant",
-          text: "Connection interrupted. Please click Human Support below to submit a ticket directly to our administrators.",
+          text: "Connection interrupted. Please switch to the Submit Ticket tab above to reach our Portal Administrator.",
         },
       ]);
     } finally {
@@ -155,7 +191,6 @@ export function SupportWidget() {
       setTicketReceipt(data.reference);
       setSubject("");
       setMessage("");
-      // Refresh user tickets list
       fetch("/api/support/tickets")
         .then((r) => (r.ok ? r.json() : null))
         .then((d: { tickets?: UserTicket[] } | null) => {
@@ -172,21 +207,21 @@ export function SupportWidget() {
   return (
     <div className="support-root">
       {open && (
-        <section className="support-drawer" role="dialog" aria-label="Portal Support Assistant">
+        <section className="support-drawer" role="dialog" aria-label="AbbaComms Support Desk">
           <header className="support-header">
             <div className="support-header-id">
               <span className="support-emblem" aria-hidden="true">
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z" />
-                  <path d="M19 16l.9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9L19 16z" />
+                  <path d="M3 18v-6a9 9 0 0 1 18 0v6" />
+                  <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" />
                 </svg>
               </span>
               <div>
-                <strong>AbbaComms Assistant</strong>
-                <small>AI Help &amp; Human Support</small>
+                <strong>AbbaComms Support Desk</strong>
+                <small>Editorial &amp; Technical Assistance</small>
               </div>
             </div>
-            <button type="button" className="support-close" aria-label="Close support assistant" onClick={() => setOpen(false)}>
+            <button type="button" className="support-close" aria-label="Close support desk" onClick={() => setOpen(false)}>
               ×
             </button>
           </header>
@@ -195,33 +230,33 @@ export function SupportWidget() {
             <button
               type="button"
               role="tab"
-              aria-selected={tab === "ai"}
-              className={tab === "ai" ? "active" : ""}
-              onClick={() => setTab("ai")}
+              aria-selected={tab === "chat"}
+              className={tab === "chat" ? "active" : ""}
+              onClick={() => setTab("chat")}
             >
-              AI Assistant
+              Live Help
             </button>
             <button
               type="button"
               role="tab"
-              aria-selected={tab === "human"}
-              className={tab === "human" ? "active" : ""}
-              onClick={() => setTab("human")}
+              aria-selected={tab === "ticket"}
+              className={tab === "ticket" ? "active" : ""}
+              onClick={() => setTab("ticket")}
             >
-              Human Support {myTickets.length > 0 ? `(${myTickets.length})` : ""}
+              Submit Ticket {myTickets.length > 0 ? `(${myTickets.length})` : ""}
             </button>
           </div>
 
-          {tab === "ai" ? (
+          {tab === "chat" ? (
             <div className="support-chat-wrap">
               <div className="support-messages">
                 {messages.map((m, i) => (
                   <div key={i} className={`support-bubble ${m.role}`}>
-                    {m.text}
+                    <FormattedMessage text={m.text} />
                   </div>
                 ))}
                 {thinking && (
-                  <div className="support-bubble assistant typing" aria-label="Assistant is typing">
+                  <div className="support-bubble assistant typing" aria-label="Support specialist is typing">
                     <span /><span /><span />
                   </div>
                 )}
@@ -240,7 +275,7 @@ export function SupportWidget() {
               <form className="support-input-bar" onSubmit={handleChatSubmit}>
                 <input
                   type="text"
-                  placeholder="Ask about AICIC 2027, AJIC, or your account…"
+                  placeholder="Write your question here…"
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
                   disabled={thinking}
@@ -252,13 +287,6 @@ export function SupportWidget() {
                   </svg>
                 </button>
               </form>
-
-              <div className="support-escalate-bar">
-                <span>Need a human administrator?</span>
-                <button type="button" onClick={() => setTab("human")}>
-                  Contact Human Support →
-                </button>
-              </div>
             </div>
           ) : (
             <div className="support-human-wrap">
@@ -267,16 +295,16 @@ export function SupportWidget() {
                   <span className="upload-badge">TICKET RECEIVED</span>
                   <strong>Reference: {ticketReceipt}</strong>
                   <p>
-                    Your support request has been sent directly to the Portal Administration team. You will receive updates here and by email.
+                    Your request has been routed directly to the Portal Administration team. You can track responses here and by email.
                   </p>
                   <button type="button" className="button outline" onClick={() => setTicketReceipt(null)}>
-                    Submit another request
+                    Submit another ticket
                   </button>
                 </div>
               ) : (
                 <form className="support-ticket-form" onSubmit={handleTicketSubmit}>
                   <p className="support-human-intro">
-                    Send your complaint, technical issue, or role request directly to the Portal Administrator.
+                    Need manual review from a human administrator? Submit a tracked ticket below.
                   </p>
                   <div className="support-field-row">
                     <label>
@@ -296,28 +324,28 @@ export function SupportWidget() {
                   </label>
                   <label>
                     <span>Subject</span>
-                    <input required minLength={3} value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Brief summary of your issue" />
+                    <input required minLength={3} value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Brief summary of your request" />
                   </label>
                   <label>
-                    <span>Describe your issue</span>
-                    <textarea required minLength={10} rows={3} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Include any manuscript reference (e.g. AICIC27-0001) or error details…" />
+                    <span>Details</span>
+                    <textarea required minLength={10} rows={3} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Include any manuscript reference (e.g. AICIC27-0001) or payment reference…" />
                   </label>
                   {messages.length > 1 && (
                     <label className="support-check">
                       <input type="checkbox" checked={attachChat} onChange={(e) => setAttachChat(e.target.checked)} />
-                      <span>Attach my recent AI chat conversation for Admin context</span>
+                      <span>Include my recent chat conversation for context</span>
                     </label>
                   )}
                   {ticketError && <p className="inline-feedback error" role="alert">{ticketError}</p>}
                   <button type="submit" className="button primary" disabled={ticketBusy}>
-                    {ticketBusy ? "Sending to Administrator…" : "Send to Human Support"}
+                    {ticketBusy ? "Sending ticket…" : "Send to Administrator"}
                   </button>
                 </form>
               )}
 
               {myTickets.length > 0 && (
                 <div className="support-my-tickets">
-                  <h4>Your support tickets</h4>
+                  <h4>Your tickets</h4>
                   {myTickets.map((t) => (
                     <article key={t.id} className="support-ticket-mini">
                       <div className="support-ticket-mini-head">
@@ -329,7 +357,7 @@ export function SupportWidget() {
                       <p>{t.subject}</p>
                       {t.admin_response && (
                         <div className="support-admin-reply">
-                          <strong>Admin reply:</strong> {t.admin_response}
+                          <strong>Administrator:</strong> {t.admin_response}
                         </div>
                       )}
                       <small>{formatShortDate(t.created_at)} · {t.category}</small>
@@ -345,7 +373,7 @@ export function SupportWidget() {
       <button
         type="button"
         className={`support-fab ${open ? "is-open" : ""}`}
-        aria-label={open ? "Close Portal Support Assistant" : "Open Portal Support Assistant"}
+        aria-label={open ? "Close Support Desk" : "Open AbbaComms Support Desk"}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
       >
@@ -356,9 +384,9 @@ export function SupportWidget() {
             <line x1="6" y1="6" x2="18" y2="18" />
           </svg>
         ) : (
-          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
-            <path d="M12 7.5l.8 2.2L15 10.5l-2.2.8L12 13.5l-.8-2.2L9 10.5l2.2-.8L12 7.5z" fill="currentColor" stroke="none" />
+          <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M3 18v-6a9 9 0 0 1 18 0v6" />
+            <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" />
           </svg>
         )}
       </button>

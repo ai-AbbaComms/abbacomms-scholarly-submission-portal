@@ -406,3 +406,36 @@ export async function respondSupportTicketAction(input: {
   revalidatePath("/workspace/admin");
   return { ok: true, message: `Ticket ${input.reference} updated (${input.status}).` };
 }
+
+export async function grantFeeWaiverAction(input: {
+  submissionId: string;
+  reason: string;
+}): Promise<ActionResult> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("grant_fee_waiver", {
+    p_submission_id: input.submissionId,
+    p_reason: input.reason,
+  });
+  if (error) return { ok: false, error: error.message };
+  revalidatePortal(input.submissionId);
+  return { ok: true, message: "Fee waiver recorded." };
+}
+
+export async function updateProgrammeFeeAction(input: {
+  programme: ProgrammeCode;
+  feeRequired: boolean;
+  amountMajor: number;
+  currency: "NGN" | "USD";
+}): Promise<ActionResult> {
+  const supabase = await createClient();
+  const amountKobo = Math.max(0, Math.round(input.amountMajor * 100));
+  const { error } = await supabase.rpc("update_programme_fee", {
+    p_programme: input.programme,
+    p_fee_required: input.feeRequired,
+    p_submission_fee_kobo: amountKobo,
+    p_currency: input.currency,
+  });
+  if (error) return { ok: false, error: error.message };
+  revalidatePortal();
+  return { ok: true, message: `${input.programme} Paystack fee settings updated.` };
+}
