@@ -18,6 +18,8 @@ const ROLE_NAMES: Record<PortalRole, string> = {
   reviewer: "Reviewer",
   chair: "Track Chair",
   editor: "Journal Editor",
+  committee: "Scientific Committee",
+  production: "Production Desk",
   admin: "Administrator",
 };
 
@@ -29,14 +31,28 @@ const ROLE_NAV: Record<PortalRole, NavItem[]> = {
   reviewer: [
     { key: "invitations", label: "Invitations & COI", href: "/workspace/reviewer", icon: "inbox" },
     { key: "assigned", label: "Assigned Manuscripts", href: "/workspace/reviewer?section=assigned", icon: "list" },
+    { key: "history", label: "Review History", href: "/workspace/reviewer?section=history", icon: "check" },
   ],
   chair: [
     { key: "queue", label: "Track Queue", href: "/workspace/chair", icon: "list" },
     { key: "ready", label: "Awaiting Recommendation", href: "/workspace/chair?section=ready", icon: "check" },
+    { key: "overdue", label: "Overdue Reviews", href: "/workspace/chair?section=overdue", icon: "inbox" },
   ],
   editor: [
     { key: "queue", label: "Editorial Queue", href: "/workspace/editor", icon: "list" },
     { key: "ready", label: "Awaiting Decision", href: "/workspace/editor?section=ready", icon: "check" },
+    { key: "appeals", label: "Appeals & Ethics", href: "/workspace/editor?section=appeals", icon: "support" },
+    { key: "scopus", label: "Scopus Readiness", href: "/workspace/editor?section=scopus", icon: "chart" },
+  ],
+  committee: [
+    { key: "overview", label: "Conference Overview", href: "/workspace/committee", icon: "list" },
+    { key: "decisions", label: "Awaiting Decision", href: "/workspace/committee?section=decisions", icon: "check" },
+    { key: "final", label: "Proceedings Readiness", href: "/workspace/committee?section=final", icon: "layers" },
+  ],
+  production: [
+    { key: "ajic", label: "AJIC Production", href: "/workspace/production", icon: "layers" },
+    { key: "aicic", label: "AICIC Proceedings", href: "/workspace/production?section=aicic", icon: "list" },
+    { key: "published", label: "Published Archive", href: "/workspace/production?section=published", icon: "check" },
   ],
   admin: [
     { key: "submissions", label: "Submissions", href: "/workspace/admin", icon: "list" },
@@ -44,7 +60,8 @@ const ROLE_NAV: Record<PortalRole, NavItem[]> = {
     { key: "people", label: "People & Roles", href: "/workspace/admin?section=people", icon: "users" },
     { key: "tracks", label: "Tracks & Categories", href: "/workspace/admin?section=tracks", icon: "layers" },
     { key: "settings", label: "Deadlines & Policy", href: "/workspace/admin?section=settings", icon: "sliders" },
-    { key: "audit", label: "Reports & Audit", href: "/workspace/admin?section=audit", icon: "chart" },
+    { key: "scopus", label: "Scopus Readiness", href: "/workspace/admin?section=scopus", icon: "chart" },
+    { key: "audit", label: "Reports & Audit", href: "/workspace/admin?section=audit", icon: "check" },
   ],
 };
 

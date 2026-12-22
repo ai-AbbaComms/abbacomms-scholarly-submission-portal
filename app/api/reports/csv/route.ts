@@ -15,14 +15,14 @@ export async function GET(request: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
 
-  const { data: adminRoles } = await supabase
+  const { data: staffRoles } = await supabase
     .from("programme_roles")
-    .select("programme_code")
+    .select("programme_code, role")
     .eq("user_id", user.id)
-    .eq("role", "admin");
+    .in("role", ["admin", "committee", "chair", "editor", "production"]);
 
-  if (!adminRoles?.length) {
-    return NextResponse.json({ error: "Administrator role required." }, { status: 403 });
+  if (!staffRoles?.length) {
+    return NextResponse.json({ error: "Authorised staff role required." }, { status: 403 });
   }
 
   const programme = request.nextUrl.searchParams.get("programme");

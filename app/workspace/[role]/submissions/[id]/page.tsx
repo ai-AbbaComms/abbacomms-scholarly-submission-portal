@@ -5,6 +5,7 @@ import { AppShell } from "../../../../components/AppShell";
 import { CopyReferenceButton } from "../../../../components/CopyReferenceButton";
 import { PaymentCard, type PaymentRecord } from "../../../PaymentCard";
 import { OriginalityPanel, type SimilarityFlagRow } from "../../../OriginalityPanel";
+import { ProductionPanel, type ProductionRecordRow } from "../../../ProductionPanel";
 import {
   AjicInvitationBanner,
   AuthorFollowupPanel,
@@ -33,7 +34,7 @@ import {
 
 export const dynamic = "force-dynamic";
 
-const VALID_ROLES = new Set<PortalRole>(["author", "reviewer", "chair", "editor", "admin"]);
+const VALID_ROLES = new Set<PortalRole>(["author", "reviewer", "chair", "editor", "committee", "production", "admin"]);
 
 export default async function SubmissionDetailPage({
   params,
@@ -65,7 +66,7 @@ export default async function SubmissionDetailPage({
   if (!availableRoles.includes(role)) redirect("/account");
 
   const displayName = profile?.display_name?.trim() || user.email?.split("@")[0] || "Researcher";
-  const isStaff = ["chair", "editor", "admin"].includes(role);
+  const isStaff = ["chair", "editor", "committee", "production", "admin"].includes(role);
 
   const [
     { data: trackRow },
@@ -77,6 +78,7 @@ export default async function SubmissionDetailPage({
     { data: settingsRow },
     { data: paymentsData },
     { data: similarityFlagsData },
+    { data: productionRow },
   ] = await Promise.all([
     supabase.from("tracks").select("name").eq("id", submission.track_id).maybeSingle(),
     supabase.from("submission_files").select("*").eq("submission_id", id).order("created_at", { ascending: false }),
@@ -93,6 +95,9 @@ export default async function SubmissionDetailPage({
     isStaff
       ? supabase.from("similarity_flags").select("*").eq("submission_id", id).order("similarity_score", { ascending: false })
       : Promise.resolve({ data: [] }),
+    ["Accepted", "Final files received"].includes(submission.stage)
+      ? supabase.from("production_records").select("*").eq("submission_id", id).maybeSingle()
+      : Promise.resolve({ data: null }),
   ]);
 
   const files = (filesData || []) as SubmissionFileRow[];
@@ -102,6 +107,7 @@ export default async function SubmissionDetailPage({
   const responses = (responsesData || []) as AuthorResponseRow[];
   const payments = (paymentsData || []) as PaymentRecord[];
   const similarityFlags = (similarityFlagsData || []) as SimilarityFlagRow[];
+  const productionRecord = (productionRow as ProductionRecordRow) || null;
   const feeRequired = Boolean((settingsRow as { fee_required?: boolean } | null)?.fee_required);
   const feeKobo = Number((settingsRow as { submission_fee_kobo?: number } | null)?.submission_fee_kobo || 0);
   const feeCurrency = String((settingsRow as { currency?: string } | null)?.currency || "NGN");
@@ -289,6 +295,15 @@ export default async function SubmissionDetailPage({
               initialDraft={myDraft}
             />
           )}
+
+          {["Accepted", "Final files received"].includes(submission.stage) &&
+            ["production", "editor", "committee", "admin"].includes(role) && (
+              <ProductionPanel
+                submission={submission}
+                authors={authors}
+                record={productionRecord}
+              />
+            )}
 
           {isStaff && (
             <OriginalityPanel

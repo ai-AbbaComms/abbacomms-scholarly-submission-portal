@@ -630,3 +630,11 @@ h3{color:var(--navy)}
   .receipt-sheet-header{flex-direction:column}
   .receipt-ref-block{text-align:left}
 }
+
+
+/* WP 5 & WP 6: Scopus Readiness Bars & WCAG 2.2 AA Skip Link */
+.scopus-bars{display:grid;gap:14px}
+.scopus-bar-row{display:grid;gap:6px;font-size:13.5px}
+.scopus-bar-row span{font-weight:750;color:var(--navy);font-variant-numeric:tabular-nums}
+.skip-link{position:fixed;top:-60px;left:16px;z-index:100;padding:10px 16px;border-radius:8px;background:#00275d;color:white;font-size:13px;font-weight:750;text-decoration:none;box-shadow:0 6px 20px #00000033;transition:top .15s}
+.skip-link:focus{top:14px;outline:3px solid #c89b3c;outline-offset:2px}

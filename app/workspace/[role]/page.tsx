@@ -6,6 +6,8 @@ import { LiveSubmissionWizard } from "../LiveSubmissionWizard";
 import { LiveReviewerInvitations } from "../LiveReviewerInvitations";
 import { LiveSubmissionsTable, type TableSubmissionItem } from "../LiveSubmissionsTable";
 import { LiveAdminPanel, type AdminSupportTicket } from "../LiveAdminPanel";
+import { ScopusReadinessPanel, type ScopusMetrics } from "../ScopusReadinessPanel";
+import { AppealsPanel, type EditorialAppealRow } from "../AppealsPanel";
 import type {
   PortalRole,
   PortalUserRecord,
@@ -17,7 +19,7 @@ import type {
 
 export const dynamic = "force-dynamic";
 
-const VALID_ROLES = new Set<PortalRole>(["author", "reviewer", "chair", "editor", "admin"]);
+const VALID_ROLES = new Set<PortalRole>(["author", "reviewer", "chair", "editor", "committee", "production", "admin"]);
 
 const FALLBACK_PROGRAMMES: Record<ProgrammeCode, PublicProgrammeInfo> = {
   AICIC: {
@@ -52,10 +54,13 @@ const FALLBACK_PROGRAMMES: Record<ProgrammeCode, PublicProgrammeInfo> = {
 
 function resolveSection(role: PortalRole, rawSection?: string, isNew?: string): string {
   if (role === "author") return rawSection === "new" || isNew === "1" ? "new" : "submissions";
-  if (role === "reviewer") return rawSection === "assigned" ? "assigned" : "invitations";
-  if (role === "chair" || role === "editor") return rawSection === "ready" ? "ready" : "queue";
+  if (role === "reviewer") return rawSection === "assigned" || rawSection === "history" ? rawSection : "invitations";
+  if (role === "chair") return rawSection === "ready" || rawSection === "overdue" ? rawSection : "queue";
+  if (role === "editor") return rawSection === "ready" || rawSection === "appeals" || rawSection === "scopus" ? rawSection : "queue";
+  if (role === "committee") return rawSection === "decisions" || rawSection === "final" ? rawSection : "overview";
+  if (role === "production") return rawSection === "aicic" || rawSection === "published" ? rawSection : "ajic";
   if (role === "admin") {
-    if (rawSection === "people" || rawSection === "tracks" || rawSection === "settings" || rawSection === "audit" || rawSection === "support") {
+    if (rawSection === "people" || rawSection === "tracks" || rawSection === "settings" || rawSection === "audit" || rawSection === "support" || rawSection === "scopus") {
       return rawSection;
     }
     return "submissions";
@@ -70,19 +75,33 @@ function sectionMeta(role: PortalRole, section: string): { breadcrumb: string; t
       : { breadcrumb: "Author / My Submissions", title: "My submissions" };
   }
   if (role === "reviewer") {
+    if (section === "history") return { breadcrumb: "Reviewer / Review History", title: "Completed review history" };
     return section === "assigned"
       ? { breadcrumb: "Reviewer / Assigned Manuscripts", title: "Assigned manuscripts" }
       : { breadcrumb: "Reviewer / Invitations & COI", title: "Review invitations" };
   }
   if (role === "chair") {
+    if (section === "overdue") return { breadcrumb: "Track Chair / Overdue Reviews", title: "Overdue reviewer assignments" };
     return section === "ready"
       ? { breadcrumb: "Track Chair / Recommendations", title: "Awaiting recommendation" }
       : { breadcrumb: "Track Chair / Track Queue", title: "Track submissions" };
   }
   if (role === "editor") {
+    if (section === "appeals") return { breadcrumb: "Journal Editor / Appeals & Ethics", title: "Appeals, corrections & retractions" };
+    if (section === "scopus") return { breadcrumb: "Journal Editor / Scopus Readiness", title: "Scopus editorial evidence" };
     return section === "ready"
       ? { breadcrumb: "Journal Editor / Decisions", title: "Awaiting editorial decision" }
       : { breadcrumb: "Journal Editor / Editorial Queue", title: "Journal manuscripts" };
+  }
+  if (role === "committee") {
+    if (section === "decisions") return { breadcrumb: "Scientific Committee / Decisions", title: "Awaiting committee decision" };
+    if (section === "final") return { breadcrumb: "Scientific Committee / Proceedings", title: "Proceedings readiness" };
+    return { breadcrumb: "Scientific Committee / Overview", title: "AICIC 2027 conference overview" };
+  }
+  if (role === "production") {
+    if (section === "aicic") return { breadcrumb: "Production / AICIC Proceedings", title: "AICIC 2027 proceedings production" };
+    if (section === "published") return { breadcrumb: "Production / Archive", title: "Published archive" };
+    return { breadcrumb: "Production / AJIC Journal", title: "AJIC journal production" };
   }
   const adminTitles: Record<string, { breadcrumb: string; title: string }> = {
     submissions: { breadcrumb: "Administration / Submissions", title: "Portal submissions" },
@@ -90,6 +109,7 @@ function sectionMeta(role: PortalRole, section: string): { breadcrumb: string; t
     people: { breadcrumb: "Administration / People & Roles", title: "People & role assignments" },
     tracks: { breadcrumb: "Administration / Tracks & Categories", title: "Tracks & subject areas" },
     settings: { breadcrumb: "Administration / Deadlines & Policy", title: "Deadlines & review policies" },
+    scopus: { breadcrumb: "Administration / Scopus Readiness", title: "Scopus editorial evidence" },
     audit: { breadcrumb: "Administration / Reports & Audit", title: "Reports, outbox & audit log" },
   };
   return adminTitles[section] || adminTitles.submissions;
@@ -176,7 +196,7 @@ export default async function WorkspacePage({
         .in("assignment_id", accepted.map((a) => a.id));
       reviewCount = count || 0;
 
-      if (section === "assigned") {
+      if (section === "assigned" || section === "history") {
         const { data: papers } = await supabase
           .from("submissions")
           .select("id, reference, programme_code, track_id, category, title, stage, current_round, updated_at")
@@ -185,18 +205,32 @@ export default async function WorkspacePage({
         submissions = (papers || []).map((row) => ({ ...row, track_name: trackMap.get(row.track_id) || "" })) as TableSubmissionItem[];
       }
     }
-  } else if (role === "chair" || role === "editor" || (role === "admin" && section === "submissions")) {
+  } else if (role === "chair" || role === "editor" || role === "committee" || role === "production" || (role === "admin" && section === "submissions")) {
     let q = supabase
       .from("submissions")
       .select("id, reference, programme_code, track_id, category, title, stage, current_round, updated_at")
       .order("updated_at", { ascending: false })
       .limit(200);
-    if (role === "chair") q = q.eq("programme_code", "AICIC");
+    if (role === "chair" || role === "committee") q = q.eq("programme_code", "AICIC");
     if (role === "editor") q = q.eq("programme_code", "AJIC");
+    if (role === "production") {
+      q = q.in("stage", ["Accepted", "Final files received"]);
+      if (section === "ajic") q = q.eq("programme_code", "AJIC");
+      if (section === "aicic") q = q.eq("programme_code", "AICIC");
+    }
     const { data } = await q;
     submissions = (data || []).map((row) => ({ ...row, track_name: trackMap.get(row.track_id) || "" })) as TableSubmissionItem[];
     if ((role === "chair" || role === "editor") && section === "ready") {
       submissions = submissions.filter((s) => s.stage === "Recommendation");
+    }
+    if (role === "chair" && section === "overdue") {
+      submissions = submissions.filter((s) => s.stage === "In review");
+    }
+    if (role === "committee" && section === "decisions") {
+      submissions = submissions.filter((s) => s.stage === "Decision recorded");
+    }
+    if (role === "committee" && section === "final") {
+      submissions = submissions.filter((s) => ["Accepted", "Final files received"].includes(s.stage));
     }
   }
 
@@ -238,6 +272,21 @@ export default async function WorkspacePage({
   let auditEvents: { id: number; programme_code: string | null; action: string; details: Record<string, unknown>; created_at: string }[] = [];
   let outboxRows: { id: string; programme_code: string; recipient: string; template_key: string; status: string; created_at: string }[] = [];
   let supportTickets: AdminSupportTicket[] = [];
+  let scopusMetrics: ScopusMetrics | null = null;
+  let appealsList: EditorialAppealRow[] = [];
+
+  if ((role === "editor" || role === "admin") && section === "scopus") {
+    const { data } = await supabase.rpc("get_scopus_readiness_metrics");
+    scopusMetrics = (data as ScopusMetrics) || null;
+  }
+  if (role === "editor" && section === "appeals") {
+    const { data } = await supabase
+      .from("editorial_appeals")
+      .select("*")
+      .eq("programme_code", "AJIC")
+      .order("created_at", { ascending: false });
+    appealsList = (data as EditorialAppealRow[]) || [];
+  }
 
   if (role === "admin" && section !== "submissions") {
     const [usersRes, settingsRes, auditRes, outboxRes, ticketsRes] = await Promise.all([
@@ -271,8 +320,13 @@ export default async function WorkspacePage({
   const headerAction =
     role === "author" && section === "submissions" ? (
       <Link href="/workspace/author?section=new" className="button primary">+ New submission</Link>
-    ) : role === "admin" && (section === "submissions" || section === "audit") ? (
-      <a href="/api/reports/csv" className="button outline">Export CSV ↓</a>
+    ) : (role === "admin" && (section === "submissions" || section === "audit")) || role === "committee" || role === "chair" ? (
+      <a
+        href={`/api/reports/csv${role === "chair" || role === "committee" ? "?programme=AICIC" : ""}`}
+        className="button outline"
+      >
+        Export CSV ↓
+      </a>
     ) : undefined;
 
   return (
@@ -359,7 +413,7 @@ export default async function WorkspacePage({
         </>
       )}
 
-      {(role === "chair" || role === "editor") && (
+      {(role === "chair" || role === "editor") && section !== "appeals" && section !== "scopus" && (
         <>
           <section className="app-kpi-grid" aria-label="Queue summary">
             <article className="app-kpi"><span>{section === "ready" ? "Ready for action" : "In queue"}</span><strong>{submissions.length}</strong><small>{role === "chair" ? "AICIC 2027 track" : "AJIC journal"}</small></article>
@@ -370,8 +424,14 @@ export default async function WorkspacePage({
           <section className="app-card">
             <div className="app-card-head">
               <div>
-                <h2>{section === "ready" ? "Ready for recommendation / decision" : "Manuscript queue"} ({submissions.length})</h2>
-                <p>Open any manuscript to screen scope, assign reviewers, compare reports, or record a decision.</p>
+                <h2>
+                  {section === "ready"
+                    ? "Ready for recommendation / decision"
+                    : section === "overdue"
+                      ? "Active peer reviews to monitor"
+                      : "Manuscript queue"} ({submissions.length})
+                </h2>
+                <p>Open any manuscript to review originality flags, assign reviewers, compare reports, or record a decision.</p>
               </div>
             </div>
             <LiveSubmissionsTable
@@ -382,6 +442,56 @@ export default async function WorkspacePage({
             />
           </section>
         </>
+      )}
+
+      {role === "editor" && section === "appeals" && (
+        <AppealsPanel programme="AJIC" appeals={appealsList} />
+      )}
+
+      {(role === "editor" || role === "admin") && section === "scopus" && (
+        <ScopusReadinessPanel metrics={scopusMetrics} />
+      )}
+
+      {role === "committee" && (
+        <>
+          <section className="app-kpi-grid" aria-label="Committee summary">
+            <article className="app-kpi"><span>AICIC 2027 Submissions</span><strong>{submissions.length}</strong><small>Across all 4 official tracks</small></article>
+            <article className="app-kpi"><span>Awaiting Committee Decision</span><strong>{submissions.filter((s) => s.stage === "Decision recorded").length}</strong><small>With Track Chair recommendation</small></article>
+            <article className="app-kpi"><span>Accepted / Final Ready</span><strong>{submissions.filter((s) => ["Accepted", "Final files received"].includes(s.stage)).length}</strong><small>For AICIC 2027 proceedings</small></article>
+          </section>
+
+          <section className="app-card">
+            <div className="app-card-head">
+              <div>
+                <h2>{meta.title} ({submissions.length})</h2>
+                <p>Review Track Chair recommendations, originality findings, and record formal Scientific &amp; Technical Committee decisions.</p>
+              </div>
+            </div>
+            <LiveSubmissionsTable
+              role="committee"
+              items={submissions}
+              emptyTitle="No AICIC 2027 submissions in this view"
+              emptyDescription="Submissions across all four official AICIC 2027 tracks appear here."
+            />
+          </section>
+        </>
+      )}
+
+      {role === "production" && (
+        <section className="app-card">
+          <div className="app-card-head">
+            <div>
+              <h2>{meta.title} ({submissions.length})</h2>
+              <p>Open any accepted manuscript to verify final files, metadata, author proof approval, DOI, citations, and the mandatory final duplicate-publication gate.</p>
+            </div>
+          </div>
+          <LiveSubmissionsTable
+            role="production"
+            items={submissions}
+            emptyTitle="No accepted manuscripts in this production queue"
+            emptyDescription="Accepted AICIC 2027 papers and AJIC articles enter production automatically upon formal acceptance."
+          />
+        </section>
       )}
 
       {role === "admin" && section === "submissions" && (
@@ -409,7 +519,7 @@ export default async function WorkspacePage({
         </>
       )}
 
-      {role === "admin" && section !== "submissions" && (
+      {role === "admin" && section !== "submissions" && section !== "scopus" && (
         <LiveAdminPanel
           section={section as "people" | "tracks" | "settings" | "audit" | "support"}
           users={portalUsers}

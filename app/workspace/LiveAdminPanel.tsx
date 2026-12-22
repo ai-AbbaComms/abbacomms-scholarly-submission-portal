@@ -341,7 +341,9 @@ export function LiveAdminPanel({
                   <span>Role</span>
                   <select value={grantRole} onChange={(e) => setGrantRole(e.target.value as PortalRole)}>
                     {grantProg === "AICIC" && <option value="chair">Track Chair (AICIC)</option>}
+                    {grantProg === "AICIC" && <option value="committee">Scientific Committee (AICIC)</option>}
                     {grantProg === "AJIC" && <option value="editor">Journal Editor (AJIC)</option>}
+                    <option value="production">Production Desk</option>
                     <option value="admin">Administrator</option>
                     <option value="reviewer">Reviewer</option>
                     <option value="author">Author</option>

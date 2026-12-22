@@ -555,7 +555,7 @@ export function StaffWorkflowPanels({
         </section>
       )}
 
-      {((submission.programme_code === "AICIC" && submission.stage === "Decision recorded" && role === "admin") ||
+      {((submission.programme_code === "AICIC" && submission.stage === "Decision recorded" && ["committee", "admin"].includes(role)) ||
         (submission.programme_code === "AJIC" && submission.stage === "Recommendation" && ["editor", "admin"].includes(role))) && (
         <section className="live-panel action-highlight">
           <div className="live-panel-heading">

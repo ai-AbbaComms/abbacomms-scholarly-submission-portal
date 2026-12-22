@@ -483,3 +483,66 @@ export async function resolveSimilarityFlagAction(input: {
   revalidatePortal(input.submissionId);
   return { ok: true, message: `Overlap flag marked as "${input.status}".` };
 }
+
+export async function upsertProductionRecordAction(input: {
+  submissionId: string;
+  productionStage: string;
+  finalFilesVerified: boolean;
+  metadataVerified: boolean;
+  duplicateGatePassed: boolean;
+  volume?: string;
+  issue?: string;
+  articleIdentifier?: string;
+  doi?: string;
+}): Promise<ActionResult> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("upsert_production_record", {
+    p_submission_id: input.submissionId,
+    p_production_stage: input.productionStage,
+    p_final_files_verified: input.finalFilesVerified,
+    p_metadata_verified: input.metadataVerified,
+    p_duplicate_gate_passed: input.duplicateGatePassed,
+    p_volume: input.volume || null,
+    p_issue: input.issue || null,
+    p_article_identifier: input.articleIdentifier || null,
+    p_doi: input.doi || null,
+  });
+  if (error) return { ok: false, error: error.message };
+  revalidatePortal(input.submissionId);
+  revalidatePath("/workspace/production");
+  return { ok: true, message: `Production status updated (${input.productionStage}).` };
+}
+
+export async function createEditorialAppealAction(input: {
+  programme: ProgrammeCode;
+  submissionId?: string | null;
+  recordType: "Appeal" | "Correction" | "Retraction";
+  summary: string;
+}): Promise<ActionResult> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("create_editorial_appeal", {
+    p_programme: input.programme,
+    p_submission_id: input.submissionId || null,
+    p_record_type: input.recordType,
+    p_summary: input.summary,
+  });
+  if (error) return { ok: false, error: error.message };
+  revalidatePortal();
+  return { ok: true, message: `${input.recordType} logged.` };
+}
+
+export async function resolveEditorialAppealAction(input: {
+  appealId: string;
+  status: "Open" | "Under review" | "Resolved" | "Closed";
+  resolution: string;
+}): Promise<ActionResult> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("resolve_editorial_appeal", {
+    p_appeal_id: input.appealId,
+    p_status: input.status,
+    p_resolution: input.resolution,
+  });
+  if (error) return { ok: false, error: error.message };
+  revalidatePortal();
+  return { ok: true, message: `Record updated (${input.status}).` };
+}

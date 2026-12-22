@@ -1,5 +1,5 @@
 export type ProgrammeCode = "AICIC" | "AJIC";
-export type PortalRole = "author" | "reviewer" | "chair" | "editor" | "admin";
+export type PortalRole = "author" | "reviewer" | "chair" | "editor" | "committee" | "production" | "admin";
 export type SubmissionStage =
   | "Screening"
   | "Corrections requested"
