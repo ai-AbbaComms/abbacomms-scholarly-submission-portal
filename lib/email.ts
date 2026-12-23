@@ -90,8 +90,15 @@ export async function dispatchPortalEmail(payload: EmailPayload): Promise<{ sent
       body: JSON.stringify({ from, to: [payload.to], subject, text, html }),
     });
     if (!response.ok) {
-      const detail = await response.text().catch(() => "Resend error");
-      return { sent: false, error: detail.slice(0, 200) };
+      const rawText = await response.text().catch(() => "Resend error");
+      let detail = rawText;
+      try {
+        const parsed = JSON.parse(rawText) as { message?: string; name?: string };
+        if (parsed.message) detail = parsed.message;
+      } catch {
+        // Keep raw text
+      }
+      return { sent: false, error: `HTTP ${response.status}: ${detail}`.slice(0, 220) };
     }
     return { sent: true };
   } catch (err) {

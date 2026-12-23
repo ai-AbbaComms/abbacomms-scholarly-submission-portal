@@ -271,7 +271,7 @@ export default async function WorkspacePage({
     notification_templates: Record<string, string>;
   }[] = [];
   let auditEvents: { id: number; programme_code: string | null; action: string; details: Record<string, unknown>; created_at: string }[] = [];
-  let outboxRows: { id: string; programme_code: string; recipient: string; template_key: string; status: string; created_at: string }[] = [];
+  let outboxRows: { id: string; programme_code: string; recipient: string; template_key: string; status: string; created_at: string; sent_at?: string | null; failure_code?: string | null }[] = [];
   let supportTickets: AdminSupportTicket[] = [];
   let scopusMetrics: ScopusMetrics | null = null;
   let appealsList: EditorialAppealRow[] = [];
@@ -299,7 +299,7 @@ export default async function WorkspacePage({
         ? supabase.from("audit_events").select("id, programme_code, action, details, created_at").order("created_at", { ascending: false }).limit(50)
         : Promise.resolve({ data: [] }),
       section === "audit"
-        ? supabase.from("notification_outbox").select("id, programme_code, recipient, template_key, status, created_at").order("created_at", { ascending: false }).limit(30)
+        ? supabase.from("notification_outbox").select("id, programme_code, recipient, template_key, status, created_at, sent_at, failure_code").order("created_at", { ascending: false }).limit(30)
         : Promise.resolve({ data: [] }),
       section === "support"
         ? supabase.from("support_tickets").select("*").order("created_at", { ascending: false }).limit(50)

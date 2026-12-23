@@ -5,6 +5,7 @@ import { FormEvent, useState, useTransition } from "react";
 import {
   grantRoleAction,
   respondSupportTicketAction,
+  retryOutboxNotificationAction,
   revokeRoleAction,
   updateProgrammeFeeAction,
   updateProgrammeSettingsAction,
@@ -31,7 +32,16 @@ type SettingsRow = {
   currency?: string;
 };
 type AuditRow = { id: number; programme_code: string | null; action: string; details: Record<string, unknown>; created_at: string };
-type OutboxRow = { id: string; programme_code: string; recipient: string; template_key: string; status: string; created_at: string };
+type OutboxRow = {
+  id: string;
+  programme_code: string;
+  recipient: string;
+  template_key: string;
+  status: string;
+  created_at: string;
+  sent_at?: string | null;
+  failure_code?: string | null;
+};
 export type AdminSupportTicket = {
   id: string;
   reference: string;
@@ -79,6 +89,15 @@ export function LiveAdminPanel({
   const [trackProg, setTrackProg] = useState<ProgrammeCode>("AICIC");
   const [trackName, setTrackName] = useState("");
   const [ticketFilter, setTicketFilter] = useState<"ALL" | "Open" | "In Progress" | "Resolved" | "Closed">("ALL");
+
+  function handleRetryOutbox(outboxId: string) {
+    setNotice(null);
+    startTransition(async () => {
+      const res = await retryOutboxNotificationAction(outboxId);
+      setNotice(res.ok ? { type: "ok", text: res.message || "Email sent." } : { type: "error", text: res.error });
+      router.refresh();
+    });
+  }
 
   function handleTicketUpdate(e: FormEvent<HTMLFormElement>, ticket: AdminSupportTicket) {
     e.preventDefault();
@@ -590,7 +609,9 @@ export function LiveAdminPanel({
                       <th>Recipient</th>
                       <th>Template</th>
                       <th>Status</th>
+                      <th>Delivery / Error detail</th>
                       <th>Timestamp</th>
+                      <th>Action</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -599,8 +620,29 @@ export function LiveAdminPanel({
                         <td>{o.programme_code}</td>
                         <td>{o.recipient}</td>
                         <td><code>{o.template_key}</code></td>
-                        <td><span className={`status-pill ${stageTone(o.status)}`}>{o.status}</span></td>
+                        <td><span className={`status-pill ${stageTone(o.status === "sent" ? "Accepted" : o.status)}`}>{o.status}</span></td>
+                        <td>
+                          {o.status === "sent" ? (
+                            <small>Delivered {o.sent_at ? formatWatDateTime(o.sent_at) : ""}</small>
+                          ) : o.failure_code ? (
+                            <small style={{ color: "#991b1b" }}>{o.failure_code}</small>
+                          ) : (
+                            <small>Awaiting delivery</small>
+                          )}
+                        </td>
                         <td>{formatWatDateTime(o.created_at)}</td>
+                        <td>
+                          {o.status !== "sent" && (
+                            <button
+                              type="button"
+                              className="btn-subtle"
+                              disabled={pending}
+                              onClick={() => handleRetryOutbox(o.id)}
+                            >
+                              Retry
+                            </button>
+                          )}
+                        </td>
                       </tr>
                     ))}
                   </tbody>

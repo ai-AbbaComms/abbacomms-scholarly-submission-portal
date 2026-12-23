@@ -597,3 +597,66 @@ export async function resolveEditorialAppealAction(input: {
   revalidatePortal();
   return { ok: true, message: `Record updated (${input.status}).` };
 }
+
+export async function retryOutboxNotificationAction(outboxId: string): Promise<ActionResult> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "Authentication required." };
+
+  const { data: row, error: fetchError } = await supabase
+    .from("notification_outbox")
+    .select("id, programme_code, submission_id, recipient, template_key")
+    .eq("id", outboxId)
+    .maybeSingle();
+
+  if (fetchError || !row) {
+    return { ok: false, error: "Outbox record not found or access denied." };
+  }
+
+  let reference: string | undefined;
+  let title: string | undefined;
+  if (row.submission_id) {
+    const { data: sub } = await supabase
+      .from("submissions")
+      .select("reference, title")
+      .eq("id", row.submission_id)
+      .maybeSingle();
+    if (sub) {
+      reference = sub.reference;
+      title = sub.title;
+    }
+  }
+
+  const emailRes = await dispatchPortalEmail({
+    to: row.recipient,
+    programme: row.programme_code as ProgrammeCode,
+    templateKey: row.template_key,
+    reference,
+    title,
+  });
+
+  if (emailRes.sent) {
+    const { error: updErr } = await supabase.rpc("update_outbox_row_status", {
+      p_outbox_id: outboxId,
+      p_status: "sent",
+      p_failure_code: null,
+    });
+    if (updErr) return { ok: false, error: updErr.message };
+    revalidatePath("/workspace/admin");
+    return { ok: true, message: `Email delivered to ${row.recipient} (status: sent).` };
+  }
+
+  const reason =
+    emailRes.skipped
+      ? "RESEND_API_KEY is not configured in environment variables."
+      : emailRes.error || "Email delivery failed.";
+
+  await supabase.rpc("update_outbox_row_status", {
+    p_outbox_id: outboxId,
+    p_status: "failed",
+    p_failure_code: reason,
+  }).then(() => {}, () => {});
+
+  revalidatePath("/workspace/admin");
+  return { ok: false, error: reason };
+}
