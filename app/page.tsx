@@ -58,6 +58,15 @@ export default async function Home() {
           </div>
         </section>
 
+        <section className="trust-strip" aria-label="Portal highlights">
+          <div className="trust-strip-inner">
+            <div><strong>AICIC 2027</strong><span>14–15 Aug 2027 · Fully Virtual</span></div>
+            <div><strong>AJIC Journal</strong><span>April &amp; October Issues · Rolling Intake</span></div>
+            <div><strong>Double-Anonymous</strong><span>Independent Peer Review &amp; COI Checks</span></div>
+            <div><strong>COPE-Aligned</strong><span>Cross-Programme Originality Screening</span></div>
+          </div>
+        </section>
+
         <section id="pathways" className="section">
           <div className="section-heading">
             <div className="overline">SUBMISSION PATHWAYS</div>

@@ -93,3 +93,9 @@
 .auth-secondary-btn{width:100%;min-height:43px;border:1px solid #cbd5e1;border-radius:9px;background:white;color:var(--navy);font:inherit;font-size:13.5px;font-weight:700;cursor:pointer}
 .auth-secondary-btn:hover:not(:disabled){background:#f8fafc;border-color:#94a3b8}
 .auth-secondary-btn:disabled{opacity:.6;cursor:not-allowed}
+
+
+/* 2027 Architectural Grid Texture on Auth Brand Panel */
+.auth-aside{position:relative;overflow:hidden}
+.auth-aside:before{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.07) 1px,transparent 1px);background-size:24px 24px;pointer-events:none}
+.auth-aside-inner{position:relative;z-index:1}
