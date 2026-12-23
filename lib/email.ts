@@ -37,7 +37,7 @@ function escapeHtml(value: string): string {
 export async function dispatchPortalEmail(payload: EmailPayload): Promise<{ sent: boolean; skipped?: boolean; error?: string }> {
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.EMAIL_FROM || "AbbaComms Scholarly Portal <noreply@abbacomms.com>";
-  const origin = process.env.NEXT_PUBLIC_SITE_URL || "https://submissions.abbacomms.com";
+  const origin = process.env.NEXT_PUBLIC_SITE_URL || "https://scholarly.abbacomms.com";
 
   if (!apiKey) {
     return { sent: false, skipped: true };
