@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useState, useTransition } from "react";
-import { createSubmissionAction } from "../../lib/workflow-actions";
+import { cancelUnattachedSubmissionAction, createSubmissionAction } from "../../lib/workflow-actions";
 import type { ProgrammeCode, PublicProgrammeInfo } from "../../lib/portal-types";
 
 type CoauthorInput = { display_name: string; email: string; affiliation: string };
@@ -213,21 +213,22 @@ export function LiveSubmissionWizard({
       uploadForm.set("file", file);
 
       const uploadRes = await fetch("/api/files/upload", { method: "POST", body: uploadForm });
+
+      if (!uploadRes.ok) {
+        const payload = await uploadRes.json().catch(() => ({ error: "File upload could not be completed." }));
+        // Roll back the unattached submission so no orphan record remains; keep the author's draft intact
+        await cancelUnattachedSubmissionAction(res.data.id);
+        setUploadProgress(0);
+        setError(
+          `Your manuscript file could not be uploaded (${payload.error || "upload error"}). No partial submission was saved and your details remain intact—please check your file and try again.`
+        );
+        return;
+      }
+
       setUploadProgress(100);
       try {
         localStorage.removeItem(DRAFT_KEY);
       } catch {}
-
-      if (!uploadRes.ok) {
-        const payload = await uploadRes.json().catch(() => ({ error: "File upload failed." }));
-        setError(
-          `Submission ${res.data.reference} was created, but file upload failed: ${payload.error}. You can retry uploading from the submission page.`
-        );
-        setReceipt({ id: res.data.id, reference: res.data.reference, fileName: "Upload pending" });
-        setStep("receipt");
-        router.refresh();
-        return;
-      }
 
       setReceipt({ id: res.data.id, reference: res.data.reference, fileName: file.name });
       setStep("receipt");

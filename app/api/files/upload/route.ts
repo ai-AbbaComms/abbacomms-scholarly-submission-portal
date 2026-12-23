@@ -119,8 +119,15 @@ export async function POST(request: NextRequest) {
 
     if (rpcError) {
       await supabase.storage.from("manuscripts").remove([objectPath]).catch(() => {});
-      return NextResponse.json({ error: rpcError.message }, { status: 400 });
+      console.error("[ASP upload RPC error]", rpcError.message);
+      return NextResponse.json(
+        { error: "We could not attach your manuscript file. Please try again or contact the Support Desk." },
+        { status: 400 }
+      );
     }
+
+    // Re-run originality check now that the file's SHA-256 fingerprint is registered
+    await supabase.rpc("run_originality_check", { p_submission_id: submissionId }).then(() => {}, () => {});
 
     return NextResponse.json({
       fileId,

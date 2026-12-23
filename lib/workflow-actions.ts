@@ -7,6 +7,25 @@ import type { AcademicDecision, PortalRole, ProgrammeCode, ReviewPolicyConfig } 
 
 export type ActionResult<T = undefined> = { ok: true; data?: T; message?: string } | { ok: false; error: string };
 
+function friendlyWorkflowError(raw: string | undefined, fallback: string): string {
+  if (!raw) return fallback;
+  const lower = raw.toLowerCase();
+  // Never expose raw PostgreSQL / schema internals (column names, relation names, SQL syntax) to end users
+  if (
+    lower.includes("column ") ||
+    lower.includes("relation ") ||
+    lower.includes("does not exist") ||
+    lower.includes("violates ") ||
+    lower.includes("syntax error") ||
+    lower.includes("pgrst") ||
+    lower.includes("permission denied for")
+  ) {
+    console.error("[ASP workflow DB error]", raw);
+    return fallback;
+  }
+  return raw;
+}
+
 function revalidatePortal(submissionId?: string) {
   revalidatePath("/");
   revalidatePath("/aicic");
@@ -108,22 +127,54 @@ export async function createSubmissionAction(input: {
   });
 
   if (error || !data) {
-    return { ok: false, error: error?.message || "Could not create submission." };
+    return {
+      ok: false,
+      error: friendlyWorkflowError(
+        error?.message,
+        "We could not complete your submission right now. Your details are still preserved—please try again or contact the Support Desk."
+      ),
+    };
   }
 
   const result = data as { id: string; reference: string };
   if (user.email) {
-    await dispatchPortalEmail({
+    const emailRes = await dispatchPortalEmail({
       to: user.email,
       programme: input.programme,
       templateKey: "submission_received",
       reference: result.reference,
       title: input.title,
-    }).catch(() => {});
+    }).catch(() => ({ sent: false, error: "Email dispatch failed" }));
+
+    if (emailRes.sent) {
+      await supabase.rpc("record_outbox_delivery", {
+        p_submission_id: result.id,
+        p_template_key: "submission_received",
+        p_status: "sent",
+        p_failure_code: null,
+      }).then(() => {}, () => {});
+    } else if (!("skipped" in emailRes && emailRes.skipped)) {
+      await supabase.rpc("record_outbox_delivery", {
+        p_submission_id: result.id,
+        p_template_key: "submission_received",
+        p_status: "failed",
+        p_failure_code: emailRes.error || "delivery_failed",
+      }).then(() => {}, () => {});
+    }
   }
 
   revalidatePortal(result.id);
   return { ok: true, data: result, message: `Submission ${result.reference} recorded.` };
+}
+
+export async function cancelUnattachedSubmissionAction(submissionId: string): Promise<void> {
+  try {
+    const supabase = await createClient();
+    await supabase.rpc("cancel_unattached_submission", { p_submission_id: submissionId });
+    revalidatePortal();
+  } catch {
+    // Best-effort cleanup
+  }
 }
 
 export async function respondToInvitationAction(input: {
