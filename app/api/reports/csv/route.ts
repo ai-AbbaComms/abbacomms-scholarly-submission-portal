@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "../../../../lib/supabase/server";
+import { checkRateLimit, getClientIp } from "../../../../lib/rate-limit";
 
 function csvCell(value: unknown): string {
   let str = String(value ?? "");
@@ -11,6 +12,12 @@ function csvCell(value: unknown): string {
 }
 
 export async function GET(request: NextRequest) {
+  const ip = getClientIp(request);
+  const limit = checkRateLimit(`csv-export:${ip}`, 12, 60_000);
+  if (!limit.allowed) {
+    return NextResponse.json({ error: "Too many report exports. Please wait a minute." }, { status: 429 });
+  }
+
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Authentication required." }, { status: 401 });

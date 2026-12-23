@@ -1,10 +1,17 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "../../../../../lib/supabase/server";
+import { checkRateLimit, getClientIp } from "../../../../../lib/rate-limit";
 
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   context: { params: Promise<{ fileId: string }> }
 ) {
+  const ip = getClientIp(request);
+  const limit = checkRateLimit(`download:${ip}`, 30, 60_000);
+  if (!limit.allowed) {
+    return NextResponse.json({ error: "Too many download requests. Please wait a minute." }, { status: 429 });
+  }
+
   const { fileId } = await context.params;
   if (!/^[0-9a-f-]{36}$/i.test(fileId)) {
     return NextResponse.json({ error: "Invalid file ID." }, { status: 400 });
@@ -36,6 +43,10 @@ export async function GET(
 
   return NextResponse.redirect(signed.signedUrl, {
     status: 302,
-    headers: { "Cache-Control": "no-store" },
+    headers: {
+      "Cache-Control": "no-store",
+      "Referrer-Policy": "no-referrer",
+      "X-Content-Type-Options": "nosniff",
+    },
   });
 }

@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createClient } from "../../../../lib/supabase/server";
+import { createServiceClient } from "../../../../lib/supabase/service";
 
 export async function GET(request: NextRequest) {
   const reference = (request.nextUrl.searchParams.get("reference") || request.nextUrl.searchParams.get("trxref") || "").trim();
@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.redirect(new URL(fallback, request.url));
     }
 
-    const supabase = await createClient();
+    const supabase = createServiceClient();
     const { data: confirmed } = await supabase.rpc("confirm_submission_payment", {
       p_reference: reference,
       p_amount_kobo: payload.data.amount || 0,

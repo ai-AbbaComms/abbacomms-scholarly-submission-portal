@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
-import { createClient } from "../../../../lib/supabase/server";
+import { createServiceClient } from "../../../../lib/supabase/service";
 
 export async function POST(request: NextRequest) {
   const secretKey = process.env.PAYSTACK_SECRET_KEY;
@@ -31,7 +31,7 @@ export async function POST(request: NextRequest) {
     };
 
     if (event.event === "charge.success" && event.data?.reference) {
-      const supabase = await createClient();
+      const supabase = createServiceClient();
       await supabase.rpc("confirm_submission_payment", {
         p_reference: event.data.reference,
         p_amount_kobo: event.data.amount || 0,

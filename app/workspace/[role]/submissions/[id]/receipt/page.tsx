@@ -19,11 +19,19 @@ export default async function SubmissionReceiptPage({
   params: Promise<{ role: string; id: string }>;
 }) {
   const { role, id } = await params;
-  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  // Reviewers must never access submission receipts (protects double-anonymous author identities)
+  if (role === "reviewer" || !/^[0-9a-f-]{36}$/i.test(id)) notFound();
 
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect(`/auth/sign-in?next=${encodeURIComponent(`/workspace/${role}/submissions/${id}/receipt`)}`);
+
+  const { data: roleRows } = await supabase
+    .from("programme_roles")
+    .select("role")
+    .eq("user_id", user.id)
+    .eq("role", role);
+  if (!roleRows?.length) notFound();
 
   const { data: subData } = await supabase.from("submissions").select("*").eq("id", id).maybeSingle();
   if (!subData) notFound();
