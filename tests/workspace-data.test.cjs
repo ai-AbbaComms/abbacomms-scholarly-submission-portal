@@ -282,3 +282,21 @@ test("reviewer history filters out active pending reviews", () => {
   assert.deepEqual(completedHistory.map((s) => s.id), ["S3", "S4"]);
 });
 
+test("track sorting orders active before paused, then by programme, display_order, and name", () => {
+  const tracks = [
+    { id: "t1", programme_code: "AICIC", name: "Track B", active: true, display_order: 2 },
+    { id: "t2", programme_code: "AICIC", name: "Track A", active: true, display_order: 1 },
+    { id: "t3", programme_code: "AICIC", name: "Legacy Track", active: false, display_order: 0 },
+    { id: "t4", programme_code: "AJIC", name: "Focus 1", active: true, display_order: 1 },
+  ];
+  const sorted = [...tracks].sort(
+    (a, b) =>
+      Number(b.active) - Number(a.active) ||
+      a.programme_code.localeCompare(b.programme_code) ||
+      (a.display_order ?? 0) - (b.display_order ?? 0) ||
+      a.name.localeCompare(b.name)
+  );
+  assert.deepEqual(sorted.map((t) => t.id), ["t2", "t1", "t4", "t3"]);
+});
+
+

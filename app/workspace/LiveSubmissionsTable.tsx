@@ -105,6 +105,7 @@ export function LiveSubmissionsTable({
                     </Link>
                     <small>{item.category}{item.track_name ? ` · ${item.track_name}` : ""}</small>
                   </td>
+                  <td><span className={`programme-tag ${item.programme_code.toLowerCase()}`}>{item.programme_code}</span></td>
                   <td>
                     <span className={`status-pill ${stageTone(item.stage)}`}>{item.stage}</span>
                     {role === "author" && (

@@ -314,7 +314,7 @@ export function LiveSubmissionWizard({
                     e.preventDefault();
                     const el = document.getElementById(err.id);
                     el?.scrollIntoView({ behavior: "smooth" });
-                    el?.querySelector("input, select, textarea")?.focus();
+                    (el?.querySelector("input, select, textarea") as HTMLElement | null)?.focus();
                   }}
                 >
                   {err.message}

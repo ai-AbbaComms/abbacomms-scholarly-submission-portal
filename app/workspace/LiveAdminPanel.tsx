@@ -5,6 +5,7 @@ import { FormEvent, useMemo, useState, useTransition } from "react";
 import {
   grantRoleAction,
   inviteUserByEmailAction,
+  reorderTrackAction,
   respondSupportTicketAction,
   retryOutboxNotificationAction,
   revokeRoleAction,
@@ -260,6 +261,15 @@ export function LiveAdminPanel({
         setEditingTrackName("");
         router.refresh();
       }
+    });
+  }
+
+  function handleReorderTrack(t: TrackRow, direction: "up" | "down") {
+    setNotice(null);
+    startTransition(async () => {
+      const res = await reorderTrackAction({ trackId: t.id, direction });
+      setNotice(res.ok ? { type: "ok", text: `Track priority updated.` } : { type: "error", text: res.error });
+      if (res.ok) router.refresh();
     });
   }
 
@@ -793,7 +803,7 @@ export function LiveAdminPanel({
                 </thead>
                 <tbody>
                   {[...tracks]
-                    .sort((a, b) => Number(b.active) - Number(a.active) || a.programme_code.localeCompare(b.programme_code) || a.name.localeCompare(b.name))
+                    .sort((a, b) => Number(b.active) - Number(a.active) || a.programme_code.localeCompare(b.programme_code) || (a.display_order ?? 0) - (b.display_order ?? 0) || a.name.localeCompare(b.name))
                     .map((t) => (
                     <tr key={t.id}>
                       <td><strong>{t.programme_code}</strong></td>
@@ -827,12 +837,39 @@ export function LiveAdminPanel({
                             </button>
                           </div>
                         ) : (
-                          <span>{t.name}</span>
+                          <span
+                            style={{ cursor: "pointer", textDecoration: "underline dotted" }}
+                            title="Click to rename track"
+                            onClick={() => {
+                              setEditingTrackId(t.id);
+                              setEditingTrackName(t.name);
+                            }}
+                          >
+                            {t.name}
+                          </span>
                         )}
                       </td>
                       <td><span className={`status-pill ${t.active ? "green" : "red"}`}>{t.active ? "Active" : "Paused (legacy)"}</span></td>
                       <td>
-                        <div style={{ display: "flex", gap: 6 }}>
+                        <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                          <button
+                            type="button"
+                            className="btn-subtle"
+                            title="Move track up"
+                            disabled={pending}
+                            onClick={() => handleReorderTrack(t, "up")}
+                          >
+                            ↑
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-subtle"
+                            title="Move track down"
+                            disabled={pending}
+                            onClick={() => handleReorderTrack(t, "down")}
+                          >
+                            ↓
+                          </button>
                           <button
                             type="button"
                             className="btn-subtle"

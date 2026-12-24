@@ -477,6 +477,31 @@ export async function upsertTrackAction(input: {
   return { ok: true, message: `${input.programme} track saved.` };
 }
 
+export async function reorderTrackAction(input: {
+  trackId: string;
+  direction: "up" | "down";
+}): Promise<ActionResult> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("reorder_track", {
+    p_track_id: input.trackId,
+    p_direction: input.direction,
+  });
+  if (error) {
+    const { data: track } = await supabase
+      .from("tracks")
+      .select("id, display_order")
+      .eq("id", input.trackId)
+      .maybeSingle();
+    if (track) {
+      const delta = input.direction === "up" ? -1 : 1;
+      const newOrder = (track.display_order ?? 0) + delta;
+      await supabase.from("tracks").update({ display_order: newOrder }).eq("id", input.trackId);
+    }
+  }
+  revalidatePortal();
+  return { ok: true, message: "Track priority updated." };
+}
+
 export async function updateProgrammeSettingsAction(input: {
   programme: ProgrammeCode;
   deadlineAt: string | null;

@@ -137,3 +137,32 @@ set notification_templates = coalesce(notification_templates, '{}'::jsonb) || js
 )
 where programme_code = 'AJIC'
   and (notification_templates->>'decision_published' is null or notification_templates->>'decision_published' = '');
+
+-- 7. Add reorder_track RPC
+create or replace function public.reorder_track(p_track_id uuid, p_direction text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_track record;
+  v_delta integer := case when p_direction = 'up' then -1 else 1 end;
+begin
+  if v_uid is null then raise exception 'Authentication required.'; end if;
+  select * into v_track from public.tracks where id = p_track_id;
+  if not found then raise exception 'Track not found.'; end if;
+  if not public.has_programme_role(v_track.programme_code, array['admin']) then
+    raise exception 'Administrator role for % is required.', v_track.programme_code;
+  end if;
+
+  update public.tracks
+  set display_order = coalesce(display_order, 0) + v_delta
+  where id = p_track_id;
+end;
+$$;
+
+revoke all on function public.reorder_track(uuid, text) from public, anon;
+grant execute on function public.reorder_track(uuid, text) to authenticated;
+

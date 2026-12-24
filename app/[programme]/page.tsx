@@ -133,6 +133,15 @@ export default async function ProgrammePage({ params }: { params: Promise<{ prog
         <h1>{item.title}</h1>
         <p className="lead">{item.description}</p>
 
+        {item.code === "AICIC" && (
+          <div className="callout-box" style={{ background: "#fef3c7", borderColor: "#f59e0b", color: "#92400e", margin: "16px 0 24px" }}>
+            <strong>AICIC 2027 Manuscript Intake Schedule Notice</strong>
+            <p style={{ margin: "4px 0 0" }}>
+              Formal manuscript submission for AICIC 2027 opens on <strong>16 January 2027</strong>. Authors may prepare drafts now in their workspace using <strong>&ldquo;Save draft&rdquo;</strong> (submission deadline: 31 March 2027, 23:59 WAT).
+            </p>
+          </div>
+        )}
+
         <div className="programme-cta-bar">
           <Link className="button primary" href={`/workspace/author?section=new&programme=${item.code}`}>
             Submit to {item.code} <span aria-hidden="true">→</span>
