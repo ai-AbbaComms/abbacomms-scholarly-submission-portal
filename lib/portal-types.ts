@@ -271,3 +271,36 @@ export function authorProgressSteps(stage: SubmissionStage): { label: string; st
     state: i < current ? "done" : i === current ? "current" : "upcoming",
   }));
 }
+
+export function computeWordCount(text: string | null | undefined): number {
+  if (!text) return 0;
+  return text.trim().split(/\s+/).filter(Boolean).length;
+}
+
+export type CategoryWordLimit = {
+  min?: number;
+  max: number;
+  label: string;
+};
+
+export function getCategoryWordCountLimit(programme: ProgrammeCode, category: string): CategoryWordLimit {
+  const norm = (category || "").toLowerCase();
+  if (programme === "AICIC") {
+    if (norm.includes("extended")) return { max: 2500, label: "Extended abstract: max 2,500 words" };
+    if (norm.includes("short")) return { max: 4000, label: "Short paper: max 4,000 words" };
+    return { max: 8000, label: "Full paper: max 8,000 words" };
+  } else {
+    if (norm.includes("policy")) return { max: 3000, label: "Policy brief: max 3,000 words" };
+    if (norm.includes("case")) return { max: 5000, label: "Case study: max 5,000 words" };
+    if (norm.includes("review")) return { max: 8000, label: "Review paper: max 8,000 words" };
+    return { min: 6000, max: 8000, label: "Research article: 6,000 – 8,000 words" };
+  }
+}
+
+export function isTestSubmission(reference: string | null | undefined, title?: string | null | undefined): boolean {
+  const ref = (reference || "").trim().toUpperCase();
+  const t = (title || "").trim().toLowerCase();
+  if (ref.startsWith("TEST-") || ref.startsWith("SAMPLE-") || ref === "MOCK") return true;
+  if (t.startsWith("[test]") || t.startsWith("(test)") || t.includes("fictional manuscript") || t.includes("sample paper")) return true;
+  return false;
+}

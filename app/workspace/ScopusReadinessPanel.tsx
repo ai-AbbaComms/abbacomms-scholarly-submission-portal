@@ -44,7 +44,12 @@ const DEFAULT_SCOPUS_CHECKLIST: ChecklistItem[] = [
 export function ScopusReadinessPanel({ metrics }: { metrics: ScopusMetrics | null }) {
   const [checklist, setChecklist] = useState<ChecklistItem[]>(DEFAULT_SCOPUS_CHECKLIST);
 
+  const hasUnresolvedFlags = Boolean(metrics && metrics.originality_flags_total > metrics.originality_flags_resolved);
+
   function handleStatusChange(id: string, newStatus: ChecklistItem["status"]) {
+    if (id === "c5" && hasUnresolvedFlags && newStatus === "Compliant") {
+      return;
+    }
     setChecklist((prev) =>
       prev.map((item) => (item.id === id ? { ...item, status: newStatus } : item))
     );
@@ -61,7 +66,19 @@ export function ScopusReadinessPanel({ metrics }: { metrics: ScopusMetrics | nul
     );
   }
 
-  const compliantCount = checklist.filter((c) => c.status === "Compliant").length;
+  const effectiveChecklist = checklist.map((item) => {
+    if (item.id === "c5" && hasUnresolvedFlags) {
+      const unresolvedCount = metrics.originality_flags_total - metrics.originality_flags_resolved;
+      return {
+        ...item,
+        status: (item.status === "Compliant" ? "Needs attention" : item.status) as ChecklistItem["status"],
+        evidence: `Unresolved similarity overlap flags detected (${unresolvedCount} pending review). Must be audited before Scopus submission.`,
+      };
+    }
+    return item;
+  });
+
+  const compliantCount = effectiveChecklist.filter((c) => c.status === "Compliant").length;
 
   return (
     <>
@@ -145,7 +162,7 @@ export function ScopusReadinessPanel({ metrics }: { metrics: ScopusMetrics | nul
               </tr>
             </thead>
             <tbody>
-              {checklist.map((item) => (
+              {effectiveChecklist.map((item) => (
                 <tr key={item.id}>
                   <td><strong>{item.category}</strong></td>
                   <td>{item.criterion}</td>
@@ -169,7 +186,9 @@ export function ScopusReadinessPanel({ metrics }: { metrics: ScopusMetrics | nul
                       onChange={(e) => handleStatusChange(item.id, e.target.value as ChecklistItem["status"])}
                       aria-label={`Status for ${item.criterion}`}
                     >
-                      <option value="Compliant">Compliant</option>
+                      <option value="Compliant" disabled={item.id === "c5" && hasUnresolvedFlags}>
+                        {item.id === "c5" && hasUnresolvedFlags ? "Compliant (blocked: unresolved flags)" : "Compliant"}
+                      </option>
                       <option value="In progress">In progress</option>
                       <option value="Needs attention">Needs attention</option>
                     </select>

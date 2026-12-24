@@ -5,6 +5,7 @@ import { createClient } from "./supabase/server";
 import { dispatchPortalEmail } from "./email";
 import { isValidOrcid } from "./privacy";
 import type { AcademicDecision, PortalRole, ProgrammeCode, ReviewPolicyConfig } from "./portal-types";
+import { computeWordCount, getCategoryWordCountLimit, isTestSubmission } from "./portal-types";
 
 export type ActionResult<T = undefined> = { ok: true; data?: T; message?: string } | { ok: false; error: string };
 
@@ -112,6 +113,32 @@ export async function createSubmissionAction(input: {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "Authentication required." };
+
+  // 1. Intake deadline gating
+  const { data: progSetting } = await (supabase as any)
+    .from("programme_settings")
+    .select("deadline_at")
+    .eq("programme_code", input.programme)
+    .maybeSingle();
+
+  if (progSetting && progSetting.deadline_at) {
+    const deadlineTime = new Date(progSetting.deadline_at).getTime();
+    if (!Number.isNaN(deadlineTime) && Date.now() > deadlineTime) {
+      return {
+        ok: false,
+        error: `Manuscript intake for ${input.programme} has closed (deadline: ${progSetting.deadline_at}).`,
+      };
+    }
+  }
+
+  // 2. Category word count validation & mismatch warning check
+  const wordLimit = getCategoryWordCountLimit(input.programme, input.category);
+  if (input.wordCount > wordLimit.max * 1.25) {
+    return {
+      ok: false,
+      error: `Word count (${input.wordCount}) exceeds the maximum allowance for ${input.category} (${wordLimit.label}).`,
+    };
+  }
 
   const { data, error } = await supabase.rpc("create_submission", {
     p_programme: input.programme,
@@ -419,12 +446,25 @@ export async function toggleSuspendRoleAction(input: {
   if (user && input.suspend) {
     const { data: targetRole } = await (supabase as any)
       .from("programme_roles")
-      .select("user_id, role")
+      .select("user_id, role, programme_code")
       .eq("id", input.roleId)
       .maybeSingle();
 
     if (targetRole && targetRole.user_id === user.id && targetRole.role === "admin") {
       return { ok: false, error: "Administrators cannot suspend their own admin role." };
+    }
+
+    if (targetRole && targetRole.role === "admin") {
+      const { count } = await (supabase as any)
+        .from("programme_roles")
+        .select("id", { count: "exact", head: true })
+        .eq("programme_code", targetRole.programme_code)
+        .eq("role", "admin")
+        .is("suspended_at", null);
+
+      if (count !== null && count <= 1) {
+        return { ok: false, error: `Cannot suspend the last active administrator for ${targetRole.programme_code}.` };
+      }
     }
   }
 

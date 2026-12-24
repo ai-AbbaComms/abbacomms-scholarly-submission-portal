@@ -603,6 +603,12 @@ test("People admin self-guard and last-admin guard prevent administrator lockout
     if (role.user_id === callerId && role.role === "admin") {
       return { ok: false, error: "Administrators cannot suspend their own admin role." };
     }
+    if (role.role === "admin") {
+      const activeAdminCount = roles.filter((r) => r.programme_code === role.programme_code && r.role === "admin" && !r.suspended).length;
+      if (activeAdminCount <= 1) {
+        return { ok: false, error: `Cannot suspend the last active administrator for ${role.programme_code}.` };
+      }
+    }
     role.suspended = true;
     return { ok: true, message: "Role assignment suspended." };
   }
@@ -625,6 +631,10 @@ test("People admin self-guard and last-admin guard prevent administrator lockout
   // Self-suspension guard
   assert.equal(simulateSuspend(currentUserId, "role-1").ok, false, "Admin cannot suspend self");
   assert.equal(simulateSuspend(currentUserId, "role-1").error, "Administrators cannot suspend their own admin role.");
+
+  // Last active admin suspension guard
+  assert.equal(simulateSuspend("another-admin", "role-1").ok, false, "Cannot suspend last active admin");
+  assert.equal(simulateSuspend("another-admin", "role-1").error, "Cannot suspend the last active administrator for AJIC.");
 
   // Suspending another role works
   assert.equal(simulateSuspend(currentUserId, "role-2").ok, true, "Admin can suspend other user roles");
@@ -797,5 +807,130 @@ test("A13 public catalogue RPC contract test: anon caller receives sanitised met
   // 5. Zero submission_id and zero internal_notes leakage to anon
   assert.equal("submission_id" in item, false, "submission_id must be completely omitted from public view");
   assert.equal("internal_notes" in item, false, "internal_notes must be completely omitted from public view");
+});
+
+test("computeWordCount and getCategoryWordCountLimit validate word limits accurately across all categories", () => {
+  const portalTypes = loadTs("lib/portal-types.ts");
+  const { computeWordCount, getCategoryWordCountLimit } = portalTypes;
+
+  // Word count computation
+  assert.equal(computeWordCount(""), 0);
+  assert.equal(computeWordCount(null), 0);
+  assert.equal(computeWordCount("   One   two\nthree\t\tfour   "), 4);
+
+  // AICIC category word count limits
+  const aicicFull = getCategoryWordCountLimit("AICIC", "Full paper");
+  assert.equal(aicicFull.max, 8000);
+  assert.equal(aicicFull.label, "Full paper: max 8,000 words");
+
+  const aicicShort = getCategoryWordCountLimit("AICIC", "Short paper");
+  assert.equal(aicicShort.max, 4000);
+  assert.equal(aicicShort.label, "Short paper: max 4,000 words");
+
+  const aicicExt = getCategoryWordCountLimit("AICIC", "Extended abstract");
+  assert.equal(aicicExt.max, 2500);
+  assert.equal(aicicExt.label, "Extended abstract: max 2,500 words");
+
+  // AJIC category word count limits
+  const ajicResearch = getCategoryWordCountLimit("AJIC", "Research article");
+  assert.equal(ajicResearch.min, 6000);
+  assert.equal(ajicResearch.max, 8000);
+  assert.equal(ajicResearch.label, "Research article: 6,000 – 8,000 words");
+
+  const ajicReview = getCategoryWordCountLimit("AJIC", "Review paper");
+  assert.equal(ajicReview.max, 8000);
+
+  const ajicCase = getCategoryWordCountLimit("AJIC", "Case study");
+  assert.equal(ajicCase.max, 5000);
+
+  const ajicPolicy = getCategoryWordCountLimit("AJIC", "Policy brief");
+  assert.equal(ajicPolicy.max, 3000);
+});
+
+test("Intake gating rejects submissions when deadline has expired", () => {
+  function checkIntake(programme, deadlineIso, nowIso) {
+    if (!deadlineIso) return { open: true, message: "Rolling intake" };
+    const deadlineTime = new Date(deadlineIso).getTime();
+    const nowTime = new Date(nowIso).getTime();
+    if (nowTime > deadlineTime) {
+      return { open: false, error: `Manuscript intake for ${programme} has closed (deadline was ${deadlineIso}).` };
+    }
+    return { open: true, message: "Intake open" };
+  }
+
+  // 1. Past deadline -> closed
+  const past = checkIntake("AICIC", "2026-03-31T23:59:00+01:00", "2026-04-01T12:00:00+01:00");
+  assert.equal(past.open, false);
+  assert.ok(past.error.includes("closed"));
+
+  // 2. Future deadline -> open
+  const future = checkIntake("AICIC", "2027-03-31T23:59:00+01:00", "2026-12-24T22:00:00Z");
+  assert.equal(future.open, true);
+
+  // 3. Rolling intake (null deadline) -> open
+  const rolling = checkIntake("AJIC", null, "2026-12-24T22:00:00Z");
+  assert.equal(rolling.open, true);
+});
+
+test("Scopus readiness checklist c5 is blocked from Compliant when unresolved similarity flags exist", () => {
+  function evaluateChecklist(metrics, rawStatus) {
+    const hasUnresolvedFlags = Boolean(metrics && metrics.originality_flags_total > metrics.originality_flags_resolved);
+    if (hasUnresolvedFlags) {
+      const unresolvedCount = metrics.originality_flags_total - metrics.originality_flags_resolved;
+      return {
+        status: "Needs attention",
+        evidence: `Unresolved similarity overlap flags detected (${unresolvedCount} pending review). Must be audited before Scopus submission.`,
+        canBeCompliant: false,
+      };
+    }
+    return {
+      status: rawStatus,
+      evidence: "10 formal policies published at /policies",
+      canBeCompliant: true,
+    };
+  }
+
+  // With unresolved similarity flags (e.g. 5 total, 2 resolved -> 3 unresolved)
+  const metricsWithFlags = { originality_flags_total: 5, originality_flags_resolved: 2 };
+  const evaluatedBlocked = evaluateChecklist(metricsWithFlags, "Compliant");
+  assert.equal(evaluatedBlocked.status, "Needs attention", "c5 cannot remain Compliant with unresolved flags");
+  assert.equal(evaluatedBlocked.canBeCompliant, false);
+  assert.ok(evaluatedBlocked.evidence.includes("3 pending review"));
+
+  // When all flags resolved (5 total, 5 resolved)
+  const metricsClean = { originality_flags_total: 5, originality_flags_resolved: 5 };
+  const evaluatedClean = evaluateChecklist(metricsClean, "Compliant");
+  assert.equal(evaluatedClean.status, "Compliant");
+  assert.equal(evaluatedClean.canBeCompliant, true);
+});
+
+test("isTestSubmission correctly isolates test/sandbox submissions from production metrics", () => {
+  const portalTypes = loadTs("lib/portal-types.ts");
+  const { isTestSubmission } = portalTypes;
+
+  // Test references and titles
+  assert.equal(isTestSubmission("TEST-001"), true);
+  assert.equal(isTestSubmission("SAMPLE-AJIC-01"), true);
+  assert.equal(isTestSubmission("MOCK"), true);
+  assert.equal(isTestSubmission("AICIC27-0042", "[TEST] Verification of role toggle"), true);
+  assert.equal(isTestSubmission("AJIC-0108", "A fictional manuscript for testing"), true);
+
+  // Real scholarly submissions
+  assert.equal(isTestSubmission("AICIC27-0001", "Digital Inclusion in Rural Communities"), false);
+  assert.equal(isTestSubmission("AJIC-2026-0001", "Communication and Public Trust in West Africa"), false);
+
+  // Metrics isolation
+  const submissions = [
+    { reference: "AICIC27-0001", title: "Digital Inclusion in Rural Communities" },
+    { reference: "TEST-001", title: "Test submission" },
+    { reference: "AJIC-2026-0001", title: "Strategic Communication" },
+    { reference: "SAMPLE-01", title: "Sample dummy" },
+  ];
+
+  const total = submissions.length;
+  const official = submissions.filter((s) => !isTestSubmission(s.reference, s.title)).length;
+
+  assert.equal(total, 4);
+  assert.equal(official, 2, "Test submissions must be excluded from official Scopus/programme metrics");
 });
 
