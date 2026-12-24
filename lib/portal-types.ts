@@ -277,6 +277,17 @@ export function computeWordCount(text: string | null | undefined): number {
   return text.trim().split(/\s+/).filter(Boolean).length;
 }
 
+export const OFFICIAL_AICIC_CATEGORIES = ["Full paper", "Short paper", "Extended abstract"] as const;
+export type OfficialAicicCategory = (typeof OFFICIAL_AICIC_CATEGORIES)[number];
+
+export function normalizeAicicCategory(category: string | null | undefined): OfficialAicicCategory | null {
+  const norm = (category || "").trim().toLowerCase().replace(/\s+/g, " ");
+  if (norm === "full paper") return "Full paper";
+  if (norm === "short paper") return "Short paper";
+  if (norm === "extended abstract") return "Extended abstract";
+  return null;
+}
+
 export type CategoryWordLimit = {
   min?: number;
   max?: number;
@@ -285,16 +296,16 @@ export type CategoryWordLimit = {
 };
 
 export function getCategoryWordCountLimit(programme: ProgrammeCode, category: string): CategoryWordLimit {
-  const norm = (category || "").toLowerCase();
   if (programme === "AICIC") {
     // Official source: AICIC 2027 Call for Papers & A12 Verified Specification
-    if (norm.includes("extended")) {
+    const canonical = normalizeAicicCategory(category);
+    if (canonical === "Extended abstract") {
       return { min: 800, max: 1500, label: "Extended abstract: 800–1,500 words", source: "AICIC 2027 Call for Papers" };
     }
-    if (norm.includes("short")) {
+    if (canonical === "Short paper") {
       return { min: 2000, max: 4000, label: "Short paper: 2,000–4,000 words", source: "AICIC 2027 Call for Papers" };
     }
-    if (norm.includes("full")) {
+    if (canonical === "Full paper") {
       return { min: 4000, max: 8000, label: "Full paper: 4,000–8,000 words", source: "AICIC 2027 Call for Papers" };
     }
     return {
@@ -315,5 +326,13 @@ export function isTestSubmission(reference: string | null | undefined, title?: s
   const t = (title || "").trim().toLowerCase();
   if (ref.startsWith("TEST-") || ref.startsWith("SAMPLE-") || ref === "MOCK") return true;
   if (t.startsWith("[test]") || t.startsWith("(test)") || t.includes("fictional manuscript") || t.includes("sample paper")) return true;
+  return false;
+}
+
+export function isTestProfile(displayName?: string | null, email?: string | null): boolean {
+  const name = (displayName || "").trim().toLowerCase();
+  const mail = (email || "").trim().toLowerCase();
+  if (name.startsWith("[test]") || name.startsWith("(test)") || name.startsWith("test") || name.startsWith("sample")) return true;
+  if (mail.includes("test") || mail.endsWith("@example.com")) return true;
   return false;
 }

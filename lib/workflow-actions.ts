@@ -5,7 +5,7 @@ import { createClient } from "./supabase/server";
 import { dispatchPortalEmail } from "./email";
 import { isValidOrcid } from "./privacy";
 import type { AcademicDecision, PortalRole, ProgrammeCode, ReviewPolicyConfig } from "./portal-types";
-import { computeWordCount, getCategoryWordCountLimit, isTestSubmission } from "./portal-types";
+import { computeWordCount, getCategoryWordCountLimit, isTestSubmission, normalizeAicicCategory, isTestProfile } from "./portal-types";
 
 export type ActionResult<T = undefined> = { ok: true; data?: T; message?: string } | { ok: false; error: string };
 
@@ -207,36 +207,50 @@ export async function createSubmissionAction(input: {
     };
   }
 
-  if (input.programme === "AICIC") {
-    const normCat = (input.category || "").trim().toLowerCase();
-    const isExtended = normCat.includes("extended");
-    const isShort = normCat.includes("short");
-    const isFull = normCat.includes("full");
+  // Strict null / undefined / NaN / non-finite / non-positive validation across all programmes
+  if (
+    input.wordCount === null ||
+    input.wordCount === undefined ||
+    typeof input.wordCount !== "number" ||
+    Number.isNaN(input.wordCount) ||
+    !Number.isFinite(input.wordCount) ||
+    input.wordCount <= 0
+  ) {
+    return {
+      ok: false,
+      error: "Please provide a valid numeric declared word count.",
+    };
+  }
 
-    if (!isExtended && !isShort && !isFull) {
+  let canonicalCategory = (input.category || "").trim();
+
+  if (input.programme === "AICIC") {
+    const matchedCategory = normalizeAicicCategory(input.category);
+    if (!matchedCategory) {
       return {
         ok: false,
         error: `Unrecognised manuscript category for AICIC: "${input.category}". Official categories are: Full paper, Short paper, Extended abstract.`,
       };
     }
+    canonicalCategory = matchedCategory;
 
-    const wordLimit = getCategoryWordCountLimit("AICIC", input.category);
+    const wordLimit = getCategoryWordCountLimit("AICIC", canonicalCategory);
     // Enforce stated minimums as declared-count check for manuscript estimate
     if (wordLimit.min && input.wordCount < wordLimit.min) {
       return {
         ok: false,
-        error: `Declared word count (${input.wordCount}) is below the official minimum limit for ${input.category} (${wordLimit.label}; source: ${wordLimit.source}).`,
+        error: `Declared word count (${input.wordCount}) is below the official minimum limit for ${canonicalCategory} (${wordLimit.label}; source: ${wordLimit.source}).`,
       };
     }
     // Enforce stated maximums
     if (wordLimit.max && input.wordCount > wordLimit.max) {
       return {
         ok: false,
-        error: `Declared word count (${input.wordCount}) exceeds the official maximum limit for ${input.category} (${wordLimit.label}; source: ${wordLimit.source}).`,
+        error: `Declared word count (${input.wordCount}) exceeds the official maximum limit for ${canonicalCategory} (${wordLimit.label}; source: ${wordLimit.source}).`,
       };
     }
     // Extended abstract text limit (1,500 words) verified directly from abstract content
-    if (isExtended && abstractWords > 1500) {
+    if (canonicalCategory === "Extended abstract" && abstractWords > 1500) {
       return {
         ok: false,
         error: `Extended abstract text (${abstractWords} words) exceeds the official 1,500 word limit.`,
@@ -255,7 +269,7 @@ export async function createSubmissionAction(input: {
   const { data, error } = await supabase.rpc("create_submission", {
     p_programme: input.programme,
     p_track_id: input.trackId,
-    p_category: input.category,
+    p_category: canonicalCategory,
     p_title: input.title,
     p_abstract: input.abstract,
     p_keywords: input.keywords,
@@ -555,27 +569,44 @@ export async function toggleSuspendRoleAction(input: {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
-  if (user && input.suspend) {
+  if (user) {
     const { data: targetRole } = await (supabase as any)
       .from("programme_roles")
       .select("user_id, role, programme_code, suspended_at")
       .eq("id", input.roleId)
       .maybeSingle();
 
-    if (targetRole && targetRole.user_id === user.id && targetRole.role === "admin") {
-      return { ok: false, error: "Administrators cannot suspend their own admin role." };
-    }
-
-    if (targetRole && targetRole.role === "admin" && targetRole.suspended_at === null) {
-      const { count } = await (supabase as any)
+    if (targetRole) {
+      const { data: callerAdmin } = await (supabase as any)
         .from("programme_roles")
-        .select("id", { count: "exact", head: true })
+        .select("id")
         .eq("programme_code", targetRole.programme_code)
+        .eq("user_id", user.id)
         .eq("role", "admin")
-        .is("suspended_at", null);
+        .is("suspended_at", null)
+        .maybeSingle();
 
-      if (count !== null && count <= 1) {
-        return { ok: false, error: `Cannot suspend the last active administrator for ${targetRole.programme_code}.` };
+      if (!callerAdmin) {
+        return { ok: false, error: `Administrator role for ${targetRole.programme_code} is required.` };
+      }
+
+      if (input.suspend) {
+        if (targetRole.user_id === user.id && targetRole.role === "admin") {
+          return { ok: false, error: "Administrators cannot suspend their own admin role." };
+        }
+
+        if (targetRole.role === "admin" && targetRole.suspended_at === null) {
+          const { count } = await (supabase as any)
+            .from("programme_roles")
+            .select("id", { count: "exact", head: true })
+            .eq("programme_code", targetRole.programme_code)
+            .eq("role", "admin")
+            .is("suspended_at", null);
+
+          if (count !== null && count <= 1) {
+            return { ok: false, error: `Cannot suspend the last active administrator for ${targetRole.programme_code}.` };
+          }
+        }
       }
     }
   }
@@ -655,20 +686,35 @@ export async function revokeRoleAction(roleId: string): Promise<ActionResult> {
       .eq("id", roleId)
       .maybeSingle();
 
-    if (targetRole && targetRole.user_id === user.id && targetRole.role === "admin") {
-      return { ok: false, error: "Administrators cannot revoke their own admin role." };
-    }
-
-    if (targetRole && targetRole.role === "admin" && targetRole.suspended_at === null) {
-      const { count } = await (supabase as any)
+    if (targetRole) {
+      const { data: callerAdmin } = await (supabase as any)
         .from("programme_roles")
-        .select("id", { count: "exact", head: true })
+        .select("id")
         .eq("programme_code", targetRole.programme_code)
+        .eq("user_id", user.id)
         .eq("role", "admin")
-        .is("suspended_at", null);
+        .is("suspended_at", null)
+        .maybeSingle();
 
-      if (count !== null && count <= 1) {
-        return { ok: false, error: `Cannot revoke the last active administrator for ${targetRole.programme_code}.` };
+      if (!callerAdmin) {
+        return { ok: false, error: `Administrator role for ${targetRole.programme_code} is required.` };
+      }
+
+      if (targetRole.user_id === user.id && targetRole.role === "admin") {
+        return { ok: false, error: "Administrators cannot revoke their own admin role." };
+      }
+
+      if (targetRole.role === "admin" && targetRole.suspended_at === null) {
+        const { count } = await (supabase as any)
+          .from("programme_roles")
+          .select("id", { count: "exact", head: true })
+          .eq("programme_code", targetRole.programme_code)
+          .eq("role", "admin")
+          .is("suspended_at", null);
+
+        if (count !== null && count <= 1) {
+          return { ok: false, error: `Cannot revoke the last active administrator for ${targetRole.programme_code}.` };
+        }
       }
     }
   }
