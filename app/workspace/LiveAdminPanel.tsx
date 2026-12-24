@@ -472,8 +472,15 @@ export function LiveAdminPanel({
           <section className="app-card">
             <div className="app-card-head">
               <div>
-                <h2>Configured tracks &amp; subject areas ({tracks.length})</h2>
-                <p>Pause a track to stop new submissions without affecting existing papers.</p>
+                <h2>
+                  Configured tracks &amp; focus areas ({tracks.filter((t) => t.active).length} active)
+                </h2>
+                <p>
+                  Single source of truth for public pages and the Author submission form — AICIC:{" "}
+                  <strong>{tracks.filter((t) => t.programme_code === "AICIC" && t.active).length} active</strong> · AJIC:{" "}
+                  <strong>{tracks.filter((t) => t.programme_code === "AJIC" && t.active).length} active</strong>
+                  {tracks.some((t) => !t.active) ? ` (${tracks.filter((t) => !t.active).length} paused legacy preserved for historical submissions)` : ""}.
+                </p>
               </div>
             </div>
             <div className="live-table-wrap">
@@ -481,13 +488,15 @@ export function LiveAdminPanel({
                 <thead>
                   <tr>
                     <th>Programme</th>
-                    <th>Track / Subject area</th>
+                    <th>Track / Focus area</th>
                     <th>Status</th>
                     <th>Action</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {tracks.map((t) => (
+                  {[...tracks]
+                    .sort((a, b) => Number(b.active) - Number(a.active) || a.programme_code.localeCompare(b.programme_code) || a.name.localeCompare(b.name))
+                    .map((t) => (
                     <tr key={t.id}>
                       <td><strong>{t.programme_code}</strong></td>
                       <td>{t.name}</td>
@@ -537,9 +546,9 @@ export function LiveAdminPanel({
                     </label>
                     <label className="form-field">
                       <span>Anonymity model</span>
-                      <select name="anonymity" defaultValue={current?.review_policy?.anonymity || "Double anonymous"}>
-                        <option value="Double anonymous">Double anonymous</option>
-                        <option value="Single anonymous">Single anonymous</option>
+                      <select name="anonymity" defaultValue={current?.review_policy?.anonymity || "Double-anonymous"}>
+                        <option value="Double-anonymous">Double-anonymous</option>
+                        <option value="Single-anonymous">Single-anonymous</option>
                         <option value="Open review">Open review</option>
                       </select>
                     </label>

@@ -57,7 +57,7 @@ export default async function Home() {
 
         <section className="trust-strip" aria-label="Portal highlights">
           <div className="trust-strip-inner">
-            <div><strong>AICIC 2027</strong><span>14–15 Aug 2027 · Fully Virtual · Deadline 31 Mar 2027</span></div>
+            <div><strong>AICIC 2027</strong><span>14–15 Aug 2027 · Fully Virtual · {aicic?.deadline_at ? `Deadline ${formatWatDateTime(aicic.deadline_at)}` : "Call Open"}</span></div>
             <div><strong>AJIC Journal</strong><span>April Issue &amp; October Issue · ISSN 3115-6274</span></div>
             <div><strong>Double-Anonymous</strong><span>Independent Peer Review &amp; COI Checks</span></div>
             <div><strong>COPE-Aligned</strong><span>Cross-Programme Originality Screening</span></div>
@@ -86,8 +86,8 @@ export default async function Home() {
               <h3>AICIC 2027 Conference</h3>
               <p>Fully virtual conference on 14–15 August 2027. Submit full papers, short papers, or extended abstracts across 4 official tracks for double-anonymous peer review and proceedings (ISBN Digital 978-978-64444-7-5 · Print 978-978-64444-8-2). Registration fees will be announced.</p>
               <div className="path-meta">
-                <span><strong>4</strong> official tracks</span>
-                <span><strong>Deadline: 31 Mar 2027, 23:59 WAT</strong></span>
+                <span><strong>{aicic?.tracks?.length ?? 4}</strong> official tracks</span>
+                <span><strong>{aicic?.deadline_at ? `Deadline: ${formatWatDateTime(aicic.deadline_at)}` : "Rolling intake"}</strong></span>
               </div>
               <div className="path-actions">
                 <Link className="button primary" href="/workspace/author?section=new&programme=AICIC">Submit to AICIC <span aria-hidden="true">→</span></Link>
@@ -110,8 +110,8 @@ export default async function Home() {
               <h3>AJIC Journal</h3>
               <p>Peer-reviewed, open-access journal published twice annually (April Issue &amp; October Issue). Submit original research articles, review papers, case studies, or policy briefs for double-anonymous peer review. CC BY 4.0 (authors retain copyright) · Print ISSN 3115-6274 · Online ISSN 3115-6282.</p>
               <div className="path-meta">
-                <span><strong>7</strong> official focus areas</span>
-                <span><strong>APC USD 150</strong> (after acceptance only)</span>
+                <span><strong>{ajic?.tracks?.length ?? 7}</strong> official focus areas</span>
+                <span><strong>{ajic?.deadline_at ? `Deadline: ${formatWatDateTime(ajic.deadline_at)}` : "APC USD 150 (after acceptance only)"}</strong></span>
               </div>
               <div className="path-actions">
                 <Link className="button primary" href="/workspace/author?section=new&programme=AJIC">Submit to AJIC <span aria-hidden="true">→</span></Link>

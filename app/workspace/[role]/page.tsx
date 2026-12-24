@@ -32,7 +32,7 @@ const FALLBACK_PROGRAMMES: Record<ProgrammeCode, PublicProgrammeInfo> = {
     review_policy: {
       target: 2,
       thirdReview: "chair-requested",
-      anonymity: "Double anonymous",
+      anonymity: "Double-anonymous",
       criteria: ["Originality", "Relevance", "Methodology", "Clarity", "Contribution"],
     },
     tracks: [],
@@ -46,7 +46,7 @@ const FALLBACK_PROGRAMMES: Record<ProgrammeCode, PublicProgrammeInfo> = {
     review_policy: {
       target: 2,
       thirdReview: "editor-requested",
-      anonymity: "Double anonymous",
+      anonymity: "Double-anonymous",
       criteria: ["Originality", "Relevance", "Methodology", "Clarity", "Contribution"],
     },
     tracks: [],

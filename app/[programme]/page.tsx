@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Header, Footer } from "../chrome";
 import { createClient } from "../../lib/supabase/server";
 import { DeadlineDisplay } from "../components/DeadlineDisplay";
-import type { ProgrammeCode, PublicProgrammeInfo } from "../../lib/portal-types";
+import { formatWatDateTime, type ProgrammeCode, type PublicProgrammeInfo } from "../../lib/portal-types";
 
 export const dynamic = "force-dynamic";
 
@@ -101,10 +101,17 @@ export default async function ProgrammePage({ params }: { params: Promise<{ prog
     // Fallback to static defaults
   }
 
-  const tracks = [...item.fallbackTracks];
+  const tracks = info?.tracks?.length ? info.tracks.map((t) => t.name) : [...item.fallbackTracks];
   const categories = info?.categories?.length ? info.categories : [...item.fallbackCategories];
   const policy = info?.review_policy;
-  const schedule = item.code === "AICIC" ? AICIC_SCHEDULE : AJIC_SCHEDULE;
+  const liveDeadlineAt = info ? info.deadline_at : (item.code === "AICIC" ? "2027-03-31T23:59:00+01:00" : null);
+  const schedule = item.code === "AICIC"
+    ? AICIC_SCHEDULE.map((m) =>
+        m.label === "Submission deadline"
+          ? { ...m, date: liveDeadlineAt ? formatWatDateTime(liveDeadlineAt) : "Rolling intake" }
+          : m
+      )
+    : AJIC_SCHEDULE;
 
   return (
     <>
@@ -137,7 +144,7 @@ export default async function ProgrammePage({ params }: { params: Promise<{ prog
         </div>
 
         <DeadlineDisplay
-          iso={info?.deadline_at ?? (item.code === "AICIC" ? "2027-03-31T23:59:00+01:00" : null)}
+          iso={liveDeadlineAt}
           label={item.code === "AICIC" ? "AICIC 2027 submission deadline" : "AJIC intake schedule"}
         />
 
@@ -155,7 +162,7 @@ export default async function ProgrammePage({ params }: { params: Promise<{ prog
 
         <div className="programme-grid">
           <section className="programme-panel">
-            <h2>{item.code === "AICIC" ? "Official Academic Tracks (4)" : "Official Focus Areas (7)"}</h2>
+            <h2>{item.code === "AICIC" ? `Official Academic Tracks (${tracks.length})` : `Official Focus Areas (${tracks.length})`}</h2>
             <ul className="programme-tag-list">
               {tracks.map((t) => <li key={t}>{t}</li>)}
             </ul>
