@@ -19,6 +19,7 @@ import {
   type ProgrammeCode,
   type ReviewPolicyConfig,
 } from "../../lib/portal-types";
+import { formatAuditEventSummary, maskEmail, redactAuditFailure } from "../../lib/privacy";
 
 type TrackRow = { id: string; programme_code: ProgrammeCode; name: string; active: boolean };
 type SettingsRow = {
@@ -640,14 +641,14 @@ export function LiveAdminPanel({
                     {outbox.map((o) => (
                       <tr key={o.id}>
                         <td>{o.programme_code}</td>
-                        <td>{o.recipient}</td>
+                        <td><code>{maskEmail(o.recipient)}</code></td>
                         <td><code>{o.template_key}</code></td>
                         <td><span className={`status-pill ${stageTone(o.status === "sent" ? "Accepted" : o.status)}`}>{o.status}</span></td>
                         <td>
                           {o.status === "sent" ? (
                             <small>Delivered {o.sent_at ? formatWatDateTime(o.sent_at) : ""}</small>
                           ) : o.failure_code ? (
-                            <small style={{ color: "#991b1b" }}>{o.failure_code}</small>
+                            <small style={{ color: "#991b1b" }}>{redactAuditFailure(o.failure_code)}</small>
                           ) : (
                             <small>Awaiting delivery</small>
                           )}
@@ -701,7 +702,7 @@ export function LiveAdminPanel({
                       <tr key={ev.id}>
                         <td><code>{ev.action}</code></td>
                         <td>{ev.programme_code || "—"}</td>
-                        <td><small>{JSON.stringify(ev.details)}</small></td>
+                        <td><small>{formatAuditEventSummary(ev.action, ev.details)}</small></td>
                         <td>{formatWatDateTime(ev.created_at)}</td>
                       </tr>
                     ))}

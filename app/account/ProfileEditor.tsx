@@ -33,15 +33,29 @@ const COUNTRIES = [
 
 export function ProfileEditor({
   initial,
+  orcidVerified = false,
+  orcidBanner = null,
 }: {
   initial: { display_name: string; affiliation: string; country: string; orcid: string };
+  orcidVerified?: boolean;
+  orcidBanner?: string | null;
 }) {
   const router = useRouter();
   const [displayName, setDisplayName] = useState(initial.display_name);
   const [affiliation, setAffiliation] = useState(initial.affiliation);
   const [country, setCountry] = useState(initial.country);
   const [orcid, setOrcid] = useState(initial.orcid);
-  const [status, setStatus] = useState<{ type: "ok" | "error"; text: string } | null>(null);
+  const [status, setStatus] = useState<{ type: "ok" | "error"; text: string } | null>(
+    orcidBanner === "connected"
+      ? { type: "ok", text: "ORCID iD authenticated and linked via the official ORCID Public API." }
+      : orcidBanner === "unconfigured"
+        ? { type: "error", text: "Authenticated ORCID sign-in is awaiting ORCID Public API client credentials (ORCID_CLIENT_ID / ORCID_CLIENT_SECRET). You may use the clearly labelled unverified manual fallback below in the meantime." }
+        : orcidBanner === "cancelled"
+          ? { type: "error", text: "ORCID authentication was cancelled or expired. You can retry Connect ORCID anytime." }
+          : orcidBanner === "error"
+            ? { type: "error", text: "Could not verify your ORCID iD with ORCID right now. Please try again shortly." }
+            : null
+  );
   const [pending, startTransition] = useTransition();
 
   const countryOptions =
@@ -86,10 +100,50 @@ export function ProfileEditor({
             ))}
           </select>
         </label>
-        <label className="form-field">
-          <span>ORCID iD (optional)</span>
-          <input maxLength={40} placeholder="0000-0002-1825-0097" value={orcid} onChange={(e) => setOrcid(e.target.value)} />
-        </label>
+      </div>
+
+      <div className="orcid-connect-box">
+        <div className="orcid-connect-head">
+          <div>
+            <strong>ORCID iD Authentication</strong>
+            <p>Connect your official ORCID record via the ORCID Public API to attach an authenticated researcher identifier.</p>
+          </div>
+          <span className={`status-pill ${orcidVerified ? "green" : orcid.trim() ? "gold" : ""}`}>
+            {orcidVerified
+              ? "Authenticated via ORCID"
+              : orcid.trim()
+                ? "Unverified (self-reported)"
+                : "Not connected"}
+          </span>
+        </div>
+
+        <div className="orcid-connect-actions">
+          <a href="/api/auth/orcid/start" className="button outline">
+            <span className="orcid-dot" aria-hidden="true">iD</span>
+            {orcidVerified ? "Reconnect ORCID" : "Connect ORCID"}
+          </a>
+          {orcid.trim() && (
+            <span className="orcid-value">
+              Current iD: <code>{orcid.trim()}</code>
+            </span>
+          )}
+        </div>
+
+        <details className="orcid-manual-fallback" open={!orcidVerified && Boolean(orcid.trim())}>
+          <summary>Manual ORCID fallback (unverified)</summary>
+          <label className="form-field" style={{ marginTop: 10 }}>
+            <span>Self-reported ORCID iD — unverified fallback only (optional)</span>
+            <input
+              maxLength={40}
+              placeholder="0000-0002-1825-0097"
+              value={orcid}
+              onChange={(e) => setOrcid(e.target.value)}
+            />
+            <small className="muted-note">
+              Manually typed ORCID iDs are marked unverified until linked via Connect ORCID above.
+            </small>
+          </label>
+        </details>
       </div>
       {status && (
         <p className={`inline-feedback ${status.type}`} role="status">

@@ -150,6 +150,7 @@ export function Footer() {
           <h4>Standards &amp; Ethics</h4>
           <ul>
             <li><Link href="/policies">Publication Ethics &amp; Policies</Link></li>
+            <li><Link href="/privacy">Privacy &amp; Confidentiality</Link></li>
             <li><Link href="/policies#duplicate-publication">Duplicate Prevention Policy</Link></li>
             <li><a href="https://abbacomms.com/aicic2027/" target="_blank" rel="noreferrer">AICIC 2027 Website ↗</a></li>
             <li><a href="https://abbacomms.com/ajic/guidelines/" target="_blank" rel="noreferrer">AJIC Guidelines ↗</a></li>

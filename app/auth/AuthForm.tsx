@@ -61,6 +61,7 @@ export function AuthForm({
   const [canResend, setCanResend] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
   const [recoveryReady, setRecoveryReady] = useState(mode !== "reset-password");
+  const [privacyConsent, setPrivacyConsent] = useState(false);
 
   const signingUp = mode === "sign-up";
   const forgot = mode === "forgot-password";
@@ -147,11 +148,17 @@ export function AuthForm({
         if (cleanName.length < 2) {
           throw new Error("Please enter your full name.");
         }
+        if (!privacyConsent) {
+          throw new Error("Please confirm that you have read and agree to the Privacy, Data Protection & Manuscript Confidentiality notice.");
+        }
         const { data, error: signUpError } = await supabase.auth.signUp({
           email: email.trim(),
           password,
           options: {
-            data: { display_name: cleanName },
+            data: {
+              display_name: cleanName,
+              privacy_consent_at: new Date().toISOString(),
+            },
             emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent("/workspace/author")}`,
           },
         });
@@ -383,6 +390,29 @@ export function AuthForm({
               </span>
             )}
           </div>
+        )}
+
+        {signingUp && (
+          <label className="auth-consent-field" htmlFor="auth-privacy-consent">
+            <input
+              id="auth-privacy-consent"
+              type="checkbox"
+              required
+              checked={privacyConsent}
+              onChange={(e) => setPrivacyConsent(e.target.checked)}
+            />
+            <span>
+              I have read and agree to the{" "}
+              <Link href="/privacy" target="_blank" rel="noreferrer">
+                Privacy, Data Protection &amp; Manuscript Confidentiality
+              </Link>{" "}
+              notice and{" "}
+              <Link href="/policies" target="_blank" rel="noreferrer">
+                Publication Ethics &amp; Policies
+              </Link>
+              .
+            </span>
+          </label>
         )}
 
         {error && <p className="auth-alert error" role="alert">{error}</p>}

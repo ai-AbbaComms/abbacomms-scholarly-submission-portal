@@ -9,7 +9,12 @@ export const dynamic = "force-dynamic";
 
 type RoleRow = { programme_code: ProgrammeCode; role: PortalRole; track_id: string | null };
 
-export default async function AccountPage() {
+export default async function AccountPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ orcid?: string }>;
+}) {
+  const params = await searchParams;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/auth/sign-in?next=%2Faccount");
@@ -24,6 +29,9 @@ export default async function AccountPage() {
   if (!availableRoles.length) availableRoles.push("author");
 
   const displayName = profile?.display_name?.trim() || user.email?.split("@")[0] || "Researcher";
+  const meta = (user.user_metadata || {}) as Record<string, unknown>;
+  const verifiedOrcidId = typeof meta.orcid_verified_id === "string" ? meta.orcid_verified_id : "";
+  const orcidVerified = Boolean(meta.orcid_verified && verifiedOrcidId && profile?.orcid === verifiedOrcidId);
 
   return (
     <AppShell
@@ -54,6 +62,8 @@ export default async function AccountPage() {
             country: profile?.country || "",
             orcid: profile?.orcid || "",
           }}
+          orcidVerified={orcidVerified}
+          orcidBanner={params.orcid || null}
         />
       </section>
 
