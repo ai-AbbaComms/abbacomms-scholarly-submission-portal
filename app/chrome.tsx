@@ -53,10 +53,10 @@ export function Header({ initialUserEmail }: { initialUserEmail?: string | null 
   return (
     <header className="site-header">
       <div className="header-inner">
-        <Link href="/" className="wordmark" aria-label="AbbaComms Scholarly Portal home" onClick={() => setExpanded(false)}>
+        <Link href="/" className="wordmark" aria-label="AbbaComms Scholarly Portal (ASP) home" onClick={() => setExpanded(false)}>
           <img src="/abbacomms.jpeg" alt="AbbaComms" />
           <span className="brand-divider" />
-          <span className="brand-label">Scholarly<br />Portal</span>
+          <span className="brand-label">Scholarly<br />Portal (ASP)</span>
         </Link>
         <button
           className="site-menu-toggle"
@@ -109,14 +109,17 @@ export function Footer() {
     <footer className="site-footer">
       <div className="footer-main">
         <div className="footer-brand-col">
-          <Link href="/" className="footer-logo-wrap" aria-label="AbbaComms Scholarly Portal">
+          <Link href="/" className="footer-logo-wrap" aria-label="AbbaComms Scholarly Portal (ASP)">
             <span className="footer-logo-pill">
               <img src="/abbacomms.jpeg" alt="AbbaComms" />
             </span>
           </Link>
+          <div className="footer-brand-name">AbbaComms Scholarly Portal (ASP)</div>
+          <div className="footer-tagline">Connecting Research. Advancing Knowledge.</div>
           <p className="footer-desc">
             The unified scholarly submission and independent peer-review platform for the AICIC 2027 Conference and the AbbaComms Journal of Innovation &amp; Communication (AJIC).
           </p>
+          <div className="footer-promise">Born in Africa. Built for the World.</div>
         </div>
 
         <div className="footer-col">

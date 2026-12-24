@@ -3,8 +3,8 @@ import "./globals.css";
 import { SupportWidget } from "./components/SupportWidget";
 
 export const metadata: Metadata = {
-  title: "AbbaComms Scholarly Portal",
-  description: "AICIC 2027 Conference and AJIC Journal scholarly submission, independent peer review, and publication portal.",
+  title: "AbbaComms Scholarly Portal (ASP)",
+  description: "AbbaComms Scholarly Portal (ASP) — Connecting Research. Advancing Knowledge. Born in Africa. Built for the World. Official submission and peer-review portal for AICIC 2027 and AJIC.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

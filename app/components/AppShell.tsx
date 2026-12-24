@@ -240,7 +240,7 @@ export function AppShell({
         <main className="app-content">
           {children}
           <footer className="app-content-footer">
-            <span>AbbaComms Scholarly Portal · AICIC 2027 Conference &amp; AJIC Journal</span>
+            <span>AbbaComms Scholarly Portal (ASP) · AICIC 2027 Conference &amp; AJIC Journal</span>
             <span>All dates displayed in West Africa Time (WAT, UTC+1)</span>
           </footer>
         </main>

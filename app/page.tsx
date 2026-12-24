@@ -38,12 +38,13 @@ export default async function Home() {
         <section className="hero">
           <div className="hero-inner">
             <div className="hero-copy">
-              <div className="kicker"><span /> ABBACOMMS SCHOLARLY PORTAL</div>
+              <div className="kicker"><span /> ABBACOMMS SCHOLARLY PORTAL (ASP)</div>
               <h1>Research deserves<br className="desktop-break" /> a clear path.</h1>
+              <div className="hero-tagline">Connecting Research. Advancing Knowledge.</div>
               <p>Submit conference papers to AICIC 2027 or original manuscripts to AJIC, and follow every stage of independent peer review from one secure workspace.</p>
               <HeroSubmitCta isSignedIn={Boolean(userEmail)} />
               <div className="hero-caption">
-                <span className="caption-line" /> AICIC 2027 Conference <b>·</b> AJIC Journal <b>·</b> Double-Anonymous Peer Review
+                <span className="caption-line" /> Born in Africa. Built for the World. <b>·</b> AICIC 2027 <b>·</b> AJIC Journal
               </div>
             </div>
             <div className="hero-visual">
