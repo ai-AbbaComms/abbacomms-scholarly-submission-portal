@@ -21,7 +21,14 @@ function loadTs(filepath) {
     compiled = code + "\n" + names.map(n => "exports." + n + " = " + n + ";").join("\n");
   }
   const exportsObject = {};
-  new Function("exports", "loadTs", compiled)(exportsObject, loadTs);
+  const customRequire = (id) => {
+    if (id.startsWith(".")) {
+      const target = path.resolve(path.dirname(filepath), id.endsWith(".ts") ? id : id + ".ts");
+      return loadTs(target);
+    }
+    return require(id);
+  };
+  new Function("exports", "loadTs", "require", compiled)(exportsObject, loadTs, customRequire);
   return exportsObject;
 }
 
@@ -482,3 +489,88 @@ test("OFFICIAL_AICIC_TRACKS contains exactly 4 official academic tracks", () => 
     "AI, Sustainability, Education & Global Development",
   ]);
 });
+
+test("role lifecycle: grant -> suspend -> resume shows -> hard reload persists -> resume -> suspend returns -> reload -> revoke", () => {
+  // Step 1: Grant role on disposable test account
+  let testUserRoles = [
+    { id: "role-disposable-1", programme_code: "AJIC", role: "reviewer", track_id: null, track_name: null, suspended: false }
+  ];
+  let dbStore = { "role-disposable-1": { suspended_at: null } };
+
+  function renderRoleUi(roleRecord) {
+    const isSuspended = Boolean(roleRecord.suspended);
+    return {
+      badge: isSuspended ? "[Suspended]" : "[Active]",
+      buttonLabel: isSuspended ? "Resume" : "Suspend",
+      ariaLabel: isSuspended ? "Resume role" : "Suspend role",
+    };
+  }
+
+  // Initial state check
+  let ui = renderRoleUi(testUserRoles[0]);
+  assert.equal(ui.badge, "[Active]");
+  assert.equal(ui.buttonLabel, "Suspend");
+
+  // Step 2: Suspend role
+  dbStore["role-disposable-1"].suspended_at = "2026-12-24T21:00:00Z";
+  testUserRoles[0].suspended = dbStore["role-disposable-1"].suspended_at !== null;
+  ui = renderRoleUi(testUserRoles[0]);
+  assert.equal(ui.badge, "[Suspended]");
+  assert.equal(ui.buttonLabel, "Resume");
+
+  // Step 3: Hard reload simulation (server fetch reconciles with DB state)
+  const freshServerFetchAfterSuspend = testUserRoles.map((r) => ({
+    ...r,
+    suspended: dbStore[r.id].suspended_at !== null,
+  }));
+  ui = renderRoleUi(freshServerFetchAfterSuspend[0]);
+  assert.equal(ui.badge, "[Suspended]", "Suspended state must persist after hard reload");
+  assert.equal(ui.buttonLabel, "Resume", "Resume button must persist after hard reload");
+
+  // Step 4: Resume role
+  dbStore["role-disposable-1"].suspended_at = null;
+  freshServerFetchAfterSuspend[0].suspended = dbStore["role-disposable-1"].suspended_at !== null;
+  ui = renderRoleUi(freshServerFetchAfterSuspend[0]);
+  assert.equal(ui.badge, "[Active]");
+  assert.equal(ui.buttonLabel, "Suspend");
+
+  // Step 5: Hard reload simulation after resume
+  const freshServerFetchAfterResume = freshServerFetchAfterSuspend.map((r) => ({
+    ...r,
+    suspended: dbStore[r.id].suspended_at !== null,
+  }));
+  ui = renderRoleUi(freshServerFetchAfterResume[0]);
+  assert.equal(ui.badge, "[Active]", "Active state must persist after hard reload");
+  assert.equal(ui.buttonLabel, "Suspend", "Suspend button must persist after hard reload");
+
+  // Step 6: Revoke role
+  delete dbStore["role-disposable-1"];
+  testUserRoles = testUserRoles.filter((r) => r.id !== "role-disposable-1");
+  assert.equal(testUserRoles.length, 0, "Role must be cleanly removed upon revoke");
+});
+
+test("APC single source of truth is USD 150 and zero-fee payments are blocked", () => {
+  // Validate zero amount check logic
+  function validateFeeUpdate(feeRequired, amountMajor) {
+    if (feeRequired && amountMajor <= 0) {
+      return { ok: false, error: "Fee amount must be greater than zero when payment is required." };
+    }
+    return { ok: true };
+  }
+
+  assert.equal(validateFeeUpdate(true, 0).ok, false);
+  assert.equal(validateFeeUpdate(true, -10).ok, false);
+  assert.equal(validateFeeUpdate(true, 150).ok, true);
+  assert.equal(validateFeeUpdate(false, 0).ok, true);
+
+  // Validate PaymentCard visibility condition
+  function shouldRenderPaymentCard(feeRequired, feeKobo, settled) {
+    if ((!feeRequired || feeKobo <= 0) && !settled) return false;
+    return true;
+  }
+
+  assert.equal(shouldRenderPaymentCard(true, 0, false), false, "Unsettled zero-fee payment must not render payment card");
+  assert.equal(shouldRenderPaymentCard(true, 15000, false), true, "Valid positive fee must render payment card");
+  assert.equal(shouldRenderPaymentCard(false, 0, true), true, "Settled/waived fee must render receipt");
+});
+

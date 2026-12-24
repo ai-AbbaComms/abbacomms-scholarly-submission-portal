@@ -49,6 +49,10 @@ export async function POST(request: NextRequest) {
       submission_reference: string;
     };
 
+    if (!record.amount_kobo || record.amount_kobo <= 0) {
+      return NextResponse.json({ error: "Cannot initialize payment: fee amount must be greater than zero." }, { status: 400 });
+    }
+
     const callbackUrl = `${request.nextUrl.origin}/api/payments/verify`;
 
     const paystackRes = await fetch("https://api.paystack.co/transaction/initialize", {

@@ -307,6 +307,11 @@ export function LiveAdminPanel({
     const feeMajor = Math.max(0, Number(fd.get("submission_fee_major")) || 0);
     const currency = (String(fd.get("currency") || "NGN") === "USD" ? "USD" : "NGN") as "NGN" | "USD";
 
+    if (feeRequired && feeMajor <= 0) {
+      setNotice({ type: "error", text: "Fee amount must be greater than zero when payment is required." });
+      return;
+    }
+
     // Gather notification templates beyond decision letter
     const notificationTemplates: Record<string, string> = {
       ...(existing?.notification_templates || {}),
@@ -1054,7 +1059,13 @@ export function LiveAdminPanel({
                           name="submission_fee_major"
                           min={0}
                           step="0.01"
-                          defaultValue={((current?.submission_fee_kobo || 0) / 100).toString()}
+                          defaultValue={
+                            current?.submission_fee_kobo !== undefined && current?.submission_fee_kobo !== null && current?.submission_fee_kobo > 0
+                              ? ((current.submission_fee_kobo) / 100).toString()
+                              : prog === "AJIC"
+                                ? "150"
+                                : "0"
+                          }
                         />
                       </label>
                       <label className="form-field">

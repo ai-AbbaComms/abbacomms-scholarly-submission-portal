@@ -53,7 +53,7 @@ export function PaymentCard({
 
   const settled = payments.find((p) => p.status === "paid" || p.status === "waived");
 
-  if (!feeRequired && !settled) return null;
+  if ((!feeRequired || feeKobo <= 0) && !settled) return null;
 
   async function startPaystack() {
     setError("");

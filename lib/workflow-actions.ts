@@ -600,6 +600,9 @@ export async function updateProgrammeFeeAction(input: {
   amountMajor: number;
   currency: "NGN" | "USD";
 }): Promise<ActionResult> {
+  if (input.feeRequired && input.amountMajor <= 0) {
+    return { ok: false, error: "Fee amount must be greater than zero when payment is required." };
+  }
   const supabase = await createClient();
   const amountKobo = Math.max(0, Math.round(input.amountMajor * 100));
   const { error } = await supabase.rpc("update_programme_fee", {
