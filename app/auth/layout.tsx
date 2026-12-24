@@ -38,7 +38,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           </ul>
 
           <div className="auth-aside-footer">
-            <span>AbbaComms Scholarly Publishing</span>
+            <span>© {new Intl.DateTimeFormat("en-GB", { year: "numeric", timeZone: "Africa/Lagos" }).format(new Date())} Abba Communications &amp; Innovation Limited</span>
             <span>AICIC 2027 · AJIC Journal</span>
           </div>
         </div>
@@ -48,7 +48,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         <div className="auth-mobile-brand">
           <Link href="/">
             <img src="/abbacomms.jpeg" alt="AbbaComms" />
-            <span>Scholarly Portal</span>
+            <span>Scholarly Portal (ASP)</span>
           </Link>
         </div>
         <div className="auth-stage-inner">{children}</div>

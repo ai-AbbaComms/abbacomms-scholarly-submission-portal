@@ -105,6 +105,11 @@ export function Header({ initialUserEmail }: { initialUserEmail?: string | null 
 }
 
 export function Footer() {
+  const copyrightYear = new Intl.DateTimeFormat("en-GB", {
+    year: "numeric",
+    timeZone: "Africa/Lagos",
+  }).format(new Date());
+
   return (
     <footer className="site-footer">
       <div className="footer-main">
@@ -154,8 +159,8 @@ export function Footer() {
 
       <div className="footer-bottom">
         <div className="footer-bottom-inner">
-          <span>© 2027 AbbaComms Scholarly Publishing. All rights reserved.</span>
-          <span>AICIC 2027 Conference · AJIC Journal</span>
+          <span>© {copyrightYear} Abba Communications &amp; Innovation Limited. All rights reserved.</span>
+          <span>AbbaComms Scholarly Portal (ASP) · AICIC 2027 Conference · AJIC Journal</span>
         </div>
       </div>
     </footer>
