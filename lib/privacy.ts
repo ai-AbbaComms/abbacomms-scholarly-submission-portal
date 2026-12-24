@@ -91,12 +91,22 @@ export function redactAuditFailure(raw: string | null | undefined): string {
     return null;
   }
 
-  // Check if text has HTTP status prefix (e.g. "HTTP 403: ...")
-  let httpPrefix = "";
+  // If text is simply an HTTP status code like "HTTP 403" or indicates unverified domain / sandbox
+  const lowerCheck = text.toLowerCase();
+  if (
+    lowerCheck === "http 403" ||
+    lowerCheck.includes("testing emails") ||
+    lowerCheck.includes("sandbox") ||
+    (lowerCheck.includes("domain") && lowerCheck.includes("not verified")) ||
+    (lowerCheck.includes("domain") && lowerCheck.includes("unverified"))
+  ) {
+    return "Delivery paused (domain unverified)";
+  }
+
+  // Strip HTTP prefix for JSON/message parsing and do NOT restore it so no raw HTTP code leaks to table rows
   const httpMatch = text.match(/^(HTTP\s+\d+:\s*)(.+)$/i);
   let payloadToParse = text;
   if (httpMatch) {
-    httpPrefix = httpMatch[1];
     payloadToParse = httpMatch[2].trim();
   }
 
@@ -135,7 +145,21 @@ export function redactAuditFailure(raw: string | null | undefined): string {
   }
 
   if (unwrapped) {
-    text = httpPrefix ? `${httpPrefix}${unwrapped}` : unwrapped;
+    text = unwrapped;
+  }
+
+  // Strip any remaining raw HTTP prefix
+  text = text.replace(/^HTTP\s+\d+:\s*/i, "").replace(/^HTTP\s+\d+$/i, "Delivery paused");
+
+  // Check again after unwrapping if the message is unverified domain / sandbox
+  const postUnwrapLower = text.toLowerCase();
+  if (
+    postUnwrapLower.includes("testing emails") ||
+    postUnwrapLower.includes("sandbox") ||
+    (postUnwrapLower.includes("domain") && postUnwrapLower.includes("not verified")) ||
+    (postUnwrapLower.includes("domain") && postUnwrapLower.includes("unverified"))
+  ) {
+    return "Delivery paused (domain unverified)";
   }
 
   // Mask any email addresses in the final string

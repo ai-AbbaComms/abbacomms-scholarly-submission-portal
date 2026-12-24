@@ -1097,6 +1097,31 @@ export function LiveAdminPanel({
                 <option value="queued">Awaiting delivery</option>
               </select>
             </div>
+            {outbox.some((o) => o.status === "failed") && (
+              <div
+                role="status"
+                style={{
+                  margin: "0 0 16px",
+                  padding: "12px 16px",
+                  borderRadius: "8px",
+                  background: "#fffbeb",
+                  border: "1px solid #fde68a",
+                  color: "#92400e",
+                  fontSize: "13.5px",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "10px",
+                }}
+              >
+                <span aria-hidden="true" style={{ fontSize: "16px" }}>⚠️</span>
+                <div>
+                  <strong>Email not verified yet — receipts paused</strong>
+                  <p style={{ margin: "2px 0 0", fontSize: "12.5px", color: "#78350f" }}>
+                    Outbound notifications are paused until sending domain DNS verification completes.
+                  </p>
+                </div>
+              </div>
+            )}
             {filteredOutbox.length ? (
               <div className="live-table-wrap">
                 <table className="live-table">

@@ -33,9 +33,13 @@
 .auth-forgot-link:hover{text-decoration:underline;color:#059669}
 
 .auth-input-wrap{position:relative;display:flex;align-items:center}
-.auth-card input{width:100%;height:44px;border:1px solid #cbd5e1;border-radius:9px;padding:0 12px;font:inherit;font-size:14px;color:var(--ink);background:white;transition:border-color .15s,box-shadow .15s}
+.auth-card input:not([type="checkbox"]):not([type="radio"]){width:100%;height:44px;border:1px solid #cbd5e1;border-radius:9px;padding:0 12px;font:inherit;font-size:14px;color:var(--ink);background:white;transition:border-color .15s,box-shadow .15s}
 .auth-input-wrap input{padding-right:44px}
-.auth-card input:focus{outline:none;border-color:#00275d;box-shadow:0 0 0 3px #00275d1f}
+.auth-card input:not([type="checkbox"]):not([type="radio"]):focus{outline:none;border-color:#00275d;box-shadow:0 0 0 3px #00275d1f}
+.auth-consent-field{display:flex;align-items:flex-start;gap:10px;margin:6px 0 8px;padding:12px;border:1px solid #d8e4ef;border-radius:10px;background:#f8fafc;font-size:13px;line-height:1.5;color:#334155;cursor:pointer;box-sizing:border-box;width:100%}
+.auth-consent-field input[type="checkbox"]{width:16px !important;height:16px !important;min-width:16px;min-height:16px;max-width:16px;max-height:16px;margin:3px 0 0 0 !important;padding:0 !important;border:1px solid #cbd5e1;border-radius:4px;flex:none;accent-color:#00275d;cursor:pointer}
+.auth-consent-field span{flex:1;min-width:0;word-break:break-word}
+.auth-consent-field a{color:#00275d;font-weight:700;text-decoration:underline;text-underline-offset:2px}
 .auth-eye-btn{position:absolute;right:6px;width:34px;height:34px;border:0;border-radius:7px;background:transparent;color:#64748b;display:grid;place-items:center;cursor:pointer}
 .auth-eye-btn:hover{background:#f1f5f9;color:var(--navy)}
 

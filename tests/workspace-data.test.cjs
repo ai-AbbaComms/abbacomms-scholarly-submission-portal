@@ -221,15 +221,15 @@ test("redactAuditFailure unwraps all stored error shapes and masks emails", () =
 
   // 2. Raw JSON from Resend domain unverified
   const rawResend = '{"message":"The domain abbacomms.com is not verified. Please verify in dashboard."}';
-  assert.equal(redactAuditFailure(rawResend), "The domain abbacomms.com is not verified. Please verify in dashboard.");
+  assert.equal(redactAuditFailure(rawResend), "Delivery paused (domain unverified)");
 
   // 3. HTTP status prefix with JSON
   const httpWithJson = 'HTTP 403: {"name":"validation_error","message":"Domain not verified for user@abbacomms.com"}';
-  assert.equal(redactAuditFailure(httpWithJson), "HTTP 403: Domain not verified for u***r@abbacomms.com");
+  assert.equal(redactAuditFailure(httpWithJson), "Delivery paused (domain unverified)");
 
   // 4. Truncated JSON without closing brace (legacy 200-char slice)
   const truncated = '{"name":"validation_error","message":"Domain not verified for editor@domain.org';
-  assert.equal(redactAuditFailure(truncated), "Domain not verified for e***r@domain.org");
+  assert.equal(redactAuditFailure(truncated), "Delivery paused (domain unverified)");
 
   // 5. Nested error object
   const nested = JSON.stringify({ error: { message: "Invalid API authorization key" } });
@@ -239,8 +239,8 @@ test("redactAuditFailure unwraps all stored error shapes and masks emails", () =
   const quoted = '"{\\"message\\":\\"Delivery blocked\\"}"';
   assert.equal(redactAuditFailure(quoted), "Delivery blocked");
 
-  // 7. Clean HTTP string
-  assert.equal(redactAuditFailure("HTTP 403"), "HTTP 403");
+  // 7. Clean HTTP string suppressed to plain English
+  assert.equal(redactAuditFailure("HTTP 403"), "Delivery paused (domain unverified)");
 
   // 8. Plain error string with email
   const plainErr = "Connection refused to mail.smtp.com for reviewer@conference.org";
@@ -468,4 +468,17 @@ test("canonical display_order fallback indexes official tracks 10-70 and places 
   assert.equal(aiSociety.display_order, 20, "AI and Society must be display_order 20");
   assert.equal(legacy.active, false, "Legacy track must be deactivated");
   assert.ok(legacy.display_order >= 100, "Legacy track display_order must be >= 100");
+});
+
+test("OFFICIAL_AICIC_TRACKS contains exactly 4 official academic tracks", () => {
+  const portalTypes = loadTs("lib/portal-types.ts");
+  const { OFFICIAL_AICIC_TRACKS } = portalTypes;
+
+  assert.equal(OFFICIAL_AICIC_TRACKS.length, 4, "Must have exactly 4 official AICIC tracks");
+  assert.deepEqual(OFFICIAL_AICIC_TRACKS, [
+    "Innovation, Technology & Society",
+    "Strategic Communication & Policy",
+    "Digital Inclusion & Emerging Technologies",
+    "AI, Sustainability, Education & Global Development",
+  ]);
 });
