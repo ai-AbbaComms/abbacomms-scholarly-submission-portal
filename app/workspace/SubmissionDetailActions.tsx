@@ -645,7 +645,7 @@ export function AjicInvitationBanner({
         <div>
           <div className="overline">OPTIONAL AJIC JOURNAL INVITATION</div>
           <h2>You are invited to submit an extended version to AJIC</h2>
-          <p>{note || "Start a separate AJIC journal submission for independent double-blind editorial review."}</p>
+          <p>{note || "Start a separate AJIC journal submission for independent double-anonymous editorial review. Conference acceptance does not guarantee AJIC publication or indexing."}</p>
         </div>
         <Link href={`/workspace/author?section=new&programme=AJIC&from=${submissionId}`} className="button primary">
           Start separate AJIC submission →

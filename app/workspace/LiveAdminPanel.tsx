@@ -180,7 +180,7 @@ export function LiveAdminPanel({
       .map((s) => s.trim())
       .filter(Boolean);
     const target = Math.max(1, Math.min(5, Number(fd.get("target")) || 2));
-    const anonymity = String(fd.get("anonymity") || "Double anonymous");
+    const anonymity = String(fd.get("anonymity") || "Double-anonymous");
     const decisionTemplate = String(fd.get("decision_template") || "").trim();
     const feeRequired = fd.get("fee_required") === "on";
     const feeMajor = Math.max(0, Number(fd.get("submission_fee_major")) || 0);
