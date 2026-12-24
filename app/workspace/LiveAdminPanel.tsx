@@ -500,7 +500,7 @@ export function LiveAdminPanel({
                     <tr key={t.id}>
                       <td><strong>{t.programme_code}</strong></td>
                       <td>{t.name}</td>
-                      <td><span className={`status-pill ${t.active ? "green" : "red"}`}>{t.active ? "Active" : "Paused"}</span></td>
+                      <td><span className={`status-pill ${t.active ? "green" : "red"}`}>{t.active ? "Active" : "Paused (legacy)"}</span></td>
                       <td>
                         <button type="button" className="btn-subtle" disabled={pending} onClick={() => handleToggleTrack(t)}>
                           {t.active ? "Pause" : "Activate"}
@@ -530,14 +530,27 @@ export function LiveAdminPanel({
                     <p>Configure deadlines, accepted categories, review criteria, and decision messaging.</p>
                   </div>
                 </div>
-                <form className="portal-form" onSubmit={(e) => handleSaveSettings(e, prog, current)}>
+                <form
+                  key={`${prog}-${current?.deadline_at || "rolling"}-${Array.isArray(current?.categories) ? current.categories.join("|") : ""}`}
+                  className="portal-form"
+                  onSubmit={(e) => handleSaveSettings(e, prog, current)}
+                >
                   <label className="form-field">
                     <span>Submission deadline in WAT (leave empty for rolling intake)</span>
                     <input type="datetime-local" name="deadline_at" defaultValue={watValue} />
                   </label>
                   <label className="form-field">
                     <span>Submission categories (comma-separated)</span>
-                    <input name="categories" required defaultValue={(current?.categories || []).join(", ")} />
+                    <input
+                      name="categories"
+                      required
+                      defaultValue={(Array.isArray(current?.categories) && current.categories.length
+                        ? current.categories
+                        : prog === "AICIC"
+                          ? ["Full paper", "Short paper", "Extended abstract"]
+                          : ["Research article", "Review paper", "Case study", "Policy brief"]
+                      ).join(", ")}
+                    />
                   </label>
                   <div className="form-grid-2">
                     <label className="form-field">

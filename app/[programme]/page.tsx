@@ -102,7 +102,10 @@ export default async function ProgrammePage({ params }: { params: Promise<{ prog
   }
 
   const tracks = info?.tracks?.length ? info.tracks.map((t) => t.name) : [...item.fallbackTracks];
-  const categories = info?.categories?.length ? info.categories : [...item.fallbackCategories];
+  const rawCategories = Array.isArray(info?.categories)
+    ? info.categories.map((c) => String(c || "").trim()).filter((c) => c.length >= 3)
+    : [];
+  const categories = rawCategories.length ? rawCategories : [...item.fallbackCategories];
   const policy = info?.review_policy;
   const liveDeadlineAt = info ? info.deadline_at : (item.code === "AICIC" ? "2027-03-31T23:59:00+01:00" : null);
   const schedule = item.code === "AICIC"

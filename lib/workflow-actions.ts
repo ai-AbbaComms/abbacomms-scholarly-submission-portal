@@ -434,7 +434,7 @@ export async function updateProgrammeSettingsAction(input: {
     p_review_policy: input.reviewPolicy,
     p_notification_templates: input.notificationTemplates,
   });
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: friendlyWorkflowError(error.message, "Could not save programme settings. Please try again.") };
   revalidatePortal();
   return { ok: true, message: `${input.programme} settings updated.` };
 }
@@ -498,7 +498,7 @@ export async function updateProgrammeFeeAction(input: {
     p_submission_fee_kobo: amountKobo,
     p_currency: input.currency,
   });
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: friendlyWorkflowError(error.message, "Could not save fee settings. Please try again.") };
   revalidatePortal();
   return { ok: true, message: `${input.programme} Paystack fee settings updated.` };
 }
