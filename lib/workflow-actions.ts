@@ -115,23 +115,58 @@ export async function createSubmissionAction(input: {
   if (!user) return { ok: false, error: "Authentication required." };
 
   // 1. Intake gating (fail closed: query error or missing row blocks submission)
-  const { data: progSetting, error: settingErr } = await (supabase as any)
+  // Tolerate missing opens_at column before migration 007 runs so AJIC rolling intake is never blocked by code 42703
+  let progSetting: { opens_at?: string | null; deadline_at?: string | null } | null = null;
+  const { data: fullSetting, error: settingErr } = await (supabase as any)
     .from("programme_settings")
     .select("opens_at, deadline_at")
     .eq("programme_code", input.programme)
     .maybeSingle();
 
-  if (settingErr || !progSetting) {
+  if (settingErr) {
+    // If opens_at column does not exist yet (pre-migration 007), fall back to selecting deadline_at alone
+    if (settingErr.code === "42703" || settingErr.message?.includes("opens_at")) {
+      const { data: legacySetting, error: legacyErr } = await (supabase as any)
+        .from("programme_settings")
+        .select("deadline_at")
+        .eq("programme_code", input.programme)
+        .maybeSingle();
+      if (legacyErr || !legacySetting) {
+        return {
+          ok: false,
+          error: `Unable to verify intake status for ${input.programme}; manuscript intake is currently closed.`,
+        };
+      }
+      // For AICIC, if opens_at column is missing from DB, default to official opening date
+      progSetting = {
+        opens_at: input.programme === "AICIC" ? "2027-01-16T00:00:00+01:00" : null,
+        deadline_at: legacySetting.deadline_at,
+      };
+    } else {
+      return {
+        ok: false,
+        error: `Unable to verify intake status for ${input.programme}; manuscript intake is currently closed.`,
+      };
+    }
+  } else if (!fullSetting) {
     return {
       ok: false,
       error: `Unable to verify intake status for ${input.programme}; manuscript intake is currently closed.`,
     };
+  } else {
+    progSetting = fullSetting;
   }
 
   const now = Date.now();
   if (progSetting.opens_at) {
     const openTime = new Date(progSetting.opens_at).getTime();
-    if (!Number.isNaN(openTime) && now < openTime) {
+    if (Number.isNaN(openTime)) {
+      return {
+        ok: false,
+        error: `Invalid intake opening date configuration for ${input.programme}; intake is currently unavailable.`,
+      };
+    }
+    if (now < openTime) {
       return {
         ok: false,
         error: `Manuscript intake for ${input.programme} is not yet open (opens ${progSetting.opens_at}).`,
@@ -141,7 +176,13 @@ export async function createSubmissionAction(input: {
 
   if (progSetting.deadline_at) {
     const deadlineTime = new Date(progSetting.deadline_at).getTime();
-    if (!Number.isNaN(deadlineTime) && now > deadlineTime) {
+    if (Number.isNaN(deadlineTime)) {
+      return {
+        ok: false,
+        error: `Invalid intake deadline configuration for ${input.programme}; intake is currently unavailable.`,
+      };
+    }
+    if (now > deadlineTime) {
       return {
         ok: false,
         error: `Manuscript intake for ${input.programme} has closed (deadline was ${progSetting.deadline_at}).`,
@@ -149,7 +190,8 @@ export async function createSubmissionAction(input: {
     }
   }
 
-  // 2. Word count validation: compute word count on abstract, check minimums, and enforce official limits without client trust
+  // 2. Word count and category validation
+  // Compute word count directly on abstract text
   const abstractWords = computeWordCount(input.abstract);
   if (abstractWords < 20) {
     return {
@@ -158,25 +200,49 @@ export async function createSubmissionAction(input: {
     };
   }
 
-  if (input.wordCount < 100) {
-    return {
-      ok: false,
-      error: "Please provide a valid estimated word count (minimum 100 words).",
-    };
-  }
+  if (input.programme === "AICIC") {
+    const normCat = (input.category || "").trim().toLowerCase();
+    const isExtended = normCat.includes("extended");
+    const isShort = normCat.includes("short");
+    const isFull = normCat.includes("full");
 
-  const wordLimit = getCategoryWordCountLimit(input.programme, input.category);
-  if (wordLimit.max && input.wordCount > wordLimit.max) {
-    return {
-      ok: false,
-      error: `Word count (${input.wordCount}) exceeds the official maximum limit for ${input.category} (${wordLimit.label}; source: ${wordLimit.source}).`,
-    };
-  }
-  if (input.category.toLowerCase().includes("extended") && abstractWords > 1500) {
-    return {
-      ok: false,
-      error: `Extended abstract text (${abstractWords} words) exceeds the official 1,500 word limit.`,
-    };
+    if (!isExtended && !isShort && !isFull) {
+      return {
+        ok: false,
+        error: `Unrecognised manuscript category for AICIC: "${input.category}". Official categories are: Full paper, Short paper, Extended abstract.`,
+      };
+    }
+
+    const wordLimit = getCategoryWordCountLimit("AICIC", input.category);
+    // Enforce stated minimums as declared-count check for manuscript estimate
+    if (wordLimit.min && input.wordCount < wordLimit.min) {
+      return {
+        ok: false,
+        error: `Declared word count (${input.wordCount}) is below the official minimum limit for ${input.category} (${wordLimit.label}; source: ${wordLimit.source}).`,
+      };
+    }
+    // Enforce stated maximums
+    if (wordLimit.max && input.wordCount > wordLimit.max) {
+      return {
+        ok: false,
+        error: `Declared word count (${input.wordCount}) exceeds the official maximum limit for ${input.category} (${wordLimit.label}; source: ${wordLimit.source}).`,
+      };
+    }
+    // Extended abstract text limit (1,500 words) verified directly from abstract content
+    if (isExtended && abstractWords > 1500) {
+      return {
+        ok: false,
+        error: `Extended abstract text (${abstractWords} words) exceeds the official 1,500 word limit.`,
+      };
+    }
+  } else {
+    // AJIC: manuscript estimate minimum check
+    if (input.wordCount < 100) {
+      return {
+        ok: false,
+        error: "Please provide a valid estimated word count (minimum 100 words).",
+      };
+    }
   }
 
   const { data, error } = await supabase.rpc("create_submission", {

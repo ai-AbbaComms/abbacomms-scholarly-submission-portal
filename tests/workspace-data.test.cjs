@@ -963,3 +963,222 @@ test("isTestSubmission correctly isolates test/sandbox submissions from producti
   assert.equal(official, 2, "Test submissions must be excluded from official Scopus/programme metrics");
 });
 
+test("Intake gating tolerates missing opens_at column gracefully and fails closed on invalid NaN dates", () => {
+  // Simulates the intake gating logic in workflow-actions.ts
+  function evaluateIntake(programme, queryResult, nowIso) {
+    let progSetting = null;
+    const nowTime = new Date(nowIso).getTime();
+
+    if (queryResult.error) {
+      if (queryResult.error.code === "42703" || queryResult.error.message?.includes("opens_at")) {
+        // Fallback to legacy query with deadline_at alone
+        if (queryResult.legacySetting) {
+          progSetting = {
+            opens_at: programme === "AICIC" ? "2027-01-16T00:00:00+01:00" : null,
+            deadline_at: queryResult.legacySetting.deadline_at,
+          };
+        } else {
+          return { ok: false, error: "Intake closed" };
+        }
+      } else {
+        return { ok: false, error: "Intake closed" };
+      }
+    } else {
+      progSetting = queryResult.data;
+    }
+
+    if (!progSetting) return { ok: false, error: "Intake closed" };
+
+    if (progSetting.opens_at) {
+      const openTime = new Date(progSetting.opens_at).getTime();
+      if (Number.isNaN(openTime)) {
+        return { ok: false, error: "Invalid intake opening date configuration" };
+      }
+      if (nowTime < openTime) {
+        return { ok: false, error: `Manuscript intake for ${programme} is not yet open` };
+      }
+    }
+
+    if (progSetting.deadline_at) {
+      const deadlineTime = new Date(progSetting.deadline_at).getTime();
+      if (Number.isNaN(deadlineTime)) {
+        return { ok: false, error: "Invalid intake deadline configuration" };
+      }
+      if (nowTime > deadlineTime) {
+        return { ok: false, error: `Manuscript intake for ${programme} has closed` };
+      }
+    }
+
+    return { ok: true, message: "Intake open" };
+  }
+
+  // 1. Column opens_at does not exist yet (code 42703) on pre-migration 007 Supabase:
+  // For AJIC rolling intake -> succeeds!
+  const ajicMissingCol = evaluateIntake(
+    "AJIC",
+    { error: { code: "42703", message: "column opens_at does not exist" }, legacySetting: { deadline_at: null } },
+    "2026-12-24T22:00:00Z"
+  );
+  assert.equal(ajicMissingCol.ok, true, "AJIC rolling intake must tolerate missing opens_at column before 007 runs");
+
+  // For AICIC before 16 Jan 2027 -> fails closed with not yet open!
+  const aicicMissingColBefore = evaluateIntake(
+    "AICIC",
+    { error: { code: "42703", message: "column opens_at does not exist" }, legacySetting: { deadline_at: "2027-03-31T23:59:00+01:00" } },
+    "2026-12-24T22:00:00Z"
+  );
+  assert.equal(aicicMissingColBefore.ok, false);
+  assert.ok(aicicMissingColBefore.error.includes("not yet open"), "AICIC must still be guarded by official 16 Jan opening date even if column missing");
+
+  // 2. Invalid NaN date string in database -> MUST FAIL CLOSED (not open)
+  const invalidOpenDate = evaluateIntake(
+    "AJIC",
+    { data: { opens_at: "invalid-date-string", deadline_at: null } },
+    "2026-12-24T22:00:00Z"
+  );
+  assert.equal(invalidOpenDate.ok, false);
+  assert.ok(invalidOpenDate.error.includes("Invalid intake opening date"), "Invalid opens_at must fail closed");
+
+  const invalidDeadline = evaluateIntake(
+    "AJIC",
+    { data: { opens_at: null, deadline_at: "bad-timestamp-string" } },
+    "2026-12-24T22:00:00Z"
+  );
+  assert.equal(invalidDeadline.ok, false);
+  assert.ok(invalidDeadline.error.includes("Invalid intake deadline"), "Invalid deadline_at must fail closed");
+});
+
+test("AICIC category whitelist rejects non-official categories and enforces declared word count minimums and maximums", () => {
+  const portalTypes = loadTs("lib/portal-types.ts");
+  const { getCategoryWordCountLimit, computeWordCount } = portalTypes;
+
+  function validateAicicCategoryAndWordCount(category, wordCount, abstract) {
+    const norm = (category || "").trim().toLowerCase();
+    const isExtended = norm.includes("extended");
+    const isShort = norm.includes("short");
+    const isFull = norm.includes("full");
+
+    if (!isExtended && !isShort && !isFull) {
+      return { ok: false, error: `Unrecognised manuscript category for AICIC: "${category}". Official categories are: Full paper, Short paper, Extended abstract.` };
+    }
+
+    const limits = getCategoryWordCountLimit("AICIC", category);
+    if (limits.min && wordCount < limits.min) {
+      return { ok: false, error: `Declared word count (${wordCount}) is below the official minimum limit for ${category} (${limits.label}; source: ${limits.source}).` };
+    }
+    if (limits.max && wordCount > limits.max) {
+      return { ok: false, error: `Declared word count (${wordCount}) exceeds the official maximum limit for ${category} (${limits.label}; source: ${limits.source}).` };
+    }
+
+    const abstractWords = computeWordCount(abstract);
+    if (isExtended && abstractWords > 1500) {
+      return { ok: false, error: `Extended abstract text (${abstractWords} words) exceeds the official 1,500 word limit.` };
+    }
+
+    return { ok: true };
+  }
+
+  // 1. Unknown category rejection
+  const badCat = validateAicicCategoryAndWordCount("Poster presentation", 1200, "abstract words here");
+  assert.equal(badCat.ok, false);
+  assert.ok(badCat.error.includes("Unrecognised manuscript category for AICIC"));
+
+  // 2. Minimum declared word count enforcement
+  const shortTooShort = validateAicicCategoryAndWordCount("Short paper", 1500, "sample abstract");
+  assert.equal(shortTooShort.ok, false);
+  assert.ok(shortTooShort.error.includes("below the official minimum limit"));
+
+  const fullTooShort = validateAicicCategoryAndWordCount("Full paper", 3500, "sample abstract");
+  assert.equal(fullTooShort.ok, false);
+  assert.ok(fullTooShort.error.includes("below the official minimum limit"));
+
+  const extTooShort = validateAicicCategoryAndWordCount("Extended abstract", 600, "sample abstract");
+  assert.equal(extTooShort.ok, false);
+  assert.ok(extTooShort.error.includes("below the official minimum limit"));
+
+  // 3. Maximum declared word count enforcement
+  const shortTooLong = validateAicicCategoryAndWordCount("Short paper", 4500, "sample abstract");
+  assert.equal(shortTooLong.ok, false);
+  assert.ok(shortTooLong.error.includes("exceeds the official maximum limit"));
+
+  const fullTooLong = validateAicicCategoryAndWordCount("Full paper", 8500, "sample abstract");
+  assert.equal(fullTooLong.ok, false);
+  assert.ok(fullTooLong.error.includes("exceeds the official maximum limit"));
+
+  // 4. Valid official submissions
+  const validExt = validateAicicCategoryAndWordCount("Extended abstract", 1200, "sample abstract with sufficient text");
+  assert.equal(validExt.ok, true);
+
+  const validShort = validateAicicCategoryAndWordCount("Short paper", 3000, "sample abstract with sufficient text");
+  assert.equal(validShort.ok, true);
+
+  const validFull = validateAicicCategoryAndWordCount("Full paper", 6500, "sample abstract with sufficient text");
+  assert.equal(validFull.ok, true);
+});
+
+test("Scopus metrics test data isolation strictly filters reviews, assignments, production records, appeals, and similarity flags", () => {
+  const portalTypes = loadTs("lib/portal-types.ts");
+  const { isTestSubmission } = portalTypes;
+
+  const sampleSubmissions = [
+    { id: "sub-1", reference: "AJIC-2026-0001", title: "Media Studies in West Africa" },
+    { id: "sub-2", reference: "AICIC27-0001", title: "Federated Learning at Edge" },
+    { id: "sub-test-1", reference: "TEST-001", title: "Automated Sandbox Test Submission" },
+    { id: "sub-test-2", reference: "AICIC27-9999", title: "[TEST] Concurrency verification run" },
+  ];
+
+  const subMap = new Map(sampleSubmissions.map((s) => [s.id, s]));
+
+  // Mock related entities
+  const reviews = [
+    { id: "rev-1", submission_id: "sub-1" },
+    { id: "rev-2", submission_id: "sub-2" },
+    { id: "rev-3", submission_id: "sub-test-1" },
+  ];
+
+  const assignments = [
+    { id: "asg-1", submission_id: "sub-1", response: "Accepted" },
+    { id: "asg-2", submission_id: "sub-2", response: "Invited" },
+    { id: "asg-3", submission_id: "sub-test-2", response: "Accepted" },
+  ];
+
+  const similarityFlags = [
+    { id: "flag-1", submission_id: "sub-1", status: "Cleared" },
+    { id: "flag-2", submission_id: "sub-test-1", status: "Pending review" },
+  ];
+
+  const productionRecords = [
+    { submission_id: "sub-1", stage: "Published" },
+    { submission_id: "sub-test-1", stage: "Published" },
+  ];
+
+  // Filtering reviews
+  const cleanReviews = reviews.filter((r) => {
+    const s = subMap.get(r.submission_id);
+    return s && !isTestSubmission(s.reference, s.title);
+  });
+  assert.equal(cleanReviews.length, 2, "Test reviews must be excluded");
+
+  // Filtering assignments
+  const cleanAssignments = assignments.filter((a) => {
+    const s = subMap.get(a.submission_id);
+    return s && !isTestSubmission(s.reference, s.title);
+  });
+  assert.equal(cleanAssignments.length, 2, "Test assignments must be excluded");
+
+  // Filtering similarity flags
+  const cleanFlags = similarityFlags.filter((f) => {
+    const s = subMap.get(f.submission_id);
+    return s && !isTestSubmission(s.reference, s.title);
+  });
+  assert.equal(cleanFlags.length, 1, "Test similarity flags must be excluded");
+
+  // Filtering production records
+  const cleanProd = productionRecords.filter((p) => {
+    const s = subMap.get(p.submission_id);
+    return s && !isTestSubmission(s.reference, s.title);
+  });
+  assert.equal(cleanProd.length, 1, "Test published production records must be excluded");
+});
+
+

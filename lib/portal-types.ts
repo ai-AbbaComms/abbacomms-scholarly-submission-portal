@@ -289,12 +289,18 @@ export function getCategoryWordCountLimit(programme: ProgrammeCode, category: st
   if (programme === "AICIC") {
     // Official source: AICIC 2027 Call for Papers & A12 Verified Specification
     if (norm.includes("extended")) {
-      return { min: 800, max: 1500, label: "Extended abstract: max 1,500 words", source: "AICIC 2027 Call for Papers" };
+      return { min: 800, max: 1500, label: "Extended abstract: 800–1,500 words", source: "AICIC 2027 Call for Papers" };
     }
     if (norm.includes("short")) {
-      return { min: 2000, max: 4000, label: "Short paper: max 4,000 words", source: "AICIC 2027 Call for Papers" };
+      return { min: 2000, max: 4000, label: "Short paper: 2,000–4,000 words", source: "AICIC 2027 Call for Papers" };
     }
-    return { min: 4000, max: 8000, label: "Full paper: max 8,000 words", source: "AICIC 2027 Call for Papers" };
+    if (norm.includes("full")) {
+      return { min: 4000, max: 8000, label: "Full paper: 4,000–8,000 words", source: "AICIC 2027 Call for Papers" };
+    }
+    return {
+      label: "Unrecognised AICIC category",
+      source: "AICIC 2027 Call for Papers",
+    };
   } else {
     // Official source: AJIC Author Guidelines (abbacomms.com/ajic/guidelines/) — unverified hard limits dropped
     return {
