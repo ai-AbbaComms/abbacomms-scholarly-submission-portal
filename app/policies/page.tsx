@@ -15,7 +15,7 @@ const POLICIES = [
     id: "editorial-independence",
     num: "02",
     title: "Editorial Independence",
-    body: "Academic decisions for AICIC 2027 rest solely with the Scientific & Technical Committee, and editorial decisions for AJIC rest solely with the AJIC Editorial Board. Sponsorship, commercial partnerships, and administrative operations have zero influence on reviewer selection, recommendations, or publication decisions. AICIC conference acceptance never automatically guarantees AJIC journal publication or indexing.",
+    body: "Academic decisions for AICIC 2027 rest solely with the Scientific & Technical Committee, and editorial decisions for AJIC (peer-reviewed, open-access; Print ISSN 3115-6274, Online ISSN 3115-6282; published twice annually in an April Issue and an October Issue) rest solely with the AJIC Editorial Board. Sponsorship, commercial partnerships, and administrative operations have zero influence on reviewer selection, recommendations, or publication decisions. AICIC conference acceptance never automatically guarantees AJIC journal publication or indexing. No DOIs are assigned currently, and indexing is not guaranteed.",
   },
   {
     id: "publication-ethics",
@@ -57,13 +57,13 @@ const POLICIES = [
     id: "charges-waivers",
     num: "09",
     title: "Publication Charges & Waivers",
-    body: "Any applicable AICIC 2027 registration/proceedings fees or AJIC publication charges are transparently displayed prior to payment and collected securely via Paystack. Academic evaluation is strictly independent of ability to pay; authors facing institutional or financial hardship may apply for an authorized fee waiver reviewed by Programme Administration.",
+    body: "For AJIC, an Article Processing Charge (APC) of USD 150 is payable after acceptance only — there is no submission fee. Authors requesting a fee waiver must submit their waiver request before submitting their manuscript. Editorial and peer-review decisions are strictly independent of payment or ability to pay. For AICIC 2027, registration fees will be announced. Applicable payments are processed securely via Paystack.",
   },
   {
     id: "copyright-licensing",
     num: "10",
     title: "Copyright & Licensing",
-    body: "Authors retain moral rights to their scholarship and must confirm that all figures, tables, and third-party materials carry proper permissions. Publication licensing terms, repository archiving rights, and proceedings vs. journal copyright separation are confirmed prior to final camera-ready release.",
+    body: "AJIC is an open-access journal published under the Creative Commons Attribution 4.0 International Licence (CC BY 4.0), and authors retain copyright to their published articles. Authors must confirm that all figures, tables, and third-party materials carry proper permissions. AICIC conference proceedings licensing remains separate from AJIC's CC BY 4.0 journal licence and is confirmed prior to camera-ready proceedings release.",
   },
 ] as const;
 
@@ -81,7 +81,7 @@ export default async function PoliciesPage() {
     <>
       <Header initialUserEmail={userEmail} />
       <main className="section policies-page">
-        <Link className="back-link" href="/">← Back to AbbaComms Scholarly Portal</Link>
+        <Link className="back-link" href="/">← Back to AbbaComms Scholarly Portal (ASP)</Link>
         <div className="overline">GOVERNANCE &amp; TRANSPARENCY</div>
         <h1>Publication Ethics &amp; Policies</h1>
         <p className="lead">
@@ -115,7 +115,7 @@ export default async function PoliciesPage() {
           </div>
           <div className="form-actions">
             <Link href="/aicic" className="button outline">AICIC 2027 Guidelines</Link>
-            <Link href="/ajic" className="button outline">AJIC Author Guidelines</Link>
+            <a href="https://abbacomms.com/ajic/guidelines/" target="_blank" rel="noreferrer" className="button outline">Official AJIC Guidelines ↗</a>
             <Link href="/workspace/author?section=new" className="button primary">Start Submission →</Link>
           </div>
         </section>

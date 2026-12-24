@@ -139,7 +139,7 @@ export function AppShell({
         <div className="app-brand">
           <Link href={`/workspace/${selectedRole}`} className="app-brand-link" onClick={() => setMobileOpen(false)}>
             <img src="/abbacomms.jpeg" alt="AbbaComms" />
-            <span className="app-brand-sub">Scholarly Portal</span>
+            <span className="app-brand-sub">Scholarly Portal (ASP)</span>
           </Link>
           <button
             type="button"

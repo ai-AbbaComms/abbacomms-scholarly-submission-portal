@@ -17,10 +17,12 @@ const AICIC_SCHEDULE = [
 ];
 
 const AJIC_SCHEDULE = [
+  { label: "Publication schedule", date: "Twice annually · April Issue & October Issue" },
   { label: "Manuscript intake", date: "Open year-round (rolling)" },
-  { label: "Spring issue publication", date: "April (Annual)" },
-  { label: "Autumn issue publication", date: "October (Annual)" },
-  { label: "Peer-review model", date: "Double-anonymous (2+ reviewers)" },
+  { label: "Print & Online ISSN", date: "Print 3115-6274 · Online 3115-6282" },
+  { label: "Open access & licence", date: "Peer-reviewed open-access · CC BY 4.0 (authors retain copyright)" },
+  { label: "Article Processing Charge", date: "USD 150 after acceptance only · Request waivers before submitting" },
+  { label: "Identifiers & indexing", date: "No DOIs assigned currently · Indexing is not guaranteed" },
 ];
 
 const PROGRAMME_CONTENT = {
@@ -51,27 +53,29 @@ const PROGRAMME_CONTENT = {
   },
   ajic: {
     code: "AJIC" as ProgrammeCode,
-    label: "Journal pathway · Year-Round Intake",
+    label: "Peer-Reviewed Open-Access Journal · April Issue & October Issue",
     logoSrc: "/ajic-logo-white.png",
     logoAlt: "AJIC — AbbaComms Journal of Innovation & Communication",
     title: "AbbaComms Journal of Innovation & Communication (AJIC)",
     subtitle: "Independent journal manuscript submission & double-anonymous review",
     description:
-      "Submit original scholarship to AJIC throughout the year. Manuscripts are screened for scope and originality by the Editorial Board and evaluated via double-anonymous peer review ahead of our April and October issues.",
+      "AJIC is a peer-reviewed, open-access journal (Print ISSN 3115-6274 · Online ISSN 3115-6282) published twice annually in an April Issue and an October Issue. Articles are published under CC BY 4.0 with authors retaining copyright. An APC of USD 150 applies after acceptance only, and waiver requests must be submitted before submitting a manuscript. No DOIs are assigned currently, and indexing is not guaranteed.",
     steps: [
-      "Review the official AJIC author guidelines and Publication Ethics & Transparency policies.",
-      "Select your AJIC subject area and article category (Research article, Review paper, Case study, or Policy brief).",
+      "Review the official AJIC author guidelines (abbacomms.com/ajic/guidelines/) and Publication Ethics & Policies. Submit any fee waiver request before submitting your manuscript.",
+      "Select one of the seven official AJIC focus areas (with Education and Sustainability welcomed as cross-cutting themes) and your article category.",
       "Upload an anonymized manuscript (PDF, DOC, or DOCX up to 25 MB) with full originality, related-work, and funding declarations.",
-      "Track editorial screening, independent peer review, revision rounds, proof approval, and publication in your workspace.",
+      "Track editorial screening, independent double-anonymous peer review, revision rounds, proof approval, and April Issue or October Issue publication in your workspace.",
     ],
     externalUrl: "https://abbacomms.com/ajic/guidelines/",
     externalLabel: "Official AJIC author guidelines",
     fallbackTracks: [
-      "Artificial Intelligence & Society",
-      "Digital Inclusion & Transformation",
-      "Media Integrity & Journalism",
-      "Responsible Innovation",
-      "Strategic Communication & Policy",
+      "Strategic Communication",
+      "AI and Society",
+      "Digital Inclusion",
+      "Innovation for Development",
+      "Media and Storytelling",
+      "Policy, Governance and Impact",
+      "Emerging Technologies",
     ],
     fallbackCategories: ["Research article (5,000–8,000 words)", "Review paper (6,000–9,000 words)", "Case study (3,500–5,500 words)", "Policy brief (2,000–3,500 words)"],
   },
@@ -97,7 +101,9 @@ export default async function ProgrammePage({ params }: { params: Promise<{ prog
     // Fallback to static defaults
   }
 
-  const tracks = info?.tracks?.length ? info.tracks.map((t) => t.name) : [...item.fallbackTracks];
+  const tracks = item.code === "AJIC"
+    ? [...item.fallbackTracks]
+    : (info?.tracks?.length ? info.tracks.map((t) => t.name) : [...item.fallbackTracks]);
   const categories = info?.categories?.length ? info.categories : [...item.fallbackCategories];
   const policy = info?.review_policy;
   const schedule = item.code === "AICIC" ? AICIC_SCHEDULE : AJIC_SCHEDULE;
@@ -138,7 +144,7 @@ export default async function ProgrammePage({ params }: { params: Promise<{ prog
         />
 
         <section className="programme-panel" style={{ maxWidth: "100%" }}>
-          <h2>{item.code === "AICIC" ? "Approved AICIC 2027 Schedule" : "AJIC Publication Schedule"}</h2>
+          <h2>{item.code === "AICIC" ? "Approved AICIC 2027 Schedule" : "Official AJIC Publication Facts & Schedule"}</h2>
           <div className="schedule-grid">
             {schedule.map((milestone) => (
               <div className="schedule-item" key={milestone.label}>
@@ -151,10 +157,15 @@ export default async function ProgrammePage({ params }: { params: Promise<{ prog
 
         <div className="programme-grid">
           <section className="programme-panel">
-            <h2>{item.code === "AICIC" ? "Official Academic Tracks" : "Journal Focus Areas"}</h2>
+            <h2>{item.code === "AICIC" ? "Official Academic Tracks" : "Official Focus Areas (7)"}</h2>
             <ul className="programme-tag-list">
               {tracks.map((t) => <li key={t}>{t}</li>)}
             </ul>
+            {item.code === "AJIC" && (
+              <p className="note" style={{ marginTop: 12 }}>
+                <strong>Cross-cutting themes:</strong> Education and Sustainability are welcomed across all seven AJIC focus areas.
+              </p>
+            )}
             <h3>Accepted Categories</h3>
             <div className="programme-pill-row">
               {categories.map((c) => <span className="badge" key={c}>{c}</span>)}
@@ -164,11 +175,19 @@ export default async function ProgrammePage({ params }: { params: Promise<{ prog
           <section className="programme-panel">
             <h2>Peer Review &amp; Integrity Standards</h2>
             <dl className="policy-dl">
-              <div><dt>Review model</dt><dd>{policy?.anonymity || "Double anonymous"}</dd></div>
+              <div><dt>Review model</dt><dd>{policy?.anonymity || "Double-anonymous"}</dd></div>
               <div><dt>Independent reviews</dt><dd>At least {policy?.target || 2} per manuscript (+ 3rd review when assessments disagree)</dd></div>
               <div><dt>Originality check</dt><dd>Mandatory cross-programme duplicate &amp; overlap screening</dd></div>
               <div><dt>Evaluation criteria</dt><dd>{(policy?.criteria?.length ? policy.criteria : ["Originality", "Relevance", "Methodology", "Clarity", "Contribution"]).join(" · ")}</dd></div>
               <div><dt>Accepted formats</dt><dd>PDF, DOC, DOCX (max 25 MB, magic-byte &amp; SHA-256 verified)</dd></div>
+              {item.code === "AJIC" && (
+                <>
+                  <div><dt>ISSNs</dt><dd>Print ISSN 3115-6274 · Online ISSN 3115-6282</dd></div>
+                  <div><dt>Access &amp; copyright</dt><dd>Peer-reviewed open-access · CC BY 4.0 (authors retain copyright)</dd></div>
+                  <div><dt>APC &amp; waivers</dt><dd>USD 150 payable after acceptance only; request waivers before submitting</dd></div>
+                  <div><dt>DOIs &amp; indexing</dt><dd>No DOIs are assigned currently; indexing is not guaranteed</dd></div>
+                </>
+              )}
             </dl>
           </section>
         </div>
