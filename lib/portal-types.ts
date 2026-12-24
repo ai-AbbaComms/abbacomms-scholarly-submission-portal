@@ -1,5 +1,25 @@
 export type ProgrammeCode = "AICIC" | "AJIC";
 export type PortalRole = "author" | "reviewer" | "chair" | "editor" | "committee" | "production" | "admin";
+
+export const OFFICIAL_AICIC_TRACKS = [
+  "Innovation, Technology & Society",
+  "Strategic Communication & Policy",
+  "Digital Inclusion & Emerging Technologies",
+  "AI, Sustainability, Education & Global Development",
+] as const;
+
+export const OFFICIAL_AJIC_SECTIONS = [
+  "Strategic Communication",
+  "AI and Society",
+  "Digital Inclusion",
+  "Innovation for Development",
+  "Media and Storytelling",
+  "Policy, Governance and Impact",
+  "Emerging Technologies",
+] as const;
+
+export type OfficialAicicTrack = typeof OFFICIAL_AICIC_TRACKS[number];
+export type OfficialAjicSection = typeof OFFICIAL_AJIC_SECTIONS[number];
 export type SubmissionStage =
   | "Screening"
   | "Corrections requested"

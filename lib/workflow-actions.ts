@@ -382,11 +382,21 @@ export async function grantRoleAction(input: {
   trackId?: string | null;
 }): Promise<ActionResult> {
   const supabase = await createClient();
+  let resolvedTrackId = input.role === "chair" || input.role === "editor" ? input.trackId || null : null;
+  if (resolvedTrackId && !/^[0-9a-f-]{36}$/i.test(resolvedTrackId)) {
+    const { data: matchedTrack } = await supabase
+      .from("tracks")
+      .select("id")
+      .eq("programme_code", input.programme)
+      .eq("name", resolvedTrackId)
+      .maybeSingle();
+    resolvedTrackId = matchedTrack?.id || null;
+  }
   const { error } = await supabase.rpc("grant_programme_role", {
     p_target_user_id: input.targetUserId,
     p_programme: input.programme,
     p_role: input.role,
-    p_track_id: input.role === "chair" || input.role === "editor" ? input.trackId || null : null,
+    p_track_id: resolvedTrackId,
   });
   if (error) return { ok: false, error: error.message };
   revalidatePortal();
@@ -419,6 +429,17 @@ export async function inviteUserByEmailAction(input: {
     return { ok: false, error: "Please enter a valid email address." };
   }
 
+  let resolvedTrackId = input.role === "chair" || input.role === "editor" ? input.trackId || null : null;
+  if (resolvedTrackId && !/^[0-9a-f-]{36}$/i.test(resolvedTrackId)) {
+    const { data: matchedTrack } = await supabase
+      .from("tracks")
+      .select("id")
+      .eq("programme_code", input.programme)
+      .eq("name", resolvedTrackId)
+      .maybeSingle();
+    resolvedTrackId = matchedTrack?.id || null;
+  }
+
   const { data: profile } = await supabase
     .from("profiles")
     .select("user_id, display_name")
@@ -430,7 +451,7 @@ export async function inviteUserByEmailAction(input: {
       p_target_user_id: profile.user_id,
       p_programme: input.programme,
       p_role: input.role,
-      p_track_id: input.role === "chair" || input.role === "editor" ? input.trackId || null : null,
+      p_track_id: resolvedTrackId,
     });
     if (error) return { ok: false, error: error.message };
   }

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Header, Footer } from "../chrome";
 import { createClient } from "../../lib/supabase/server";
 import { DeadlineDisplay } from "../components/DeadlineDisplay";
-import { formatWatDateTime, type ProgrammeCode, type PublicProgrammeInfo } from "../../lib/portal-types";
+import { formatWatDateTime, OFFICIAL_AICIC_TRACKS, OFFICIAL_AJIC_SECTIONS, type ProgrammeCode, type PublicProgrammeInfo } from "../../lib/portal-types";
 
 export const dynamic = "force-dynamic";
 
@@ -43,12 +43,7 @@ const PROGRAMME_CONTENT = {
     ],
     externalUrl: "https://abbacomms.com/aicic2027/",
     externalLabel: "Official AICIC 2027 website",
-    fallbackTracks: [
-      "Innovation, Technology & Society",
-      "Strategic Communication & Policy",
-      "Digital Inclusion & Emerging Technologies",
-      "AI, Sustainability, Education & Global Development",
-    ],
+    fallbackTracks: [...OFFICIAL_AICIC_TRACKS],
     fallbackCategories: ["Full paper (4,000–6,000 words)", "Short paper (2,000–3,500 words)", "Extended abstract (800–1,500 words)"],
   },
   ajic: {
@@ -68,15 +63,7 @@ const PROGRAMME_CONTENT = {
     ],
     externalUrl: "https://abbacomms.com/ajic/guidelines/",
     externalLabel: "Official AJIC author guidelines",
-    fallbackTracks: [
-      "Strategic Communication",
-      "AI and Society",
-      "Digital Inclusion",
-      "Innovation for Development",
-      "Media and Storytelling",
-      "Policy, Governance and Impact",
-      "Emerging Technologies",
-    ],
+    fallbackTracks: [...OFFICIAL_AJIC_SECTIONS],
     fallbackCategories: ["Research article (5,000–8,000 words)", "Review paper (6,000–9,000 words)", "Case study (3,500–5,500 words)", "Policy brief (2,000–3,500 words)"],
   },
 } as const;

@@ -9,13 +9,15 @@ import { LiveSubmissionsTable, type TableSubmissionItem } from "../LiveSubmissio
 import { LiveAdminPanel, type AdminSupportTicket } from "../LiveAdminPanel";
 import { ScopusReadinessPanel, type ScopusMetrics } from "../ScopusReadinessPanel";
 import { AppealsPanel, type EditorialAppealRow } from "../AppealsPanel";
-import type {
-  PortalRole,
-  PortalUserRecord,
-  ProgrammeCode,
-  PublicProgrammeInfo,
-  ReviewerCoiPreview,
-  ReviewPolicyConfig,
+import {
+  OFFICIAL_AICIC_TRACKS,
+  OFFICIAL_AJIC_SECTIONS,
+  type PortalRole,
+  type PortalUserRecord,
+  type ProgrammeCode,
+  type PublicProgrammeInfo,
+  type ReviewerCoiPreview,
+  type ReviewPolicyConfig,
 } from "../../../lib/portal-types";
 
 export const dynamic = "force-dynamic";
@@ -35,7 +37,7 @@ const FALLBACK_PROGRAMMES: Record<ProgrammeCode, PublicProgrammeInfo> = {
       anonymity: "Double-anonymous",
       criteria: ["Originality", "Relevance", "Methodology", "Clarity", "Contribution"],
     },
-    tracks: [],
+    tracks: OFFICIAL_AICIC_TRACKS.map((name, i) => ({ id: `aicic-track-${i + 1}`, name })),
   },
   AJIC: {
     code: "AJIC",
@@ -49,7 +51,7 @@ const FALLBACK_PROGRAMMES: Record<ProgrammeCode, PublicProgrammeInfo> = {
       anonymity: "Double-anonymous",
       criteria: ["Originality", "Relevance", "Methodology", "Clarity", "Contribution"],
     },
-    tracks: [],
+    tracks: OFFICIAL_AJIC_SECTIONS.map((name, i) => ({ id: `ajic-section-${i + 1}`, name })),
   },
 };
 
@@ -151,13 +153,51 @@ export default async function WorkspacePage({
   const tracksWithOrderRes = await supabase
     .from("tracks")
     .select("id, programme_code, name, active, display_order")
-    .order("name");
+    .order("display_order", { ascending: true })
+    .order("name", { ascending: true });
   if (!tracksWithOrderRes.error && Array.isArray(tracksWithOrderRes.data)) {
     allTracks = tracksWithOrderRes.data as typeof allTracks;
   } else {
     const fallbackRes = await supabase.from("tracks").select("id, programme_code, name, active").order("name");
     allTracks = (fallbackRes.data as typeof allTracks) || [];
   }
+
+  // Enforce A8 single source of truth:
+  // Non-official tracks are treated as paused legacy (never active in submission or assignment selectors)
+  const officialAicicSet = new Set<string>(OFFICIAL_AICIC_TRACKS);
+  const officialAjicSet = new Set<string>(OFFICIAL_AJIC_SECTIONS);
+  allTracks = allTracks.map((t) => {
+    const isOfficial =
+      t.programme_code === "AICIC" ? officialAicicSet.has(t.name) : officialAjicSet.has(t.name);
+    return isOfficial ? t : { ...t, active: false };
+  });
+
+  // Ensure all official tracks exist in allTracks (using DB IDs when available, synthetic fallbacks when not)
+  for (let i = 0; i < OFFICIAL_AICIC_TRACKS.length; i++) {
+    const name = OFFICIAL_AICIC_TRACKS[i];
+    if (!allTracks.some((t) => t.programme_code === "AICIC" && t.name === name)) {
+      allTracks.push({
+        id: `aicic-track-${i + 1}`,
+        programme_code: "AICIC",
+        name,
+        active: true,
+        display_order: i + 1,
+      });
+    }
+  }
+  for (let i = 0; i < OFFICIAL_AJIC_SECTIONS.length; i++) {
+    const name = OFFICIAL_AJIC_SECTIONS[i];
+    if (!allTracks.some((t) => t.programme_code === "AJIC" && t.name === name)) {
+      allTracks.push({
+        id: `ajic-section-${i + 1}`,
+        programme_code: "AJIC",
+        name,
+        active: true,
+        display_order: i + 1,
+      });
+    }
+  }
+
   const trackMap = new Map<string, string>((allTracks || []).map((t) => [t.id, t.name]));
 
   let submissions: TableSubmissionItem[] = [];

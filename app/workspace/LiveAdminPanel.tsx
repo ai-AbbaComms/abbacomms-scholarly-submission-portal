@@ -16,6 +16,8 @@ import {
 } from "../../lib/workflow-actions";
 import {
   formatWatDateTime,
+  OFFICIAL_AICIC_TRACKS,
+  OFFICIAL_AJIC_SECTIONS,
   stageTone,
   type PortalRole,
   type PortalUserRecord,
@@ -540,11 +542,11 @@ export function LiveAdminPanel({
                 <label className="form-field">
                   <span>Assigned AICIC track</span>
                   <select value={grantTrackId} onChange={(e) => setGrantTrackId(e.target.value)} required>
-                    {tracks
-                      .filter((t) => t.programme_code === "AICIC" && t.active)
-                      .map((t) => (
-                        <option key={t.id} value={t.id}>{t.name}</option>
-                      ))}
+                    {OFFICIAL_AICIC_TRACKS.map((trackName) => {
+                      const match = tracks.find((t) => t.programme_code === "AICIC" && t.name === trackName);
+                      const optVal = match?.id || trackName;
+                      return <option key={optVal} value={optVal}>{trackName}</option>;
+                    })}
                   </select>
                 </label>
               )}
@@ -555,11 +557,11 @@ export function LiveAdminPanel({
                   <span>Assigned AJIC section / subject area</span>
                   <select value={grantTrackId} onChange={(e) => setGrantTrackId(e.target.value)} required>
                     <option value="">All sections / General Editor</option>
-                    {tracks
-                      .filter((t) => t.programme_code === "AJIC" && t.active)
-                      .map((t) => (
-                        <option key={t.id} value={t.id}>{t.name}</option>
-                      ))}
+                    {OFFICIAL_AJIC_SECTIONS.map((sectionName) => {
+                      const match = tracks.find((t) => t.programme_code === "AJIC" && t.name === sectionName);
+                      const optVal = match?.id || sectionName;
+                      return <option key={optVal} value={optVal}>{sectionName}</option>;
+                    })}
                   </select>
                 </label>
               )}
@@ -634,11 +636,11 @@ export function LiveAdminPanel({
                   <span>{inviteRole === "chair" ? "Assigned AICIC track" : "Assigned AJIC section (optional)"}</span>
                   <select value={inviteTrackId} onChange={(e) => setInviteTrackId(e.target.value)}>
                     {inviteRole === "editor" && <option value="">All sections / General Editor</option>}
-                    {tracks
-                      .filter((t) => t.programme_code === inviteProg && t.active)
-                      .map((t) => (
-                        <option key={t.id} value={t.id}>{t.name}</option>
-                      ))}
+                    {(inviteProg === "AICIC" ? OFFICIAL_AICIC_TRACKS : OFFICIAL_AJIC_SECTIONS).map((item) => {
+                      const match = tracks.find((t) => t.programme_code === inviteProg && t.name === item);
+                      const optVal = match?.id || item;
+                      return <option key={optVal} value={optVal}>{item}</option>;
+                    })}
                   </select>
                 </label>
               )}

@@ -1,3 +1,5 @@
+import { OFFICIAL_AICIC_TRACKS, OFFICIAL_AJIC_SECTIONS } from "./portal-types";
+
 export type Programme = "AICIC" | "AJIC";
 export type Role = "author" | "reviewer" | "chair" | "editor" | "admin";
 export type Stage = "Screening" | "Corrections requested" | "In review" | "Recommendation" | "Decision recorded" | "Revision requested" | "Accepted" | "Rejected" | "Final files received";
@@ -34,8 +36,8 @@ export function initialData(): WorkspaceData {
  return {
   seedRevision:4,
   programmeOptions:{
-   AICIC:{topics:["Digital Inclusion","Innovation for Development"],categories:["Full paper","Short paper"]},
-   AJIC:{topics:["Strategic Communication","AI and Society"],categories:["Research article","Review paper","Case study","Policy brief"]}
+   AICIC:{topics:[...OFFICIAL_AICIC_TRACKS],categories:["Full paper","Short paper","Extended abstract"]},
+   AJIC:{topics:[...OFFICIAL_AJIC_SECTIONS],categories:["Research article","Review paper","Case study","Policy brief"]}
   },
   deadlineTimes:{AICIC:"17:00",AJIC:"17:00"},adminEvents:[],
   templates:{AICIC:"Your AICIC decision is available in your workspace.",AJIC:"Your AJIC editorial decision is available in your workspace."},
@@ -56,7 +58,7 @@ export function initialData(): WorkspaceData {
    ,...editorialExamples()
   ],
   people:[{id:"reviewer-a",name:"Reviewer A",role:"reviewer"},{id:"reviewer-b",name:"Reviewer B",role:"reviewer"},{id:"reviewer-c",name:"Reviewer C",role:"reviewer"},{id:"chair",name:"Track Chair",role:"chair"},{id:"editor",name:"Journal Editor",role:"editor"}],
-  tracks:["Digital Inclusion","Innovation for Development","Strategic Communication","AI and Society"],
+  tracks:[...OFFICIAL_AICIC_TRACKS, ...OFFICIAL_AJIC_SECTIONS],
   deadlines:{AICIC:"2027-06-18",AJIC:"2027-06-30"},activity:["Sample workspace initialized"]
  };
 }

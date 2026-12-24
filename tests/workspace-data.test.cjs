@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const path = require("node:path");
 function loadTs(filepath) {
   const source = fs.readFileSync(filepath, "utf8");
   let compiled;
@@ -10,13 +11,17 @@ function loadTs(filepath) {
   } catch {
     const { stripTypeScriptTypes } = require("node:module");
     let code = stripTypeScriptTypes(source);
+    code = code.replace(/import\s*\{([^}]+)\}\s*from\s*["'](\.[^"']+)["'];?/g, (m, specifiers, rel) => {
+      const target = path.resolve(path.dirname(filepath), rel.endsWith(".ts") ? rel : rel + ".ts");
+      return `const { ${specifiers} } = loadTs(${JSON.stringify(target)});`;
+    });
     const names = [];
     code = code.replace(/export\s+function\s+([a-zA-Z0-9_$]+)/g, (m, name) => { names.push(name); return "function " + name; });
     code = code.replace(/export\s+const\s+([a-zA-Z0-9_$]+)/g, (m, name) => { names.push(name); return "const " + name; });
     compiled = code + "\n" + names.map(n => "exports." + n + " = " + n + ";").join("\n");
   }
   const exportsObject = {};
-  new Function("exports", compiled)(exportsObject);
+  new Function("exports", "loadTs", compiled)(exportsObject, loadTs);
   return exportsObject;
 }
 
@@ -354,5 +359,54 @@ test("track sorting orders active before paused, then by programme, display_orde
   );
   assert.deepEqual(sorted.map((t) => t.id), ["t2", "t1", "t4", "t3"]);
 });
+
+test("OFFICIAL_AJIC_SECTIONS contains exactly the official 7 focus areas and excludes legacy lists", () => {
+  const portalTypes = loadTs("lib/portal-types.ts");
+  const { OFFICIAL_AJIC_SECTIONS, OFFICIAL_AICIC_TRACKS } = portalTypes;
+
+  const expectedAjic = [
+    "Strategic Communication",
+    "AI and Society",
+    "Digital Inclusion",
+    "Innovation for Development",
+    "Media and Storytelling",
+    "Policy, Governance and Impact",
+    "Emerging Technologies",
+  ];
+  assert.equal(OFFICIAL_AJIC_SECTIONS.length, 7);
+  assert.deepEqual([...OFFICIAL_AJIC_SECTIONS], expectedAjic);
+
+  // Must NOT include legacy/style sections
+  const legacySections = [
+    "Business/Economics",
+    "Education",
+    "Health",
+    "Law/Governance",
+    "Media/Communication",
+    "Science/Technology",
+    "Sustainability",
+  ];
+  for (const legacy of legacySections) {
+    assert.equal(OFFICIAL_AJIC_SECTIONS.includes(legacy), false, `Legacy section ${legacy} must not be in OFFICIAL_AJIC_SECTIONS`);
+  }
+
+  // AICIC 4 official tracks
+  const expectedAicic = [
+    "Innovation, Technology & Society",
+    "Strategic Communication & Policy",
+    "Digital Inclusion & Emerging Technologies",
+    "AI, Sustainability, Education & Global Development",
+  ];
+  assert.equal(OFFICIAL_AICIC_TRACKS.length, 4);
+  assert.deepEqual([...OFFICIAL_AICIC_TRACKS], expectedAicic);
+
+  // initialData has exactly official 4 AICIC tracks and official 7 AJIC sections
+  const data = initialData();
+  assert.deepEqual(data.programmeOptions.AICIC.topics, expectedAicic);
+  assert.deepEqual(data.programmeOptions.AJIC.topics, expectedAjic);
+  assert.deepEqual(data.programmeOptions.AICIC.categories, ["Full paper", "Short paper", "Extended abstract"]);
+  assert.deepEqual(data.programmeOptions.AJIC.categories, ["Research article", "Review paper", "Case study", "Policy brief"]);
+});
+
 
 
