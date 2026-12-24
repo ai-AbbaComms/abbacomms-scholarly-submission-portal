@@ -107,8 +107,14 @@ export default async function ProgrammePage({ params }: { params: Promise<{ prog
       <Header initialUserEmail={userEmail} />
       <main className="section programme-page">
         <Link className="back-link" href="/">← All submission pathways</Link>
-        <div className="programme-logo-wrap">
-          <img className="programme-logo" src={item.logoSrc} alt={item.logoAlt} />
+        <div className="programme-logo-row">
+          <div className="programme-logo-wrap">
+            <img
+              className={`programme-logo${item.code === "AJIC" ? " ajic" : ""}`}
+              src={item.logoSrc}
+              alt={item.logoAlt}
+            />
+          </div>
         </div>
         <div className="overline">{item.label}</div>
         <h1>{item.title}</h1>

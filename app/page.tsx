@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Header, Footer } from "./chrome";
+import { HeroSubmitCta } from "./components/HeroSubmitCta";
 import { createClient } from "../lib/supabase/server";
 import { formatWatDateTime, type PublicProgrammeInfo } from "../lib/portal-types";
 
@@ -40,12 +41,7 @@ export default async function Home() {
               <div className="kicker"><span /> ABBACOMMS SCHOLARLY PORTAL</div>
               <h1>Research deserves<br className="desktop-break" /> a clear path.</h1>
               <p>Submit conference papers to AICIC 2027 or original manuscripts to AJIC, and follow every stage of independent peer review from one secure workspace.</p>
-              <div className="hero-cta-row">
-                <Link className="button primary" href={userEmail ? "/workspace/author?section=new" : "/auth/sign-up"}>
-                  {userEmail ? "Submit a manuscript" : "Create researcher account"} <span aria-hidden="true">→</span>
-                </Link>
-                <a className="button hero-secondary" href="#pathways">Explore pathways</a>
-              </div>
+              <HeroSubmitCta isSignedIn={Boolean(userEmail)} />
               <div className="hero-caption">
                 <span className="caption-line" /> AICIC 2027 Conference <b>·</b> AJIC Journal <b>·</b> Double-Anonymous Peer Review
               </div>
@@ -105,7 +101,7 @@ export default async function Home() {
               </div>
               <div className="path-art">
                 <img
-                  className="path-logo"
+                  className="path-logo ajic"
                   src="/ajic-logo-white.png"
                   alt="AJIC — AbbaComms Journal of Innovation & Communication"
                 />
