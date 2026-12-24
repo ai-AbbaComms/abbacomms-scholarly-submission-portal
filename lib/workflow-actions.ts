@@ -413,7 +413,7 @@ export async function toggleSuspendRoleAction(input: {
     p_suspend: input.suspend,
   });
   if (error) {
-    const { error: updateErr } = await supabase
+    const { error: updateErr } = await (supabase as any)
       .from("programme_roles")
       .update({ suspended_at: input.suspend ? new Date().toISOString() : null })
       .eq("id", input.roleId);

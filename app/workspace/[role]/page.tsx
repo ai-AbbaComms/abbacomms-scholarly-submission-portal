@@ -166,6 +166,8 @@ export default async function WorkspacePage({
   // Non-official tracks are treated as paused legacy (never active in submission or assignment selectors)
   const officialAicicSet = new Set<string>(OFFICIAL_AICIC_TRACKS);
   const officialAjicSet = new Set<string>(OFFICIAL_AJIC_SECTIONS);
+  const aicicOrderMap = new Map<string, number>(OFFICIAL_AICIC_TRACKS.map((name, i) => [name, (i + 1) * 10]));
+  const ajicOrderMap = new Map<string, number>(OFFICIAL_AJIC_SECTIONS.map((name, i) => [name, (i + 1) * 10]));
   allTracks = allTracks.map((t, idx) => {
     const isOfficial =
       t.programme_code === "AICIC" ? officialAicicSet.has(t.name) : officialAjicSet.has(t.name);
@@ -173,11 +175,11 @@ export default async function WorkspacePage({
     let order = t.display_order;
     if (order === undefined || order === null || order === 0) {
       if (t.programme_code === "AICIC") {
-        const i = OFFICIAL_AICIC_TRACKS.indexOf(t.name);
-        order = i >= 0 ? (i + 1) * 10 : 100 + idx;
+        const canonical = aicicOrderMap.get(t.name);
+        order = canonical !== undefined ? canonical : 100 + idx;
       } else {
-        const i = OFFICIAL_AJIC_SECTIONS.indexOf(t.name);
-        order = i >= 0 ? (i + 1) * 10 : 100 + idx;
+        const canonical = ajicOrderMap.get(t.name);
+        order = canonical !== undefined ? canonical : 100 + idx;
       }
     }
     return { ...t, active, display_order: order };
@@ -674,7 +676,7 @@ export default async function WorkspacePage({
         <LiveAdminPanel
           section={section as "people" | "tracks" | "settings" | "audit" | "support"}
           users={portalUsers}
-          tracks={(allTracks || []) as { id: string; programme_code: ProgrammeCode; name: string; active: boolean; display_order?: number }[]}
+          tracks={(allTracks || []) as any}
           settings={settingsRows}
           auditEvents={auditEvents}
           outbox={outboxRows}
