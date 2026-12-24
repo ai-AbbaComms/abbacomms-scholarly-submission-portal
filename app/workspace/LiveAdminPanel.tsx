@@ -583,7 +583,7 @@ export function LiveAdminPanel({
             <form className="portal-form" onSubmit={handleInviteUser}>
               <div className="form-grid-3">
                 <label className="form-field">
-                  <span>Researcher email *</span>
+                  <span>Researcher email <span className="req-star" aria-hidden="true">*</span><span className="sr-only"> (required)</span></span>
                   <input
                     type="email"
                     required

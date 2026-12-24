@@ -284,7 +284,7 @@ export function ReviewerReviewForm({
         </div>
 
         <label className="form-field" id="review-author-comments">
-          <span>Constructive comments for the author *</span>
+          <span>Constructive comments for the author <span className="req-star" aria-hidden="true">*</span><span className="sr-only"> (required)</span></span>
           <textarea
             required
             minLength={10}

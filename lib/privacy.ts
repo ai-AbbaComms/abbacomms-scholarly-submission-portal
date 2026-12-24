@@ -37,28 +37,109 @@ export function maskEmail(raw: string | null | undefined): string {
 }
 
 export function redactAuditFailure(raw: string | null | undefined): string {
-  const text = (raw || "").trim();
+  if (!raw) return "";
+  let text = String(raw).trim();
   if (!text) return "";
-  let readable = text;
+
+  // 1. Unwrap string quotes if wrapped as JSON string literal e.g. "\"{\\\"message\\\":...}\""
+  if ((text.startsWith('"') && text.endsWith('"')) || (text.startsWith("'") && text.endsWith("'"))) {
+    try {
+      const unquoted = JSON.parse(text);
+      if (typeof unquoted === "string") {
+        text = unquoted.trim();
+      }
+    } catch {
+      text = text.slice(1, -1).trim();
+    }
+  }
+
+  function extractMessage(val: unknown): string | null {
+    if (!val) return null;
+    if (typeof val === "string") return val.trim() || null;
+    if (typeof val !== "object") return String(val);
+
+    const rec = val as Record<string, unknown>;
+    // Check message first
+    if (typeof rec.message === "string" && rec.message.trim()) {
+      return rec.message.trim();
+    }
+    // Check error property (string or object)
+    if (rec.error) {
+      const nested = extractMessage(rec.error);
+      if (nested) return nested;
+    }
+    // Check other common error keys
+    if (typeof rec.description === "string" && rec.description.trim()) {
+      return rec.description.trim();
+    }
+    if (typeof rec.detail === "string" && rec.detail.trim()) {
+      return rec.detail.trim();
+    }
+    if (typeof rec.name === "string" && rec.name.trim() && rec.name !== "Error") {
+      return rec.name.trim();
+    }
+
+    // Try joining all string fields
+    const parts = Object.entries(rec)
+      .filter(([k]) => k !== "statusCode" && k !== "status")
+      .map(([, v]) => (typeof v === "string" ? v.trim() : typeof v === "object" ? extractMessage(v) : null))
+      .filter((v): v is string => Boolean(v && v.length > 0));
+
+    if (parts.length > 0) {
+      return parts.join(" · ");
+    }
+    return null;
+  }
+
+  // Check if text has HTTP status prefix (e.g. "HTTP 403: ...")
+  let httpPrefix = "";
+  const httpMatch = text.match(/^(HTTP\s+\d+:\s*)(.+)$/i);
+  let payloadToParse = text;
+  if (httpMatch) {
+    httpPrefix = httpMatch[1];
+    payloadToParse = httpMatch[2].trim();
+  }
+
+  let unwrapped: string | null = null;
+
+  // Try direct JSON.parse on payloadToParse
   try {
-    if (text.startsWith("{") && text.endsWith("}")) {
-      const parsed = JSON.parse(text);
-      if (typeof parsed === "object" && parsed !== null) {
-        readable =
-          parsed.message ||
-          parsed.error ||
-          parsed.description ||
-          parsed.name ||
-          Object.values(parsed)
-            .filter((v) => typeof v === "string")
-            .join(" · ") ||
-          text;
+    const parsed = JSON.parse(payloadToParse);
+    unwrapped = extractMessage(parsed);
+  } catch {
+    // Try to find JSON object substring within text: { ... }
+    const firstBrace = payloadToParse.indexOf("{");
+    const lastBrace = payloadToParse.lastIndexOf("}");
+    if (firstBrace !== -1 && lastBrace > firstBrace) {
+      try {
+        const sub = payloadToParse.slice(firstBrace, lastBrace + 1);
+        const parsed = JSON.parse(sub);
+        unwrapped = extractMessage(parsed);
+      } catch {
+        // Substring parse failed
       }
     }
-  } catch {
-    // Keep raw string if not valid JSON
+
+    // If still null, try regex-extracting message from truncated JSON (e.g. legacy 200-char slice)
+    if (!unwrapped) {
+      const msgMatch = payloadToParse.match(/"message"\s*:\s*"([^"\\]*(?:\\.[^"\\]*)*)"?/);
+      if (msgMatch && msgMatch[1]) {
+        unwrapped = msgMatch[1].replace(/\\"/g, '"');
+      } else {
+        const errMatch = payloadToParse.match(/"error"\s*:\s*"([^"\\]*(?:\\.[^"\\]*)*)"?/);
+        if (errMatch && errMatch[1]) {
+          unwrapped = errMatch[1].replace(/\\"/g, '"');
+        }
+      }
+    }
   }
-  return readable.replace(EMAIL_REGEX, (match) => maskEmail(match));
+
+  if (unwrapped) {
+    text = httpPrefix ? `${httpPrefix}${unwrapped}` : unwrapped;
+  }
+
+  // Mask any email addresses in the final string
+  return text.replace(EMAIL_REGEX, (match) => maskEmail(match));
 }
 
 function formatKeyLabel(key: string): string {
@@ -114,6 +195,11 @@ export function formatAuditEventSummary(
 
     if (lower.includes("email") || lower.includes("recipient")) {
       parts.push(`${formatKeyLabel(key)}: ${maskEmail(String(value))}`);
+      continue;
+    }
+
+    if (lower.includes("failure_code") || lower === "error" || lower.includes("delivery note")) {
+      parts.push(`${formatKeyLabel(key)}: ${redactAuditFailure(String(value))}`);
       continue;
     }
 

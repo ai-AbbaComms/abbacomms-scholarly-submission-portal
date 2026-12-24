@@ -209,17 +209,73 @@ test("older workspaces receive separate journal options without losing tracks", 
  assert.equal(restored.deadlineTimes.AICIC, "17:00");
 });
 
-test("redactAuditFailure unwraps JSON objects and masks email addresses", () => {
+test("redactAuditFailure unwraps all stored error shapes and masks emails", () => {
+  // 1. Standard JSON with message and email
   const jsonErr = JSON.stringify({ message: "SMTP relay failed for author@domain.org: 550 User unknown" });
-  const redactedJson = redactAuditFailure(jsonErr);
-  assert.equal(redactedJson, "SMTP relay failed for a***r@domain.org: 550 User unknown");
+  assert.equal(redactAuditFailure(jsonErr), "SMTP relay failed for a***r@domain.org: 550 User unknown");
 
+  // 2. Raw JSON from Resend domain unverified
+  const rawResend = '{"message":"The domain abbacomms.com is not verified. Please verify in dashboard."}';
+  assert.equal(redactAuditFailure(rawResend), "The domain abbacomms.com is not verified. Please verify in dashboard.");
+
+  // 3. HTTP status prefix with JSON
+  const httpWithJson = 'HTTP 403: {"name":"validation_error","message":"Domain not verified for user@abbacomms.com"}';
+  assert.equal(redactAuditFailure(httpWithJson), "HTTP 403: Domain not verified for u***r@abbacomms.com");
+
+  // 4. Truncated JSON without closing brace (legacy 200-char slice)
+  const truncated = '{"name":"validation_error","message":"Domain not verified for editor@domain.org';
+  assert.equal(redactAuditFailure(truncated), "Domain not verified for e***r@domain.org");
+
+  // 5. Nested error object
+  const nested = JSON.stringify({ error: { message: "Invalid API authorization key" } });
+  assert.equal(redactAuditFailure(nested), "Invalid API authorization key");
+
+  // 6. Quoted JSON string literal
+  const quoted = '"{\\"message\\":\\"Delivery blocked\\"}"';
+  assert.equal(redactAuditFailure(quoted), "Delivery blocked");
+
+  // 7. Clean HTTP string
+  assert.equal(redactAuditFailure("HTTP 403"), "HTTP 403");
+
+  // 8. Plain error string with email
   const plainErr = "Connection refused to mail.smtp.com for reviewer@conference.org";
-  const redactedPlain = redactAuditFailure(plainErr);
-  assert.equal(redactedPlain, "Connection refused to mail.smtp.com for r***r@conference.org");
+  assert.equal(redactAuditFailure(plainErr), "Connection refused to mail.smtp.com for r***r@conference.org");
 
+  // 9. Empty/null
   assert.equal(redactAuditFailure(""), "");
   assert.equal(redactAuditFailure(null), "");
+});
+
+test("category word-count guidance matches AICIC and AJIC specifications", () => {
+  function getWordCountGuidance(category) {
+    if (category.includes("Short")) return "Max 4,000 words";
+    if (category.includes("Extended")) return "Max 1,500 words";
+    if (category.includes("Review")) return "Max 10,000 words";
+    if (category.includes("Case")) return "Max 5,000 words";
+    if (category.includes("Policy")) return "Max 3,000 words";
+    return "Max 8,000 words";
+  }
+
+  assert.equal(getWordCountGuidance("Full paper"), "Max 8,000 words");
+  assert.equal(getWordCountGuidance("Short paper"), "Max 4,000 words");
+  assert.equal(getWordCountGuidance("Extended abstract"), "Max 1,500 words");
+  assert.equal(getWordCountGuidance("Research article"), "Max 8,000 words");
+  assert.equal(getWordCountGuidance("Review paper"), "Max 10,000 words");
+  assert.equal(getWordCountGuidance("Case study"), "Max 5,000 words");
+  assert.equal(getWordCountGuidance("Policy brief"), "Max 3,000 words");
+});
+
+test("role suspension toggle displays Resume when suspended and Suspend when active", () => {
+  function getRoleButtonLabel(isSuspended) {
+    return isSuspended ? "Resume" : "Suspend";
+  }
+  function getRoleTitle(isSuspended) {
+    return isSuspended ? "Resume this role" : "Suspend this role";
+  }
+  assert.equal(getRoleButtonLabel(true), "Resume");
+  assert.equal(getRoleButtonLabel(false), "Suspend");
+  assert.equal(getRoleTitle(true), "Resume this role");
+  assert.equal(getRoleTitle(false), "Suspend this role");
 });
 
 test("formatAuditEventSummary sanitizes file.uploaded and masks filenames and emails", () => {

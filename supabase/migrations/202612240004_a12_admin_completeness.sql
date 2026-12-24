@@ -166,3 +166,53 @@ $$;
 revoke all on function public.reorder_track(uuid, text) from public, anon;
 grant execute on function public.reorder_track(uuid, text) to authenticated;
 
+-- 8. Update list_portal_users to include suspended status in roles
+create or replace function public.list_portal_users()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_result jsonb;
+begin
+  if v_uid is null then raise exception 'Authentication required.'; end if;
+  if not (public.has_programme_role('AICIC', array['admin']) or public.has_programme_role('AJIC', array['admin'])) then
+    raise exception 'Administrator access required.';
+  end if;
+
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'user_id', u.id,
+    'email', u.email,
+    'display_name', coalesce(p.display_name, split_part(u.email, '@', 1)),
+    'affiliation', p.affiliation,
+    'country', p.country,
+    'orcid', p.orcid,
+    'created_at', u.created_at,
+    'roles', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', pr.id,
+        'programme_code', pr.programme_code,
+        'role', pr.role,
+        'track_id', pr.track_id,
+        'track_name', t.name,
+        'suspended', (pr.suspended_at is not null)
+      ) order by pr.programme_code, pr.role)
+      from public.programme_roles pr
+      left join public.tracks t on t.id = pr.track_id
+      where pr.user_id = u.id
+    ), '[]'::jsonb)
+  ) order by u.created_at desc), '[]'::jsonb)
+  into v_result
+  from auth.users u
+  left join public.profiles p on p.user_id = u.id;
+
+  return v_result;
+end;
+$$;
+
+revoke all on function public.list_portal_users() from public, anon;
+grant execute on function public.list_portal_users() to authenticated;
+

@@ -147,8 +147,18 @@ export default async function WorkspacePage({
   const availableRoles = Array.from(new Set(userRoles.map((r) => r.role)));
   const displayName = profile?.display_name?.trim() || user.email?.split("@")[0] || "Researcher";
 
-  const { data: allTracks } = await supabase.from("tracks").select("id, programme_code, name, active").order("name");
-  const trackMap = new Map<string, string>((allTracks || []).map((t: { id: string; name: string }) => [t.id, t.name]));
+  let allTracks: { id: string; programme_code: ProgrammeCode; name: string; active: boolean; display_order?: number }[] = [];
+  const tracksWithOrderRes = await supabase
+    .from("tracks")
+    .select("id, programme_code, name, active, display_order")
+    .order("name");
+  if (!tracksWithOrderRes.error && Array.isArray(tracksWithOrderRes.data)) {
+    allTracks = tracksWithOrderRes.data as typeof allTracks;
+  } else {
+    const fallbackRes = await supabase.from("tracks").select("id, programme_code, name, active").order("name");
+    allTracks = (fallbackRes.data as typeof allTracks) || [];
+  }
+  const trackMap = new Map<string, string>((allTracks || []).map((t) => [t.id, t.name]));
 
   let submissions: TableSubmissionItem[] = [];
   let coiPreviews: ReviewerCoiPreview[] = [];
@@ -290,7 +300,7 @@ export default async function WorkspacePage({
   }
 
   if (role === "admin" && section !== "submissions") {
-    const [usersRes, settingsRes, auditRes, outboxRes, ticketsRes] = await Promise.all([
+    const [usersRes, settingsRes, auditRes, outboxRes, ticketsRes, rolesStatusRes] = await Promise.all([
       section === "people" ? supabase.rpc("list_portal_users") : Promise.resolve({ data: [] }),
       section === "settings"
         ? (async () => {
@@ -313,8 +323,27 @@ export default async function WorkspacePage({
       section === "support"
         ? supabase.from("support_tickets").select("*").order("created_at", { ascending: false }).limit(50)
         : Promise.resolve({ data: [] }),
+      section === "people"
+        ? supabase.from("programme_roles").select("id, suspended_at")
+        : Promise.resolve({ data: [] }),
     ]);
-    portalUsers = (usersRes.data as PortalUserRecord[]) || [];
+
+    const suspendedRoleMap = new Map<string, boolean>();
+    if (Array.isArray(rolesStatusRes?.data)) {
+      for (const r of rolesStatusRes.data as { id: string; suspended_at: string | null }[]) {
+        if (r && r.id) {
+          suspendedRoleMap.set(r.id, r.suspended_at !== null);
+        }
+      }
+    }
+
+    portalUsers = ((usersRes.data as PortalUserRecord[]) || []).map((u) => ({
+      ...u,
+      roles: (u.roles || []).map((r) => ({
+        ...r,
+        suspended: r.suspended !== undefined ? r.suspended : suspendedRoleMap.get(r.id) ?? false,
+      })),
+    }));
     settingsRows = (settingsRes.data as typeof settingsRows) || [];
     auditEvents = (auditRes.data as typeof auditEvents) || [];
     outboxRows = (outboxRes.data as typeof outboxRows) || [];

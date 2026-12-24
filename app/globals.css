@@ -746,3 +746,14 @@ body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-r
 .orcid-dot{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#a6ce39;color:#ffffff;font-size:11px;font-weight:900;flex:none}
 .orcid-value{font-size:13px;color:#334155}
 .orcid-manual-fallback summary{font-size:12.5px;font-weight:700;color:#52667c;cursor:pointer}
+
+/* A12: Accessible Required Field Markers (clearly red #dc2626, accessible contrast) */
+.req-star, .required-marker, .req-marker {
+  color: #dc2626 !important;
+  font-weight: 700;
+  margin-left: 3px;
+  font-size: 14px;
+  line-height: 1;
+  display: inline-block;
+  vertical-align: baseline;
+}

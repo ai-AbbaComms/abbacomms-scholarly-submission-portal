@@ -357,7 +357,7 @@ export function LiveSubmissionWizard({
               </select>
             </label>
             <label className="form-field">
-              <span>Submission category</span>
+              <span>Submission category <span className="req-star" aria-hidden="true">*</span><span className="sr-only"> (required)</span></span>
               <select value={category} onChange={(e) => setCategory(e.target.value)} required>
                 {currentProg.categories.map((c) => (
                   <option key={c} value={c}>{c}</option>
@@ -367,7 +367,9 @@ export function LiveSubmissionWizard({
           </div>
 
           <label className="form-field" id="field-track">
-            <span>{programme === "AICIC" ? "Official AICIC 2027 academic track *" : "AJIC journal focus area *"}</span>
+            <span>
+              {programme === "AICIC" ? "Official AICIC 2027 academic track" : "AJIC journal focus area"} <span className="req-star" aria-hidden="true">*</span><span className="sr-only"> (required)</span>
+            </span>
             <select value={trackId} onChange={(e) => setTrackId(e.target.value)} required>
               {currentProg.tracks.map((t) => (
                 <option key={t.id} value={t.id}>{t.name}</option>
@@ -402,13 +404,13 @@ export function LiveSubmissionWizard({
           </div>
 
           <label className="form-field" id="field-title">
-            <span>Manuscript title *</span>
+            <span>Manuscript title <span className="req-star" aria-hidden="true">*</span><span className="sr-only"> (required)</span></span>
             <input required minLength={5} maxLength={240} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Assessing Digital Infrastructure and Civic Trust in Emerging Democracies" />
           </label>
 
           <label className="form-field" id="field-abstract">
             <span className="field-label-split">
-              <span>Abstract *</span>
+              <span>Abstract <span className="req-star" aria-hidden="true">*</span><span className="sr-only"> (required)</span></span>
               <small className="word-counter">{abstractWords} {abstractWords === 1 ? "word" : "words"}</small>
             </span>
             <textarea required minLength={20} rows={5} value={abstract} onChange={(e) => setAbstract(e.target.value)} placeholder="State the background, research objectives, methodology, key findings, and scholarly implications…" />
@@ -416,12 +418,12 @@ export function LiveSubmissionWizard({
 
           <div className="form-grid-2">
             <label className="form-field" id="field-keywords">
-              <span>Keywords (comma-separated) *</span>
+              <span>Keywords (comma-separated) <span className="req-star" aria-hidden="true">*</span><span className="sr-only"> (required)</span></span>
               <input required placeholder="e.g. digital inclusion, AI ethics, strategic communication" value={keywords} onChange={(e) => setKeywords(e.target.value)} />
             </label>
             <label className="form-field" id="field-wordcount">
               <span className="field-label-split">
-                <span>Estimated word count *</span>
+                <span>Estimated word count <span className="req-star" aria-hidden="true">*</span><span className="sr-only"> (required)</span></span>
                 <small className="muted-note">
                   {category.includes("Short")
                     ? "Max 4,000 words"
@@ -453,7 +455,7 @@ export function LiveSubmissionWizard({
                 />
               </label>
               <label className="form-field" id="field-coi">
-                <span>Conflict of interest declaration *</span>
+                <span>Conflict of interest declaration <span className="req-star" aria-hidden="true">*</span><span className="sr-only"> (required)</span></span>
                 <input
                   required
                   placeholder="e.g. None to declare / No financial or commercial conflicts of interest"
@@ -463,7 +465,7 @@ export function LiveSubmissionWizard({
               </label>
             </div>
             <label className="form-field" id="field-ai">
-              <span>Generative AI use &amp; disclosure *</span>
+              <span>Generative AI use &amp; disclosure <span className="req-star" aria-hidden="true">*</span><span className="sr-only"> (required)</span></span>
               <input
                 required
                 placeholder="e.g. None used / No generative AI tools were used in preparing this manuscript"
@@ -484,7 +486,7 @@ export function LiveSubmissionWizard({
             {relatedDisclosed && (
               <div className="portal-form" id="field-related">
                 <label className="form-field">
-                  <span>Related publication details (title, venue, DOI/URL, or AICIC reference) *</span>
+                  <span>Related publication details (title, venue, DOI/URL, or AICIC reference) <span className="req-star" aria-hidden="true">*</span><span className="sr-only"> (required)</span></span>
                   <textarea
                     required
                     minLength={5}
@@ -508,7 +510,7 @@ export function LiveSubmissionWizard({
           </div>
 
           <div className="form-field" id="field-file">
-            <span>Anonymized manuscript file (PDF, DOC, or DOCX · max 25 MB) *</span>
+            <span>Anonymized manuscript file (PDF, DOC, or DOCX · max 25 MB) <span className="req-star" aria-hidden="true">*</span><span className="sr-only"> (required)</span></span>
             <label
               className={`upload-dropzone ${dragOver ? "dragging" : ""} ${file ? "has-file" : ""}`}
               onDragOver={(e) => {
