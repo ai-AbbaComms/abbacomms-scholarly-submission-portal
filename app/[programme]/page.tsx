@@ -27,6 +27,8 @@ const PROGRAMME_CONTENT = {
   aicic: {
     code: "AICIC" as ProgrammeCode,
     label: "Conference pathway · Fully Virtual",
+    logoSrc: "/aicic-2027.jpeg",
+    logoAlt: "AICIC 2027 — AbbaComms International Conference on Innovation & Communication",
     title: "AICIC 2027 Conference",
     subtitle: "Conference paper submission, track review & proceedings",
     description:
@@ -50,6 +52,8 @@ const PROGRAMME_CONTENT = {
   ajic: {
     code: "AJIC" as ProgrammeCode,
     label: "Journal pathway · Year-Round Intake",
+    logoSrc: "/ajic-logo-white.png",
+    logoAlt: "AJIC — AbbaComms Journal of Innovation & Communication",
     title: "AbbaComms Journal of Innovation & Communication (AJIC)",
     subtitle: "Independent journal manuscript submission & double-anonymous review",
     description:
@@ -103,6 +107,9 @@ export default async function ProgrammePage({ params }: { params: Promise<{ prog
       <Header initialUserEmail={userEmail} />
       <main className="section programme-page">
         <Link className="back-link" href="/">← All submission pathways</Link>
+        <div className="programme-logo-wrap">
+          <img className="programme-logo" src={item.logoSrc} alt={item.logoAlt} />
+        </div>
         <div className="overline">{item.label}</div>
         <h1>{item.title}</h1>
         <p className="lead">{item.description}</p>

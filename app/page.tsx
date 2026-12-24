@@ -80,7 +80,11 @@ export default async function Home() {
                 <span className="card-index">01 · AICIC 2027</span>
               </div>
               <div className="path-art">
-                <img className="path-logo" src="/aicic-2027.jpeg" alt="AICIC 2027" />
+                <img
+                  className="path-logo"
+                  src="/aicic-2027.jpeg"
+                  alt="AICIC 2027 — AbbaComms International Conference on Innovation & Communication"
+                />
               </div>
               <h3>AICIC 2027 Conference</h3>
               <p>Submit full papers, short papers, or extended abstracts for track-based review, committee decisions, and proceedings collection.</p>
@@ -100,7 +104,11 @@ export default async function Home() {
                 <span className="card-index">02 · AJIC</span>
               </div>
               <div className="path-art">
-                <span className="path-journal-mark" aria-hidden="true">AJIC</span>
+                <img
+                  className="path-logo"
+                  src="/ajic-logo-white.png"
+                  alt="AJIC — AbbaComms Journal of Innovation & Communication"
+                />
               </div>
               <h3>AJIC Journal</h3>
               <p>Submit original research articles, review papers, case studies, or policy briefs for double-blind peer review. Published April &amp; October.</p>
