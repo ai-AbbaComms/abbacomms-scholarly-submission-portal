@@ -9,10 +9,10 @@ export const dynamic = "force-dynamic";
 
 const AICIC_SCHEDULE = [
   { label: "Submission opens", date: "16 January 2027" },
-  { label: "Submission deadline", date: "31 March 2027" },
+  { label: "Submission deadline", date: "31 March 2027, 23:59 WAT (UTC+1)" },
   { label: "Decision notifications", date: "30 April 2027" },
   { label: "Final manuscript deadline", date: "31 May 2027" },
-  { label: "Registration closes", date: "30 June 2027" },
+  { label: "Registration & payments close", date: "30 June 2027" },
   { label: "Conference (Fully Virtual)", date: "14–15 August 2027" },
 ];
 
@@ -28,13 +28,13 @@ const AJIC_SCHEDULE = [
 const PROGRAMME_CONTENT = {
   aicic: {
     code: "AICIC" as ProgrammeCode,
-    label: "Conference pathway · Fully Virtual",
+    label: "Conference Pathway · 14–15 August 2027 · Fully Virtual",
     logoSrc: "/aicic-2027.jpeg",
     logoAlt: "AICIC 2027 — AbbaComms International Conference on Innovation & Communication",
     title: "AICIC 2027 Conference",
     subtitle: "Conference paper submission, track review & proceedings",
     description:
-      "Submit original conference papers for AICIC 2027 (14–15 August 2027, fully virtual). Papers undergo completeness and originality screening by a Track Chair, independent double-anonymous peer review, and formal Scientific & Technical Committee decision.",
+      "Submit original conference papers for AICIC 2027 (14–15 August 2027, fully virtual). Papers undergo Track Chair completeness and originality screening, independent double-anonymous peer review, and formal Scientific & Technical Committee decision. Proceedings ISBNs: Digital 978-978-64444-7-5 · Print 978-978-64444-8-2. Registration fees will be announced.",
     steps: [
       "Create or sign in to your AbbaComms researcher account.",
       "Select one of the four official AICIC 2027 academic tracks and your paper category.",
@@ -101,9 +101,7 @@ export default async function ProgrammePage({ params }: { params: Promise<{ prog
     // Fallback to static defaults
   }
 
-  const tracks = item.code === "AJIC"
-    ? [...item.fallbackTracks]
-    : (info?.tracks?.length ? info.tracks.map((t) => t.name) : [...item.fallbackTracks]);
+  const tracks = [...item.fallbackTracks];
   const categories = info?.categories?.length ? info.categories : [...item.fallbackCategories];
   const policy = info?.review_policy;
   const schedule = item.code === "AICIC" ? AICIC_SCHEDULE : AJIC_SCHEDULE;
@@ -157,7 +155,7 @@ export default async function ProgrammePage({ params }: { params: Promise<{ prog
 
         <div className="programme-grid">
           <section className="programme-panel">
-            <h2>{item.code === "AICIC" ? "Official Academic Tracks" : "Official Focus Areas (7)"}</h2>
+            <h2>{item.code === "AICIC" ? "Official Academic Tracks (4)" : "Official Focus Areas (7)"}</h2>
             <ul className="programme-tag-list">
               {tracks.map((t) => <li key={t}>{t}</li>)}
             </ul>
@@ -180,6 +178,14 @@ export default async function ProgrammePage({ params }: { params: Promise<{ prog
               <div><dt>Originality check</dt><dd>Mandatory cross-programme duplicate &amp; overlap screening</dd></div>
               <div><dt>Evaluation criteria</dt><dd>{(policy?.criteria?.length ? policy.criteria : ["Originality", "Relevance", "Methodology", "Clarity", "Contribution"]).join(" · ")}</dd></div>
               <div><dt>Accepted formats</dt><dd>PDF, DOC, DOCX (max 25 MB, magic-byte &amp; SHA-256 verified)</dd></div>
+              {item.code === "AICIC" && (
+                <>
+                  <div><dt>Proceedings ISBNs</dt><dd>Digital 978-978-64444-7-5 · Print 978-978-64444-8-2</dd></div>
+                  <div><dt>Conference fees</dt><dd>Registration fees will be announced. Registration closes 30 June 2027.</dd></div>
+                  <div><dt>Proceedings licensing</dt><dd>Separate from AJIC&apos;s CC BY 4.0 journal licence; proceedings licensing terms are not yet published pending formal approval.</dd></div>
+                  <div><dt>Journal separation</dt><dd>Conference acceptance never guarantees AJIC publication or indexing.</dd></div>
+                </>
+              )}
               {item.code === "AJIC" && (
                 <>
                   <div><dt>ISSNs</dt><dd>Print ISSN 3115-6274 · Online ISSN 3115-6282</dd></div>

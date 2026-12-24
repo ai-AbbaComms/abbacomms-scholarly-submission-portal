@@ -57,7 +57,7 @@ export default async function Home() {
 
         <section className="trust-strip" aria-label="Portal highlights">
           <div className="trust-strip-inner">
-            <div><strong>AICIC 2027</strong><span>14–15 Aug 2027 · Fully Virtual</span></div>
+            <div><strong>AICIC 2027</strong><span>14–15 Aug 2027 · Fully Virtual · Deadline 31 Mar 2027</span></div>
             <div><strong>AJIC Journal</strong><span>April Issue &amp; October Issue · ISSN 3115-6274</span></div>
             <div><strong>Double-Anonymous</strong><span>Independent Peer Review &amp; COI Checks</span></div>
             <div><strong>COPE-Aligned</strong><span>Cross-Programme Originality Screening</span></div>
@@ -84,10 +84,10 @@ export default async function Home() {
                 />
               </div>
               <h3>AICIC 2027 Conference</h3>
-              <p>Submit full papers, short papers, or extended abstracts for track-based review, committee decisions, and proceedings collection.</p>
+              <p>Fully virtual conference on 14–15 August 2027. Submit full papers, short papers, or extended abstracts across 4 official tracks for double-anonymous peer review and proceedings (ISBN Digital 978-978-64444-7-5 · Print 978-978-64444-8-2). Registration fees will be announced.</p>
               <div className="path-meta">
-                <span><strong>{aicic?.tracks?.length || 4}</strong> active tracks</span>
-                <span><strong>{aicic?.deadline_at ? formatWatDateTime(aicic.deadline_at) : "2027 Call Open"}</strong></span>
+                <span><strong>4</strong> official tracks</span>
+                <span><strong>Deadline: 31 Mar 2027, 23:59 WAT</strong></span>
               </div>
               <div className="path-actions">
                 <Link className="button primary" href="/workspace/author?section=new&programme=AICIC">Submit to AICIC <span aria-hidden="true">→</span></Link>

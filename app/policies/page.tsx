@@ -57,13 +57,13 @@ const POLICIES = [
     id: "charges-waivers",
     num: "09",
     title: "Publication Charges & Waivers",
-    body: "For AJIC, an Article Processing Charge (APC) of USD 150 is payable after acceptance only — there is no submission fee. Authors requesting a fee waiver must submit their waiver request before submitting their manuscript. Editorial and peer-review decisions are strictly independent of payment or ability to pay. For AICIC 2027, registration fees will be announced. Applicable payments are processed securely via Paystack.",
+    body: "For AJIC, an Article Processing Charge (APC) of USD 150 is payable after acceptance only — there is no submission fee. Authors requesting a fee waiver must submit their waiver request before submitting their manuscript. Editorial and peer-review decisions are strictly independent of payment or ability to pay. For AICIC 2027, registration fees will be announced (registration and payments close 30 June 2027). Applicable payments are processed securely via Paystack.",
   },
   {
     id: "copyright-licensing",
     num: "10",
     title: "Copyright & Licensing",
-    body: "AJIC is an open-access journal published under the Creative Commons Attribution 4.0 International Licence (CC BY 4.0), and authors retain copyright to their published articles. Authors must confirm that all figures, tables, and third-party materials carry proper permissions. AICIC conference proceedings licensing remains separate from AJIC's CC BY 4.0 journal licence and is confirmed prior to camera-ready proceedings release.",
+    body: "AJIC is an open-access journal published under the Creative Commons Attribution 4.0 International Licence (CC BY 4.0), and authors retain copyright to their published articles. Authors must confirm that all figures, tables, and third-party materials carry proper permissions. AICIC 2027 proceedings (Digital ISBN 978-978-64444-7-5; Print ISBN 978-978-64444-8-2) licensing remains separate from AJIC's CC BY 4.0 journal licence and proceedings licensing terms are not yet published pending formal approval.",
   },
 ] as const;
 
@@ -114,7 +114,7 @@ export default async function PoliciesPage() {
             <p>Confirm your pathway guidelines and start your submission with full ethics and originality declarations.</p>
           </div>
           <div className="form-actions">
-            <Link href="/aicic" className="button outline">AICIC 2027 Guidelines</Link>
+            <a href="https://abbacomms.com/aicic2027/" target="_blank" rel="noreferrer" className="button outline">Official AICIC 2027 Website ↗</a>
             <a href="https://abbacomms.com/ajic/guidelines/" target="_blank" rel="noreferrer" className="button outline">Official AJIC Guidelines ↗</a>
             <Link href="/workspace/author?section=new" className="button primary">Start Submission →</Link>
           </div>
