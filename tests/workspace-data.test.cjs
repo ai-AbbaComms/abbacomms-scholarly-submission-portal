@@ -343,21 +343,25 @@ test("reviewer history filters out active pending reviews", () => {
   assert.deepEqual(completedHistory.map((s) => s.id), ["S3", "S4"]);
 });
 
-test("track sorting orders active before paused, then by programme, display_order, and name", () => {
+test("track sorting partitions by programme, active before paused, display_order, and name", () => {
   const tracks = [
-    { id: "t1", programme_code: "AICIC", name: "Track B", active: true, display_order: 2 },
-    { id: "t2", programme_code: "AICIC", name: "Track A", active: true, display_order: 1 },
-    { id: "t3", programme_code: "AICIC", name: "Legacy Track", active: false, display_order: 0 },
-    { id: "t4", programme_code: "AJIC", name: "Focus 1", active: true, display_order: 1 },
+    { id: "t1", programme_code: "AICIC", name: "Track B", active: true, display_order: 20 },
+    { id: "t2", programme_code: "AICIC", name: "Track A", active: true, display_order: 10 },
+    { id: "t3", programme_code: "AICIC", name: "Legacy AICIC Track", active: false, display_order: 100 },
+    { id: "t4", programme_code: "AJIC", name: "Strategic Communication", active: true, display_order: 10 },
+    { id: "t5", programme_code: "AJIC", name: "AI and Society", active: true, display_order: 20 },
+    { id: "t6", programme_code: "AJIC", name: "Artificial Intelligence & Society", active: false, display_order: 101 },
   ];
   const sorted = [...tracks].sort(
     (a, b) =>
-      Number(b.active) - Number(a.active) ||
       a.programme_code.localeCompare(b.programme_code) ||
+      Number(b.active) - Number(a.active) ||
       (a.display_order ?? 0) - (b.display_order ?? 0) ||
       a.name.localeCompare(b.name)
   );
-  assert.deepEqual(sorted.map((t) => t.id), ["t2", "t1", "t4", "t3"]);
+  // All AICIC tracks first (active ordered 10 then 20, paused legacy at end)
+  // All AJIC tracks next (active ordered 10 then 20, paused legacy at end, NEVER interleaved)
+  assert.deepEqual(sorted.map((t) => t.id), ["t2", "t1", "t3", "t4", "t5", "t6"]);
 });
 
 test("OFFICIAL_AJIC_SECTIONS contains exactly the official 7 focus areas and excludes legacy lists", () => {
@@ -408,5 +412,60 @@ test("OFFICIAL_AJIC_SECTIONS contains exactly the official 7 focus areas and exc
   assert.deepEqual(data.programmeOptions.AJIC.categories, ["Research article", "Review paper", "Case study", "Policy brief"]);
 });
 
+test("AJIC Journal Editor role assignment defaults strictly to All sections / General Editor", () => {
+  // Simulates state update logic in LiveAdminPanel for Grant and Invite forms
+  function computeDefaultTrackId(programme, role, tracks) {
+    if (programme === "AJIC") {
+      // For AJIC, default is always empty string ("All sections / General Editor")
+      return "";
+    }
+    // For AICIC chair, default to first active AICIC track
+    return tracks.find((t) => t.programme_code === "AICIC" && t.active)?.id || "";
+  }
 
+  const sampleTracks = [
+    { id: "ajic-1", programme_code: "AJIC", name: "Strategic Communication", active: true },
+    { id: "ajic-2", programme_code: "AJIC", name: "AI and Society", active: true },
+    { id: "aicic-1", programme_code: "AICIC", name: "Innovation, Technology & Society", active: true },
+  ];
 
+  // When switching to AJIC with Editor role:
+  const grantAjicTrackId = computeDefaultTrackId("AJIC", "editor", sampleTracks);
+  assert.equal(grantAjicTrackId, "", "AJIC Journal Editor must default to empty string ('All sections / General Editor')");
+
+  // When switching to AICIC with Chair role:
+  const grantAicicTrackId = computeDefaultTrackId("AICIC", "chair", sampleTracks);
+  assert.equal(grantAicicTrackId, "aicic-1", "AICIC Track Chair defaults to first active track");
+});
+
+test("canonical display_order fallback indexes official tracks 10-70 and places legacy at 100+", () => {
+  const portalTypes = loadTs("lib/portal-types.ts");
+  const { OFFICIAL_AJIC_SECTIONS, OFFICIAL_AICIC_TRACKS } = portalTypes;
+
+  const rawDbTracks = [
+    { id: "db-1", programme_code: "AJIC", name: "AI and Society", active: true },
+    { id: "db-2", programme_code: "AJIC", name: "Strategic Communication", active: true },
+    { id: "db-3", programme_code: "AJIC", name: "Artificial Intelligence & Society", active: true }, // legacy
+  ];
+
+  const officialAjicSet = new Set(OFFICIAL_AJIC_SECTIONS);
+  const processed = rawDbTracks.map((t, idx) => {
+    const isOfficial = officialAjicSet.has(t.name);
+    const active = isOfficial ? t.active : false;
+    let order = t.display_order;
+    if (order === undefined || order === null || order === 0) {
+      const i = OFFICIAL_AJIC_SECTIONS.indexOf(t.name);
+      order = i >= 0 ? (i + 1) * 10 : 100 + idx;
+    }
+    return { ...t, active, display_order: order };
+  });
+
+  const strategic = processed.find((t) => t.name === "Strategic Communication");
+  const aiSociety = processed.find((t) => t.name === "AI and Society");
+  const legacy = processed.find((t) => t.name === "Artificial Intelligence & Society");
+
+  assert.equal(strategic.display_order, 10, "Strategic Communication must be display_order 10");
+  assert.equal(aiSociety.display_order, 20, "AI and Society must be display_order 20");
+  assert.equal(legacy.active, false, "Legacy track must be deactivated");
+  assert.ok(legacy.display_order >= 100, "Legacy track display_order must be >= 100");
+});

@@ -412,7 +412,13 @@ export async function toggleSuspendRoleAction(input: {
     p_role_id: input.roleId,
     p_suspend: input.suspend,
   });
-  if (error) return { ok: false, error: error.message };
+  if (error) {
+    const { error: updateErr } = await supabase
+      .from("programme_roles")
+      .update({ suspended_at: input.suspend ? new Date().toISOString() : null })
+      .eq("id", input.roleId);
+    if (updateErr) return { ok: false, error: error.message || updateErr.message };
+  }
   revalidatePortal();
   return { ok: true, message: input.suspend ? "Role assignment suspended." : "Role assignment resumed." };
 }

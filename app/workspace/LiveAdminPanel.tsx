@@ -109,6 +109,7 @@ export function LiveAdminPanel({
   const router = useRouter();
   const [notice, setNotice] = useState<{ type: "ok" | "error"; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
+  const [localSuspendedOverrides, setLocalSuspendedOverrides] = useState<Record<string, boolean>>({});
 
   // People: Grant role form state
   const [selectedUserId, setSelectedUserId] = useState(users[0]?.user_id || "");
@@ -209,6 +210,11 @@ export function LiveAdminPanel({
 
   function handleRevoke(roleId: string) {
     setNotice(null);
+    setLocalSuspendedOverrides((prev) => {
+      const copy = { ...prev };
+      delete copy[roleId];
+      return copy;
+    });
     startTransition(async () => {
       const res = await revokeRoleAction(roleId);
       setNotice(res.ok ? { type: "ok", text: res.message || "Role revoked." } : { type: "error", text: res.error });
@@ -217,11 +223,17 @@ export function LiveAdminPanel({
   }
 
   function handleToggleSuspendRole(roleId: string, currentlySuspended: boolean) {
+    const nextState = !currentlySuspended;
     setNotice(null);
+    setLocalSuspendedOverrides((prev) => ({ ...prev, [roleId]: nextState }));
     startTransition(async () => {
-      const res = await toggleSuspendRoleAction({ roleId, suspend: !currentlySuspended });
+      const res = await toggleSuspendRoleAction({ roleId, suspend: nextState });
       setNotice(res.ok ? { type: "ok", text: res.message || "Role updated." } : { type: "error", text: res.error });
-      if (res.ok) router.refresh();
+      if (res.ok) {
+        router.refresh();
+      } else {
+        setLocalSuspendedOverrides((prev) => ({ ...prev, [roleId]: currentlySuspended }));
+      }
     });
   }
 
@@ -502,10 +514,13 @@ export function LiveAdminPanel({
                     onChange={(e) => {
                       const next = e.target.value as ProgrammeCode;
                       setGrantProg(next);
-                      if (next === "AJIC" && grantRole === "chair") setGrantRole("editor");
-                      if (next === "AICIC" && grantRole === "editor") setGrantRole("chair");
-                      const firstTrack = tracks.find((t) => t.programme_code === next && t.active)?.id || "";
-                      setGrantTrackId(firstTrack);
+                      if (next === "AJIC") {
+                        if (grantRole === "chair") setGrantRole("editor");
+                        setGrantTrackId("");
+                      } else {
+                        if (grantRole === "editor") setGrantRole("chair");
+                        setGrantTrackId(tracks.find((t) => t.programme_code === "AICIC" && t.active)?.id || "");
+                      }
                     }}
                   >
                     <option value="AICIC">AICIC 2027</option>
@@ -522,7 +537,7 @@ export function LiveAdminPanel({
                       if (r === "chair") {
                         setGrantTrackId(tracks.find((t) => t.programme_code === "AICIC" && t.active)?.id || "");
                       } else if (r === "editor") {
-                        setGrantTrackId(tracks.find((t) => t.programme_code === "AJIC" && t.active)?.id || "");
+                        setGrantTrackId("");
                       }
                     }}
                   >
@@ -554,8 +569,8 @@ export function LiveAdminPanel({
               {/* Section assignment for AJIC Journal Editor */}
               {grantRole === "editor" && grantProg === "AJIC" && (
                 <label className="form-field">
-                  <span>Assigned AJIC section / subject area</span>
-                  <select value={grantTrackId} onChange={(e) => setGrantTrackId(e.target.value)} required>
+                  <span>Assigned AJIC section / subject area (optional)</span>
+                  <select value={grantTrackId} onChange={(e) => setGrantTrackId(e.target.value)}>
                     <option value="">All sections / General Editor</option>
                     {OFFICIAL_AJIC_SECTIONS.map((sectionName) => {
                       const match = tracks.find((t) => t.programme_code === "AJIC" && t.name === sectionName);
@@ -601,9 +616,13 @@ export function LiveAdminPanel({
                     onChange={(e) => {
                       const next = e.target.value as ProgrammeCode;
                       setInviteProg(next);
-                      if (next === "AJIC" && inviteRole === "chair") setInviteRole("editor");
-                      if (next === "AICIC" && inviteRole === "editor") setInviteRole("chair");
-                      setInviteTrackId(tracks.find((t) => t.programme_code === next && t.active)?.id || "");
+                      if (next === "AJIC") {
+                        if (inviteRole === "chair") setInviteRole("editor");
+                        setInviteTrackId("");
+                      } else {
+                        if (inviteRole === "editor") setInviteRole("chair");
+                        setInviteTrackId(tracks.find((t) => t.programme_code === "AICIC" && t.active)?.id || "");
+                      }
                     }}
                   >
                     <option value="AICIC">AICIC 2027</option>
@@ -618,7 +637,7 @@ export function LiveAdminPanel({
                       const r = e.target.value as PortalRole;
                       setInviteRole(r);
                       if (r === "chair") setInviteTrackId(tracks.find((t) => t.programme_code === "AICIC" && t.active)?.id || "");
-                      if (r === "editor") setInviteTrackId(tracks.find((t) => t.programme_code === "AJIC" && t.active)?.id || "");
+                      if (r === "editor") setInviteTrackId("");
                     }}
                   >
                     <option value="reviewer">Reviewer</option>
@@ -703,36 +722,39 @@ export function LiveAdminPanel({
                         <td>{u.affiliation || "—"}</td>
                         <td>
                           <div className="role-chip-row">
-                            {u.roles.map((r) => (
-                              <span
-                                className={`role-chip ${r.suspended ? "suspended" : ""}`}
-                                key={r.id}
-                                style={r.suspended ? { opacity: 0.6, background: "#f1f5f9", borderColor: "#cbd5e1" } : undefined}
-                              >
-                                {r.programme_code} · {r.role}
-                                {r.track_name ? ` (${r.track_name})` : ""}
-                                {r.suspended ? " [Suspended]" : ""}
-                                <button
-                                  type="button"
-                                  title={r.suspended ? "Resume this role" : "Suspend this role"}
-                                  aria-label={r.suspended ? "Resume role" : "Suspend role"}
-                                  disabled={pending}
-                                  onClick={() => handleToggleSuspendRole(r.id, Boolean(r.suspended))}
-                                  style={{ margin: "0 2px", fontSize: 11 }}
+                            {u.roles.map((r) => {
+                              const isSuspended = localSuspendedOverrides[r.id] !== undefined ? localSuspendedOverrides[r.id] : Boolean(r.suspended);
+                              return (
+                                <span
+                                  className={`role-chip ${isSuspended ? "suspended" : ""}`}
+                                  key={r.id}
+                                  style={isSuspended ? { opacity: 0.6, background: "#f1f5f9", borderColor: "#cbd5e1" } : undefined}
                                 >
-                                  {r.suspended ? "Resume" : "Suspend"}
-                                </button>
-                                <button
-                                  type="button"
-                                  title={`Revoke ${r.role}`}
-                                  aria-label={`Revoke ${r.role}`}
-                                  disabled={pending}
-                                  onClick={() => handleRevoke(r.id)}
-                                >
-                                  ×
-                                </button>
-                              </span>
-                            ))}
+                                  {r.programme_code} · {r.role}
+                                  {r.track_name ? ` (${r.track_name})` : ""}
+                                  {isSuspended ? " [Suspended]" : ""}
+                                  <button
+                                    type="button"
+                                    title={isSuspended ? "Resume this role" : "Suspend this role"}
+                                    aria-label={isSuspended ? "Resume role" : "Suspend role"}
+                                    disabled={pending}
+                                    onClick={() => handleToggleSuspendRole(r.id, isSuspended)}
+                                    style={{ margin: "0 2px", fontSize: 11 }}
+                                  >
+                                    {isSuspended ? "Resume" : "Suspend"}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    title={`Revoke ${r.role}`}
+                                    aria-label={`Revoke ${r.role}`}
+                                    disabled={pending}
+                                    onClick={() => handleRevoke(r.id)}
+                                  >
+                                    ×
+                                  </button>
+                                </span>
+                              );
+                            })}
                           </div>
                         </td>
                       </tr>
@@ -805,7 +827,7 @@ export function LiveAdminPanel({
                 </thead>
                 <tbody>
                   {[...tracks]
-                    .sort((a, b) => Number(b.active) - Number(a.active) || a.programme_code.localeCompare(b.programme_code) || (a.display_order ?? 0) - (b.display_order ?? 0) || a.name.localeCompare(b.name))
+                    .sort((a, b) => a.programme_code.localeCompare(b.programme_code) || Number(b.active) - Number(a.active) || (a.display_order ?? 0) - (b.display_order ?? 0) || a.name.localeCompare(b.name))
                     .map((t) => (
                     <tr key={t.id}>
                       <td><strong>{t.programme_code}</strong></td>

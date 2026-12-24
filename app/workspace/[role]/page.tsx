@@ -166,10 +166,21 @@ export default async function WorkspacePage({
   // Non-official tracks are treated as paused legacy (never active in submission or assignment selectors)
   const officialAicicSet = new Set<string>(OFFICIAL_AICIC_TRACKS);
   const officialAjicSet = new Set<string>(OFFICIAL_AJIC_SECTIONS);
-  allTracks = allTracks.map((t) => {
+  allTracks = allTracks.map((t, idx) => {
     const isOfficial =
       t.programme_code === "AICIC" ? officialAicicSet.has(t.name) : officialAjicSet.has(t.name);
-    return isOfficial ? t : { ...t, active: false };
+    const active = isOfficial ? t.active : false;
+    let order = t.display_order;
+    if (order === undefined || order === null || order === 0) {
+      if (t.programme_code === "AICIC") {
+        const i = OFFICIAL_AICIC_TRACKS.indexOf(t.name);
+        order = i >= 0 ? (i + 1) * 10 : 100 + idx;
+      } else {
+        const i = OFFICIAL_AJIC_SECTIONS.indexOf(t.name);
+        order = i >= 0 ? (i + 1) * 10 : 100 + idx;
+      }
+    }
+    return { ...t, active, display_order: order };
   });
 
   // Ensure all official tracks exist in allTracks (using DB IDs when available, synthetic fallbacks when not)
@@ -181,7 +192,7 @@ export default async function WorkspacePage({
         programme_code: "AICIC",
         name,
         active: true,
-        display_order: i + 1,
+        display_order: (i + 1) * 10,
       });
     }
   }
@@ -193,7 +204,7 @@ export default async function WorkspacePage({
         programme_code: "AJIC",
         name,
         active: true,
-        display_order: i + 1,
+        display_order: (i + 1) * 10,
       });
     }
   }
@@ -663,7 +674,7 @@ export default async function WorkspacePage({
         <LiveAdminPanel
           section={section as "people" | "tracks" | "settings" | "audit" | "support"}
           users={portalUsers}
-          tracks={(allTracks || []) as { id: string; programme_code: ProgrammeCode; name: string; active: boolean }[]}
+          tracks={(allTracks || []) as { id: string; programme_code: ProgrammeCode; name: string; active: boolean; display_order?: number }[]}
           settings={settingsRows}
           auditEvents={auditEvents}
           outbox={outboxRows}
