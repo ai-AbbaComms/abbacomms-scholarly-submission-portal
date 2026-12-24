@@ -162,6 +162,7 @@ export type PortalUserRecord = {
     role: PortalRole;
     track_id: string | null;
     track_name: string | null;
+    suspended?: boolean;
   }[];
 };
 

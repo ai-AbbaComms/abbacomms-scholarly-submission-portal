@@ -32,13 +32,13 @@ export function LiveSubmissionWizard({
   const [title, setTitle] = useState(sourceSubmission ? `${sourceSubmission.title} (Extended Journal Version)` : "");
   const [abstract, setAbstract] = useState(sourceSubmission?.abstract || "");
   const [keywords, setKeywords] = useState(sourceSubmission?.keywords || "");
-  const [wordCount, setWordCount] = useState("4500");
+  const [wordCount, setWordCount] = useState("");
   const [coauthors, setCoauthors] = useState<CoauthorInput[]>([]);
 
-  // CEO-mandated ethics & originality disclosures
+  // CEO-mandated ethics & originality disclosures (un-prefilled with example guidance)
   const [fundingStatement, setFundingStatement] = useState("");
-  const [coiDeclaration, setCoiDeclaration] = useState("The authors declare no conflicts of interest.");
-  const [aiUseDisclosure, setAiUseDisclosure] = useState("No generative AI tools were used in preparing this manuscript.");
+  const [coiDeclaration, setCoiDeclaration] = useState("");
+  const [aiUseDisclosure, setAiUseDisclosure] = useState("");
   const [relatedDisclosed, setRelatedDisclosed] = useState(Boolean(sourceSubmission));
   const [relatedNote, setRelatedNote] = useState(
     sourceSubmission ? `Extended version of AICIC 2027 conference paper ${sourceSubmission.reference}.` : ""
@@ -51,6 +51,7 @@ export function LiveSubmissionWizard({
   const [originality, setOriginality] = useState(false);
   const [step, setStep] = useState<"details" | "review" | "receipt">("details");
   const [error, setError] = useState("");
+  const [validationErrors, setValidationErrors] = useState<{ id: string; message: string }[]>([]);
   const [draftNotice, setDraftNotice] = useState("");
   const [receipt, setReceipt] = useState<{ id: string; reference: string; fileName: string } | null>(null);
   const [pending, startTransition] = useTransition();
@@ -161,18 +162,42 @@ export function LiveSubmissionWizard({
   function handleReview(e: FormEvent) {
     e.preventDefault();
     setError("");
+    const errs: { id: string; message: string }[] = [];
     if (!trackId) {
-      setError("No active track is configured for this programme yet. Please contact the administrator.");
-      return;
+      errs.push({ id: "field-track", message: "No active track is selected or configured for this programme." });
     }
-    if (!file) {
-      setError("Please attach your anonymized manuscript file (PDF, DOC, or DOCX).");
-      return;
+    if (!title.trim() || title.trim().length < 5) {
+      errs.push({ id: "field-title", message: "Manuscript title is required (minimum 5 characters)." });
+    }
+    if (!abstract.trim() || abstract.trim().length < 20) {
+      errs.push({ id: "field-abstract", message: "Manuscript abstract is required (minimum 20 characters)." });
+    }
+    if (!keywords.trim()) {
+      errs.push({ id: "field-keywords", message: "Keywords are required (comma-separated, at least 3 keywords)." });
+    }
+    if (!wordCount.trim() || Number(wordCount) < 100) {
+      errs.push({ id: "field-wordcount", message: "Estimated word count is required (minimum 100 words)." });
+    }
+    if (!coiDeclaration.trim()) {
+      errs.push({ id: "field-coi", message: "Conflict of interest declaration is required (state conflicts or 'None to declare')." });
+    }
+    if (!aiUseDisclosure.trim()) {
+      errs.push({ id: "field-ai", message: "Generative AI use disclosure is required (state tools used or 'None used')." });
     }
     if (relatedDisclosed && relatedNote.trim().length < 5) {
-      setError("Please describe your related publication, conference version, or concurrent submission.");
+      errs.push({ id: "field-related", message: "Related publication details are required when prior related work is indicated." });
+    }
+    if (!file) {
+      errs.push({ id: "field-file", message: "Anonymized manuscript file (PDF, DOC, or DOCX) must be attached." });
+    }
+
+    if (errs.length > 0) {
+      setValidationErrors(errs);
+      setError(`Please complete all required fields (${errs.length} item${errs.length === 1 ? "" : "s"} missing).`);
       return;
     }
+
+    setValidationErrors([]);
     setStep("review");
   }
 
@@ -272,10 +297,45 @@ export function LiveSubmissionWizard({
       {draftNotice && step === "details" && (
         <p className="inline-feedback ok" role="status" style={{ marginBottom: 14 }}>{draftNotice}</p>
       )}
-      {error && <div className="live-alert" role="alert"><strong>Action needed</strong><span>{error}</span></div>}
+      {error && !validationErrors.length && (
+        <div className="live-alert" role="alert"><strong>Action needed</strong><span>{error}</span></div>
+      )}
+
+      {validationErrors.length > 0 && (
+        <div className="live-alert" role="alert" style={{ background: "#fee2e2", borderColor: "#ef4444", color: "#991b1b", marginBottom: 16 }}>
+          <strong>Please fix the following {validationErrors.length} item{validationErrors.length === 1 ? "" : "s"} before continuing:</strong>
+          <ul style={{ margin: "8px 0 0", paddingLeft: 20 }}>
+            {validationErrors.map((err) => (
+              <li key={err.id}>
+                <a
+                  href={`#${err.id}`}
+                  style={{ color: "#b91c1c", textDecoration: "underline", fontWeight: 600 }}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    const el = document.getElementById(err.id);
+                    el?.scrollIntoView({ behavior: "smooth" });
+                    el?.querySelector("input, select, textarea")?.focus();
+                  }}
+                >
+                  {err.message}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {step === "details" && (
         <form onSubmit={handleReview} className="portal-form">
+          {programme === "AICIC" && (
+            <div className="callout-box" style={{ background: "#fef3c7", borderColor: "#f59e0b", color: "#92400e", marginTop: 0, marginBottom: 16 }}>
+              <strong>AICIC 2027 Intake Schedule Notice</strong>
+              <p style={{ margin: "4px 0 0" }}>
+                Submissions for AICIC 2027 officially open on <strong>16 January 2027</strong>. You are welcome to prepare your manuscript details and use <strong>"Save draft"</strong> now. Submissions will be accepted for formal screening starting 16 Jan 2027 (deadline: 31 March 2027, 23:59 WAT).
+              </p>
+            </div>
+          )}
+
           <div className="callout-box" style={{ marginTop: 0 }}>
             <strong>Anonymous manuscript preparation</strong>
             <p>
@@ -292,7 +352,7 @@ export function LiveSubmissionWizard({
                 disabled={!!sourceSubmission}
                 onChange={(e) => switchProgramme(e.target.value as ProgrammeCode)}
               >
-                <option value="AICIC">AICIC 2027 Conference (Deadline: 31 March 2027)</option>
+                <option value="AICIC">AICIC 2027 Conference (Opens 16 Jan · Deadline: 31 March 2027)</option>
                 <option value="AJIC">AJIC Journal (Rolling Year-Round Intake)</option>
               </select>
             </label>
@@ -306,8 +366,8 @@ export function LiveSubmissionWizard({
             </label>
           </div>
 
-          <label className="form-field">
-            <span>{programme === "AICIC" ? "Official AICIC 2027 academic track" : "AJIC journal focus area"}</span>
+          <label className="form-field" id="field-track">
+            <span>{programme === "AICIC" ? "Official AICIC 2027 academic track *" : "AJIC journal focus area *"}</span>
             <select value={trackId} onChange={(e) => setTrackId(e.target.value)} required>
               {currentProg.tracks.map((t) => (
                 <option key={t.id} value={t.id}>{t.name}</option>
@@ -341,27 +401,42 @@ export function LiveSubmissionWizard({
             ))}
           </div>
 
-          <label className="form-field">
-            <span>Manuscript title</span>
-            <input required minLength={5} maxLength={240} value={title} onChange={(e) => setTitle(e.target.value)} />
+          <label className="form-field" id="field-title">
+            <span>Manuscript title *</span>
+            <input required minLength={5} maxLength={240} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Assessing Digital Infrastructure and Civic Trust in Emerging Democracies" />
           </label>
 
-          <label className="form-field">
+          <label className="form-field" id="field-abstract">
             <span className="field-label-split">
-              <span>Abstract</span>
+              <span>Abstract *</span>
               <small className="word-counter">{abstractWords} {abstractWords === 1 ? "word" : "words"}</small>
             </span>
-            <textarea required minLength={20} rows={5} value={abstract} onChange={(e) => setAbstract(e.target.value)} />
+            <textarea required minLength={20} rows={5} value={abstract} onChange={(e) => setAbstract(e.target.value)} placeholder="State the background, research objectives, methodology, key findings, and scholarly implications…" />
           </label>
 
           <div className="form-grid-2">
-            <label className="form-field">
-              <span>Keywords (comma-separated)</span>
+            <label className="form-field" id="field-keywords">
+              <span>Keywords (comma-separated) *</span>
               <input required placeholder="e.g. digital inclusion, AI ethics, strategic communication" value={keywords} onChange={(e) => setKeywords(e.target.value)} />
             </label>
-            <label className="form-field">
-              <span>Estimated word count</span>
-              <input type="number" min={100} max={50000} required value={wordCount} onChange={(e) => setWordCount(e.target.value)} />
+            <label className="form-field" id="field-wordcount">
+              <span className="field-label-split">
+                <span>Estimated word count *</span>
+                <small className="muted-note">
+                  {category.includes("Short")
+                    ? "Max 4,000 words"
+                    : category.includes("Extended")
+                    ? "Max 1,500 words"
+                    : category.includes("Review")
+                    ? "Max 10,000 words"
+                    : category.includes("Case")
+                    ? "Max 5,000 words"
+                    : category.includes("Policy")
+                    ? "Max 3,000 words"
+                    : "Max 8,000 words"}
+                </small>
+              </span>
+              <input type="number" min={100} max={50000} required placeholder="e.g. 5200" value={wordCount} onChange={(e) => setWordCount(e.target.value)} />
             </label>
           </div>
 
@@ -377,19 +452,21 @@ export function LiveSubmissionWizard({
                   placeholder="Grant agency & number, or leave blank if unfunded"
                 />
               </label>
-              <label className="form-field">
-                <span>Conflict of interest declaration</span>
+              <label className="form-field" id="field-coi">
+                <span>Conflict of interest declaration *</span>
                 <input
                   required
+                  placeholder="e.g. None to declare / No financial or commercial conflicts of interest"
                   value={coiDeclaration}
                   onChange={(e) => setCoiDeclaration(e.target.value)}
                 />
               </label>
             </div>
-            <label className="form-field">
-              <span>Generative AI use &amp; disclosure</span>
+            <label className="form-field" id="field-ai">
+              <span>Generative AI use &amp; disclosure *</span>
               <input
                 required
+                placeholder="e.g. None used / No generative AI tools were used in preparing this manuscript"
                 value={aiUseDisclosure}
                 onChange={(e) => setAiUseDisclosure(e.target.value)}
               />
@@ -405,9 +482,9 @@ export function LiveSubmissionWizard({
               </span>
             </label>
             {relatedDisclosed && (
-              <div className="portal-form">
+              <div className="portal-form" id="field-related">
                 <label className="form-field">
-                  <span>Related publication details (title, venue, DOI/URL, or AICIC reference)</span>
+                  <span>Related publication details (title, venue, DOI/URL, or AICIC reference) *</span>
                   <textarea
                     required
                     minLength={5}
@@ -430,8 +507,8 @@ export function LiveSubmissionWizard({
             )}
           </div>
 
-          <div className="form-field">
-            <span>Anonymized manuscript file (PDF, DOC, or DOCX · max 25 MB)</span>
+          <div className="form-field" id="field-file">
+            <span>Anonymized manuscript file (PDF, DOC, or DOCX · max 25 MB) *</span>
             <label
               className={`upload-dropzone ${dragOver ? "dragging" : ""} ${file ? "has-file" : ""}`}
               onDragOver={(e) => {

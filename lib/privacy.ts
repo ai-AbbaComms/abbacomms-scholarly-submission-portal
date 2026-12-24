@@ -13,9 +13,15 @@ const REDACTED_KEYS = new Set([
   "password",
   "token",
   "secret",
+  "name",
+  "file_id",
+  "media_type",
+  "size_bytes",
+  "target_user_id",
 ]);
 
 const EMAIL_REGEX = /([a-zA-Z0-9._%+-]+)@([a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/g;
+const FILENAME_REGEX = /\b[a-zA-Z0-9_.-]+\.(pdf|docx?|odt|rtf|zip|png|jpe?g)\b/gi;
 
 export function maskEmail(raw: string | null | undefined): string {
   const email = (raw || "").trim();
@@ -33,7 +39,26 @@ export function maskEmail(raw: string | null | undefined): string {
 export function redactAuditFailure(raw: string | null | undefined): string {
   const text = (raw || "").trim();
   if (!text) return "";
-  return text.replace(EMAIL_REGEX, (match) => maskEmail(match));
+  let readable = text;
+  try {
+    if (text.startsWith("{") && text.endsWith("}")) {
+      const parsed = JSON.parse(text);
+      if (typeof parsed === "object" && parsed !== null) {
+        readable =
+          parsed.message ||
+          parsed.error ||
+          parsed.description ||
+          parsed.name ||
+          Object.values(parsed)
+            .filter((v) => typeof v === "string")
+            .join(" · ") ||
+          text;
+      }
+    }
+  } catch {
+    // Keep raw string if not valid JSON
+  }
+  return readable.replace(EMAIL_REGEX, (match) => maskEmail(match));
 }
 
 function formatKeyLabel(key: string): string {
@@ -53,6 +78,8 @@ function formatKeyLabel(key: string): string {
     fee_required: "Fee required",
     failure_code: "Delivery note",
     outbox_id: "Outbox ID",
+    kind: "Kind",
+    file_kind: "File kind",
   };
   return map[key] || key.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
 }
@@ -65,10 +92,22 @@ export function formatAuditEventSummary(
     return `Event recorded (${action})`;
   }
 
+  // Sanitise legacy or new file.uploaded events cleanly without exposing manuscript filenames
+  if (action === "file.uploaded") {
+    const kind = String(details.kind || details.file_kind || "manuscript");
+    return `File uploaded · Kind: ${kind}`;
+  }
+
   const parts: string[] = [];
   for (const [key, value] of Object.entries(details)) {
     const lower = key.toLowerCase();
-    if (REDACTED_KEYS.has(lower) || lower.includes("filename") || lower.includes("file_name") || lower.includes("path")) {
+    if (
+      REDACTED_KEYS.has(lower) ||
+      lower.includes("filename") ||
+      lower.includes("file_name") ||
+      lower.includes("path") ||
+      lower.includes("secret")
+    ) {
       continue;
     }
     if (value === null || value === undefined || value === "") continue;
@@ -87,7 +126,9 @@ export function formatAuditEventSummary(
       continue;
     }
 
-    const text = String(value).replace(EMAIL_REGEX, (m) => maskEmail(m));
+    let text = String(value)
+      .replace(EMAIL_REGEX, (m) => maskEmail(m))
+      .replace(FILENAME_REGEX, "[manuscript file]");
     const clipped = text.length > 80 ? `${text.slice(0, 77)}…` : text;
     parts.push(`${formatKeyLabel(key)}: ${clipped}`);
     if (parts.length >= 4) break;

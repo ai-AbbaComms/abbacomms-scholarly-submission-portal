@@ -1,12 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { FormEvent, useState, useTransition } from "react";
+import { FormEvent, useMemo, useState, useTransition } from "react";
 import {
   grantRoleAction,
+  inviteUserByEmailAction,
   respondSupportTicketAction,
   retryOutboxNotificationAction,
   revokeRoleAction,
+  toggleSuspendRoleAction,
   updateProgrammeFeeAction,
   updateProgrammeSettingsAction,
   upsertTrackAction,
@@ -21,7 +23,7 @@ import {
 } from "../../lib/portal-types";
 import { formatAuditEventSummary, maskEmail, redactAuditFailure } from "../../lib/privacy";
 
-type TrackRow = { id: string; programme_code: ProgrammeCode; name: string; active: boolean };
+type TrackRow = { id: string; programme_code: ProgrammeCode; name: string; active: boolean; display_order?: number };
 type SettingsRow = {
   programme_code: ProgrammeCode;
   deadline_at: string | null;
@@ -59,6 +61,31 @@ export type AdminSupportTicket = {
   updated_at: string;
 };
 
+const DEFAULT_TEMPLATES: Record<ProgrammeCode, Record<string, string>> = {
+  AICIC: {
+    decision_published:
+      "The Scientific & Technical Committee has concluded its review of your manuscript for AICIC 2027. Please sign in to your workspace to view the formal committee decision, chair recommendation, and reviewer feedback.",
+    submission_received:
+      "Thank you for your submission to AICIC 2027. Your manuscript has been registered and queued for initial completeness and scope screening.",
+    corrections_requested:
+      "Following screening, clarifications or corrections are requested before peer review can proceed. Please sign in to review screening feedback.",
+    reviewer_invited:
+      "You have been invited to serve as an independent peer reviewer for AICIC 2027. Please sign in to inspect the abstract, declare any conflict of interest, and accept or decline.",
+  },
+  AJIC: {
+    decision_published:
+      "The Editorial Board has recorded a formal decision on your submission to the AbbaComms Journal of Innovation & Communication (AJIC). Please sign in to your workspace to view the editorial decision and reviewer feedback.",
+    submission_received:
+      "Thank you for your submission to AJIC. Your manuscript has been registered and queued for initial editorial screening.",
+    corrections_requested:
+      "Following editorial screening, corrections are requested before peer review can proceed. Please sign in to review editorial feedback.",
+    reviewer_invited:
+      "You have been invited to review an article submission for AJIC. Please sign in to review the abstract, complete the conflict-of-interest check, and accept or decline.",
+    ajic_invitation:
+      "Following successful presentation at AICIC 2027, you are invited to submit an extended journal version to AJIC for independent editorial review.",
+  },
+};
+
 export function LiveAdminPanel({
   section,
   users,
@@ -80,22 +107,46 @@ export function LiveAdminPanel({
   const [notice, setNotice] = useState<{ type: "ok" | "error"; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
 
-  // Grant role form state
+  // People: Grant role form state
   const [selectedUserId, setSelectedUserId] = useState(users[0]?.user_id || "");
   const [grantProg, setGrantProg] = useState<ProgrammeCode>("AICIC");
   const [grantRole, setGrantRole] = useState<PortalRole>("chair");
-  const [grantTrackId, setGrantTrackId] = useState(tracks.find((t) => t.programme_code === "AICIC")?.id || "");
+  const [grantTrackId, setGrantTrackId] = useState(
+    tracks.find((t) => t.programme_code === "AICIC" && t.active)?.id || ""
+  );
 
-  // New track form state
+  // People: Invite by email state
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteProg, setInviteProg] = useState<ProgrammeCode>("AICIC");
+  const [inviteRole, setInviteRole] = useState<PortalRole>("reviewer");
+  const [inviteTrackId, setInviteTrackId] = useState(
+    tracks.find((t) => t.programme_code === "AICIC" && t.active)?.id || ""
+  );
+
+  // People: Search & Filter state
+  const [userSearch, setUserSearch] = useState("");
+  const [userRoleFilter, setUserRoleFilter] = useState<"ALL" | PortalRole>("ALL");
+
+  // Tracks: New track & Edit track state
   const [trackProg, setTrackProg] = useState<ProgrammeCode>("AICIC");
   const [trackName, setTrackName] = useState("");
+  const [editingTrackId, setEditingTrackId] = useState<string | null>(null);
+  const [editingTrackName, setEditingTrackName] = useState("");
+
+  // Outbox filter state
+  const [outboxFilter, setOutboxFilter] = useState<"ALL" | "sent" | "failed" | "queued">("ALL");
+
+  // Audit search state
+  const [auditSearch, setAuditSearch] = useState("");
+
+  // Support ticket filter state
   const [ticketFilter, setTicketFilter] = useState<"ALL" | "Open" | "In Progress" | "Resolved" | "Closed">("ALL");
 
   function handleRetryOutbox(outboxId: string) {
     setNotice(null);
     startTransition(async () => {
       const res = await retryOutboxNotificationAction(outboxId);
-      setNotice(res.ok ? { type: "ok", text: res.message || "Email sent." } : { type: "error", text: res.error });
+      setNotice(res.ok ? { type: "ok", text: res.message || "Email dispatched." } : { type: "error", text: res.error });
       router.refresh();
     });
   }
@@ -128,10 +179,28 @@ export function LiveAdminPanel({
         targetUserId: selectedUserId,
         programme: grantProg,
         role: grantRole,
-        trackId: grantRole === "chair" ? grantTrackId : null,
+        trackId: (grantRole === "chair" || grantRole === "editor") ? grantTrackId || null : null,
       });
       setNotice(res.ok ? { type: "ok", text: res.message || "Role granted." } : { type: "error", text: res.error });
       if (res.ok) router.refresh();
+    });
+  }
+
+  function handleInviteUser(e: FormEvent) {
+    e.preventDefault();
+    setNotice(null);
+    startTransition(async () => {
+      const res = await inviteUserByEmailAction({
+        email: inviteEmail,
+        programme: inviteProg,
+        role: inviteRole,
+        trackId: (inviteRole === "chair" || inviteRole === "editor") ? inviteTrackId || null : null,
+      });
+      setNotice(res.ok ? { type: "ok", text: res.message || "Invitation sent." } : { type: "error", text: res.error });
+      if (res.ok) {
+        setInviteEmail("");
+        router.refresh();
+      }
     });
   }
 
@@ -140,6 +209,15 @@ export function LiveAdminPanel({
     startTransition(async () => {
       const res = await revokeRoleAction(roleId);
       setNotice(res.ok ? { type: "ok", text: res.message || "Role revoked." } : { type: "error", text: res.error });
+      if (res.ok) router.refresh();
+    });
+  }
+
+  function handleToggleSuspendRole(roleId: string, currentlySuspended: boolean) {
+    setNotice(null);
+    startTransition(async () => {
+      const res = await toggleSuspendRoleAction({ roleId, suspend: !currentlySuspended });
+      setNotice(res.ok ? { type: "ok", text: res.message || "Role updated." } : { type: "error", text: res.error });
       if (res.ok) router.refresh();
     });
   }
@@ -166,6 +244,25 @@ export function LiveAdminPanel({
     });
   }
 
+  function handleSaveTrackName(t: TrackRow) {
+    if (!editingTrackName.trim()) return;
+    setNotice(null);
+    startTransition(async () => {
+      const res = await upsertTrackAction({
+        programme: t.programme_code,
+        name: editingTrackName.trim(),
+        active: t.active,
+        trackId: t.id,
+      });
+      setNotice(res.ok ? { type: "ok", text: `Track renamed to "${editingTrackName.trim()}".` } : { type: "error", text: res.error });
+      if (res.ok) {
+        setEditingTrackId(null);
+        setEditingTrackName("");
+        router.refresh();
+      }
+    });
+  }
+
   function handleSaveSettings(e: FormEvent<HTMLFormElement>, prog: ProgrammeCode, existing: SettingsRow | undefined) {
     e.preventDefault();
     setNotice(null);
@@ -182,10 +279,21 @@ export function LiveAdminPanel({
       .filter(Boolean);
     const target = Math.max(1, Math.min(5, Number(fd.get("target")) || 2));
     const anonymity = String(fd.get("anonymity") || "Double-anonymous");
-    const decisionTemplate = String(fd.get("decision_template") || "").trim();
     const feeRequired = fd.get("fee_required") === "on";
     const feeMajor = Math.max(0, Number(fd.get("submission_fee_major")) || 0);
     const currency = (String(fd.get("currency") || "NGN") === "USD" ? "USD" : "NGN") as "NGN" | "USD";
+
+    // Gather notification templates beyond decision letter
+    const notificationTemplates: Record<string, string> = {
+      ...(existing?.notification_templates || {}),
+      decision_published: String(fd.get("tmpl_decision") || "").trim() || DEFAULT_TEMPLATES[prog].decision_published,
+      submission_received: String(fd.get("tmpl_received") || "").trim() || DEFAULT_TEMPLATES[prog].submission_received,
+      corrections_requested: String(fd.get("tmpl_corrections") || "").trim() || DEFAULT_TEMPLATES[prog].corrections_requested,
+      reviewer_invited: String(fd.get("tmpl_reviewer") || "").trim() || DEFAULT_TEMPLATES[prog].reviewer_invited,
+    };
+    if (prog === "AJIC") {
+      notificationTemplates.ajic_invitation = String(fd.get("tmpl_invitation") || "").trim() || DEFAULT_TEMPLATES.AJIC.ajic_invitation;
+    }
 
     startTransition(async () => {
       const res = await updateProgrammeSettingsAction({
@@ -198,10 +306,7 @@ export function LiveAdminPanel({
           anonymity,
           criteria: criteria.length ? criteria : ["Originality", "Relevance", "Methodology", "Clarity", "Contribution"],
         },
-        notificationTemplates: {
-          ...(existing?.notification_templates || {}),
-          decision_published: decisionTemplate,
-        },
+        notificationTemplates,
       });
       if (!res.ok) {
         setNotice({ type: "error", text: res.error });
@@ -213,10 +318,46 @@ export function LiveAdminPanel({
         amountMajor: feeMajor,
         currency,
       });
-      setNotice(feeRes.ok ? { type: "ok", text: `${prog} policy and Paystack fee saved.` } : { type: "error", text: feeRes.error });
+      setNotice(feeRes.ok ? { type: "ok", text: `${prog} policies and templates saved.` } : { type: "error", text: feeRes.error });
       if (feeRes.ok) router.refresh();
     });
   }
+
+  // Filtered lists
+  const filteredUsers = useMemo(() => {
+    const q = userSearch.trim().toLowerCase();
+    return users.filter((u) => {
+      if (userRoleFilter !== "ALL" && !u.roles.some((r) => r.role === userRoleFilter)) return false;
+      if (!q) return true;
+      return (
+        u.display_name.toLowerCase().includes(q) ||
+        u.email.toLowerCase().includes(q) ||
+        (u.affiliation || "").toLowerCase().includes(q)
+      );
+    });
+  }, [users, userSearch, userRoleFilter]);
+
+  const filteredOutbox = useMemo(() => {
+    return outbox.filter((o) => {
+      if (outboxFilter === "ALL") return true;
+      if (outboxFilter === "sent") return o.status === "sent";
+      if (outboxFilter === "failed") return o.status === "failed";
+      if (outboxFilter === "queued") return o.status !== "sent" && o.status !== "failed";
+      return true;
+    });
+  }, [outbox, outboxFilter]);
+
+  const filteredAuditEvents = useMemo(() => {
+    const q = auditSearch.trim().toLowerCase();
+    if (!q) return auditEvents;
+    return auditEvents.filter((ev) => {
+      return (
+        ev.action.toLowerCase().includes(q) ||
+        (ev.programme_code || "").toLowerCase().includes(q) ||
+        formatAuditEventSummary(ev.action, ev.details).toLowerCase().includes(q)
+      );
+    });
+  }, [auditEvents, auditSearch]);
 
   return (
     <>
@@ -327,7 +468,7 @@ export function LiveAdminPanel({
             <div className="app-card-head">
               <div>
                 <h2>Assign committee or staff role</h2>
-                <p>Grant Track Chair, Journal Editor, Administrator, or Reviewer access to registered accounts.</p>
+                <p>Grant Track Chair, Journal Editor, Administrator, Reviewer, or Committee access to registered accounts.</p>
               </div>
             </div>
             <form className="portal-form" onSubmit={handleGrantRole}>
@@ -351,6 +492,8 @@ export function LiveAdminPanel({
                       setGrantProg(next);
                       if (next === "AJIC" && grantRole === "chair") setGrantRole("editor");
                       if (next === "AICIC" && grantRole === "editor") setGrantRole("chair");
+                      const firstTrack = tracks.find((t) => t.programme_code === next && t.active)?.id || "";
+                      setGrantTrackId(firstTrack);
                     }}
                   >
                     <option value="AICIC">AICIC 2027</option>
@@ -359,17 +502,30 @@ export function LiveAdminPanel({
                 </label>
                 <label className="form-field">
                   <span>Role</span>
-                  <select value={grantRole} onChange={(e) => setGrantRole(e.target.value as PortalRole)}>
+                  <select
+                    value={grantRole}
+                    onChange={(e) => {
+                      const r = e.target.value as PortalRole;
+                      setGrantRole(r);
+                      if (r === "chair") {
+                        setGrantTrackId(tracks.find((t) => t.programme_code === "AICIC" && t.active)?.id || "");
+                      } else if (r === "editor") {
+                        setGrantTrackId(tracks.find((t) => t.programme_code === "AJIC" && t.active)?.id || "");
+                      }
+                    }}
+                  >
                     {grantProg === "AICIC" && <option value="chair">Track Chair (AICIC)</option>}
                     {grantProg === "AICIC" && <option value="committee">Scientific Committee (AICIC)</option>}
                     {grantProg === "AJIC" && <option value="editor">Journal Editor (AJIC)</option>}
+                    <option value="reviewer">Reviewer</option>
                     <option value="production">Production Desk</option>
                     <option value="admin">Administrator</option>
-                    <option value="reviewer">Reviewer</option>
                     <option value="author">Author</option>
                   </select>
                 </label>
               </div>
+
+              {/* Track assignment for AICIC Track Chair */}
               {grantRole === "chair" && grantProg === "AICIC" && (
                 <label className="form-field">
                   <span>Assigned AICIC track</span>
@@ -382,6 +538,22 @@ export function LiveAdminPanel({
                   </select>
                 </label>
               )}
+
+              {/* Section assignment for AJIC Journal Editor */}
+              {grantRole === "editor" && grantProg === "AJIC" && (
+                <label className="form-field">
+                  <span>Assigned AJIC section / subject area</span>
+                  <select value={grantTrackId} onChange={(e) => setGrantTrackId(e.target.value)} required>
+                    <option value="">All sections / General Editor</option>
+                    {tracks
+                      .filter((t) => t.programme_code === "AJIC" && t.active)
+                      .map((t) => (
+                        <option key={t.id} value={t.id}>{t.name}</option>
+                      ))}
+                  </select>
+                </label>
+              )}
+
               <div className="form-actions">
                 <button type="submit" className="button primary" disabled={pending || !selectedUserId}>
                   {pending ? "Saving…" : "Grant role"}
@@ -390,53 +562,178 @@ export function LiveAdminPanel({
             </form>
           </section>
 
+          {/* Invite researcher or editor by email */}
           <section className="app-card">
             <div className="app-card-head">
               <div>
-                <h2>Registered accounts ({users.length})</h2>
-                <p>Click × on any role chip to revoke that permission.</p>
+                <h2>Invite researcher by email</h2>
+                <p>Send an invitation to join as a Reviewer, Track Chair, Journal Editor, or Committee member.</p>
               </div>
             </div>
-            <div className="live-table-wrap">
-              <table className="live-table">
-                <thead>
-                  <tr>
-                    <th>Researcher</th>
-                    <th>Affiliation</th>
-                    <th>Assigned roles</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {users.map((u) => (
-                    <tr key={u.user_id}>
-                      <td>
-                        <strong>{u.display_name}</strong>
-                        <small>{u.email}</small>
-                      </td>
-                      <td>{u.affiliation || "—"}</td>
-                      <td>
-                        <div className="role-chip-row">
-                          {u.roles.map((r) => (
-                            <span className="role-chip" key={r.id}>
-                              {r.programme_code} · {r.role}
-                              {r.track_name ? ` (${r.track_name})` : ""}
-                              <button
-                                type="button"
-                                aria-label={`Revoke ${r.role}`}
-                                disabled={pending}
-                                onClick={() => handleRevoke(r.id)}
-                              >
-                                ×
-                              </button>
-                            </span>
-                          ))}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <form className="portal-form" onSubmit={handleInviteUser}>
+              <div className="form-grid-3">
+                <label className="form-field">
+                  <span>Researcher email *</span>
+                  <input
+                    type="email"
+                    required
+                    placeholder="colleague@institution.edu"
+                    value={inviteEmail}
+                    onChange={(e) => setInviteEmail(e.target.value)}
+                  />
+                </label>
+                <label className="form-field">
+                  <span>Programme</span>
+                  <select
+                    value={inviteProg}
+                    onChange={(e) => {
+                      const next = e.target.value as ProgrammeCode;
+                      setInviteProg(next);
+                      if (next === "AJIC" && inviteRole === "chair") setInviteRole("editor");
+                      if (next === "AICIC" && inviteRole === "editor") setInviteRole("chair");
+                      setInviteTrackId(tracks.find((t) => t.programme_code === next && t.active)?.id || "");
+                    }}
+                  >
+                    <option value="AICIC">AICIC 2027</option>
+                    <option value="AJIC">AJIC Journal</option>
+                  </select>
+                </label>
+                <label className="form-field">
+                  <span>Role</span>
+                  <select
+                    value={inviteRole}
+                    onChange={(e) => {
+                      const r = e.target.value as PortalRole;
+                      setInviteRole(r);
+                      if (r === "chair") setInviteTrackId(tracks.find((t) => t.programme_code === "AICIC" && t.active)?.id || "");
+                      if (r === "editor") setInviteTrackId(tracks.find((t) => t.programme_code === "AJIC" && t.active)?.id || "");
+                    }}
+                  >
+                    <option value="reviewer">Reviewer</option>
+                    {inviteProg === "AICIC" && <option value="chair">Track Chair (AICIC)</option>}
+                    {inviteProg === "AICIC" && <option value="committee">Scientific Committee (AICIC)</option>}
+                    {inviteProg === "AJIC" && <option value="editor">Journal Editor (AJIC)</option>}
+                    <option value="author">Author</option>
+                    <option value="admin">Administrator</option>
+                  </select>
+                </label>
+              </div>
+
+              {(inviteRole === "chair" || inviteRole === "editor") && (
+                <label className="form-field">
+                  <span>{inviteRole === "chair" ? "Assigned AICIC track" : "Assigned AJIC section (optional)"}</span>
+                  <select value={inviteTrackId} onChange={(e) => setInviteTrackId(e.target.value)}>
+                    {inviteRole === "editor" && <option value="">All sections / General Editor</option>}
+                    {tracks
+                      .filter((t) => t.programme_code === inviteProg && t.active)
+                      .map((t) => (
+                        <option key={t.id} value={t.id}>{t.name}</option>
+                      ))}
+                  </select>
+                </label>
+              )}
+
+              <div className="form-actions">
+                <button type="submit" className="button primary" disabled={pending || !inviteEmail.trim()}>
+                  {pending ? "Sending…" : "Send invitation email"}
+                </button>
+              </div>
+            </form>
+          </section>
+
+          {/* Registered accounts with search & filter */}
+          <section className="app-card">
+            <div className="app-card-head">
+              <div>
+                <h2>Registered accounts ({filteredUsers.length} of {users.length})</h2>
+                <p>Filter researchers, manage assignments, suspend or revoke permissions.</p>
+              </div>
             </div>
+            <div className="table-toolbar" style={{ padding: "0 0 16px" }}>
+              <input
+                type="search"
+                aria-label="Search researchers"
+                placeholder="Search name, email, or affiliation…"
+                value={userSearch}
+                onChange={(e) => setUserSearch(e.target.value)}
+              />
+              <select
+                aria-label="Filter by role"
+                value={userRoleFilter}
+                onChange={(e) => setUserRoleFilter(e.target.value as typeof userRoleFilter)}
+              >
+                <option value="ALL">All roles</option>
+                <option value="chair">Track Chairs</option>
+                <option value="editor">Journal Editors</option>
+                <option value="reviewer">Reviewers</option>
+                <option value="committee">Scientific Committee</option>
+                <option value="admin">Administrators</option>
+                <option value="author">Authors</option>
+              </select>
+            </div>
+            {filteredUsers.length ? (
+              <div className="live-table-wrap">
+                <table className="live-table">
+                  <thead>
+                    <tr>
+                      <th>Researcher</th>
+                      <th>Affiliation</th>
+                      <th>Assigned roles</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredUsers.map((u) => (
+                      <tr key={u.user_id}>
+                        <td>
+                          <strong>{u.display_name}</strong>
+                          <small>{u.email}</small>
+                        </td>
+                        <td>{u.affiliation || "—"}</td>
+                        <td>
+                          <div className="role-chip-row">
+                            {u.roles.map((r) => (
+                              <span
+                                className={`role-chip ${r.suspended ? "suspended" : ""}`}
+                                key={r.id}
+                                style={r.suspended ? { opacity: 0.6, background: "#f1f5f9", borderColor: "#cbd5e1" } : undefined}
+                              >
+                                {r.programme_code} · {r.role}
+                                {r.track_name ? ` (${r.track_name})` : ""}
+                                {r.suspended ? " [Suspended]" : ""}
+                                <button
+                                  type="button"
+                                  title={r.suspended ? "Resume this role" : "Suspend this role"}
+                                  aria-label={r.suspended ? "Resume role" : "Suspend role"}
+                                  disabled={pending}
+                                  onClick={() => handleToggleSuspendRole(r.id, Boolean(r.suspended))}
+                                  style={{ margin: "0 2px", fontSize: 11 }}
+                                >
+                                  {r.suspended ? "Resume" : "Suspend"}
+                                </button>
+                                <button
+                                  type="button"
+                                  title={`Revoke ${r.role}`}
+                                  aria-label={`Revoke ${r.role}`}
+                                  disabled={pending}
+                                  onClick={() => handleRevoke(r.id)}
+                                >
+                                  ×
+                                </button>
+                              </span>
+                            ))}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="live-empty">
+                <strong>No accounts match your query</strong>
+                <p>Try adjusting your search query or role filter.</p>
+              </div>
+            )}
           </section>
         </>
       )}
@@ -477,7 +774,7 @@ export function LiveAdminPanel({
                   Configured tracks &amp; focus areas ({tracks.filter((t) => t.active).length} active)
                 </h2>
                 <p>
-                  Single source of truth for public pages and the Author submission form — AICIC:{" "}
+                  Single source of truth for public pages and Author submission form — AICIC:{" "}
                   <strong>{tracks.filter((t) => t.programme_code === "AICIC" && t.active).length} active</strong> · AJIC:{" "}
                   <strong>{tracks.filter((t) => t.programme_code === "AJIC" && t.active).length} active</strong>
                   {tracks.some((t) => !t.active) ? ` (${tracks.filter((t) => !t.active).length} paused legacy preserved for historical submissions)` : ""}.
@@ -491,7 +788,7 @@ export function LiveAdminPanel({
                     <th>Programme</th>
                     <th>Track / Focus area</th>
                     <th>Status</th>
-                    <th>Action</th>
+                    <th>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -500,12 +797,61 @@ export function LiveAdminPanel({
                     .map((t) => (
                     <tr key={t.id}>
                       <td><strong>{t.programme_code}</strong></td>
-                      <td>{t.name}</td>
+                      <td>
+                        {editingTrackId === t.id ? (
+                          <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                            <input
+                              type="text"
+                              value={editingTrackName}
+                              onChange={(e) => setEditingTrackName(e.target.value)}
+                              style={{ padding: "4px 8px", fontSize: 13 }}
+                              autoFocus
+                            />
+                            <button
+                              type="button"
+                              className="btn-subtle"
+                              disabled={pending || !editingTrackName.trim()}
+                              onClick={() => handleSaveTrackName(t)}
+                            >
+                              Save
+                            </button>
+                            <button
+                              type="button"
+                              className="btn-subtle"
+                              onClick={() => {
+                                setEditingTrackId(null);
+                                setEditingTrackName("");
+                              }}
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        ) : (
+                          <span>{t.name}</span>
+                        )}
+                      </td>
                       <td><span className={`status-pill ${t.active ? "green" : "red"}`}>{t.active ? "Active" : "Paused (legacy)"}</span></td>
                       <td>
-                        <button type="button" className="btn-subtle" disabled={pending} onClick={() => handleToggleTrack(t)}>
-                          {t.active ? "Pause" : "Activate"}
-                        </button>
+                        <div style={{ display: "flex", gap: 6 }}>
+                          <button
+                            type="button"
+                            className="btn-subtle"
+                            disabled={pending}
+                            onClick={() => {
+                              if (editingTrackId === t.id) {
+                                setEditingTrackId(null);
+                              } else {
+                                setEditingTrackId(t.id);
+                                setEditingTrackName(t.name);
+                              }
+                            }}
+                          >
+                            {editingTrackId === t.id ? "Close" : "Rename"}
+                          </button>
+                          <button type="button" className="btn-subtle" disabled={pending} onClick={() => handleToggleTrack(t)}>
+                            {t.active ? "Pause" : "Activate"}
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -528,7 +874,7 @@ export function LiveAdminPanel({
                 <div className="app-card-head">
                   <div>
                     <h2>{prog === "AICIC" ? "AICIC 2027 Conference" : "AJIC Journal"}</h2>
-                    <p>Configure deadlines, accepted categories, review criteria, and decision messaging.</p>
+                    <p>Configure deadlines, accepted categories, review policy, and notification templates.</p>
                   </div>
                 </div>
                 <form
@@ -575,18 +921,73 @@ export function LiveAdminPanel({
                       defaultValue={(current?.review_policy?.criteria || ["Originality", "Relevance", "Methodology", "Clarity", "Contribution"]).join(", ")}
                     />
                   </label>
-                  <label className="form-field">
-                    <span>Decision notification template</span>
-                    <textarea name="decision_template" rows={3} defaultValue={current?.notification_templates?.decision_published || ""} />
-                  </label>
+
+                  {/* Decision & Notification Templates Beyond Decision Letter */}
+                  <fieldset style={{ border: "1px solid #dce5ed", borderRadius: 8, padding: 14, margin: "14px 0" }}>
+                    <legend style={{ fontWeight: 700, padding: "0 6px", color: "var(--navy)" }}>
+                      Notification &amp; Decision Templates
+                    </legend>
+                    <label className="form-field">
+                      <span>Formal decision notice template</span>
+                      <textarea
+                        name="tmpl_decision"
+                        rows={3}
+                        defaultValue={current?.notification_templates?.decision_published || DEFAULT_TEMPLATES[prog].decision_published}
+                      />
+                    </label>
+                    <label className="form-field">
+                      <span>Submission received confirmation template</span>
+                      <textarea
+                        name="tmpl_received"
+                        rows={2}
+                        defaultValue={current?.notification_templates?.submission_received || DEFAULT_TEMPLATES[prog].submission_received}
+                      />
+                    </label>
+                    <label className="form-field">
+                      <span>Corrections requested notice template</span>
+                      <textarea
+                        name="tmpl_corrections"
+                        rows={2}
+                        defaultValue={current?.notification_templates?.corrections_requested || DEFAULT_TEMPLATES[prog].corrections_requested}
+                      />
+                    </label>
+                    <label className="form-field">
+                      <span>Peer reviewer invitation template</span>
+                      <textarea
+                        name="tmpl_reviewer"
+                        rows={2}
+                        defaultValue={current?.notification_templates?.reviewer_invited || DEFAULT_TEMPLATES[prog].reviewer_invited}
+                      />
+                    </label>
+                    {prog === "AJIC" && (
+                      <label className="form-field">
+                        <span>AICIC → AJIC extension invitation template</span>
+                        <textarea
+                          name="tmpl_invitation"
+                          rows={2}
+                          defaultValue={current?.notification_templates?.ajic_invitation || DEFAULT_TEMPLATES.AJIC.ajic_invitation}
+                        />
+                      </label>
+                    )}
+                  </fieldset>
+
+                  {/* Fee configuration consistent with public policy */}
                   <div className="fee-settings-box">
+                    <div style={{ marginBottom: 8 }}>
+                      <strong>{prog === "AICIC" ? "Conference Registration Fee Policy" : "Journal Article Processing Charge (APC)"}</strong>
+                      <p className="muted-note" style={{ margin: "4px 0" }}>
+                        {prog === "AICIC"
+                          ? "Policy: Registration fees will be announced (amount held / to be announced; no submission fee required for manuscript intake)."
+                          : "Policy: Article Processing Charge (APC) of USD 150 is payable after acceptance only. There is no submission fee charged upon initial intake."}
+                      </p>
+                    </div>
                     <label className="form-check">
                       <input type="checkbox" name="fee_required" defaultChecked={Boolean(current?.fee_required)} />
-                      <span>Require Paystack fee for {prog} submissions</span>
+                      <span>Require Paystack fee for {prog}</span>
                     </label>
                     <div className="form-grid-2">
                       <label className="form-field">
-                        <span>Submission fee amount</span>
+                        <span>Fee amount</span>
                         <input
                           type="number"
                           name="submission_fee_major"
@@ -597,13 +998,14 @@ export function LiveAdminPanel({
                       </label>
                       <label className="form-field">
                         <span>Currency</span>
-                        <select name="currency" defaultValue={current?.currency || "NGN"}>
+                        <select name="currency" defaultValue={current?.currency || (prog === "AJIC" ? "USD" : "NGN")}>
                           <option value="NGN">NGN (₦)</option>
                           <option value="USD">USD ($)</option>
                         </select>
                       </label>
                     </div>
                   </div>
+
                   <div className="form-actions">
                     <button type="submit" className="button primary" disabled={pending}>Save {prog} policy</button>
                   </div>
@@ -619,11 +1021,22 @@ export function LiveAdminPanel({
           <section className="app-card">
             <div className="app-card-head">
               <div>
-                <h2>Notification outbox ({outbox.length})</h2>
+                <h2>Notification outbox ({filteredOutbox.length} of {outbox.length})</h2>
                 <p>Queued and dispatched email notifications across both programmes.</p>
               </div>
+              <select
+                aria-label="Filter outbox by delivery status"
+                className="ticket-filter-select"
+                value={outboxFilter}
+                onChange={(e) => setOutboxFilter(e.target.value as typeof outboxFilter)}
+              >
+                <option value="ALL">All delivery statuses</option>
+                <option value="sent">Delivered (Sent)</option>
+                <option value="failed">Failed delivery</option>
+                <option value="queued">Awaiting delivery</option>
+              </select>
             </div>
-            {outbox.length ? (
+            {filteredOutbox.length ? (
               <div className="live-table-wrap">
                 <table className="live-table">
                   <thead>
@@ -638,7 +1051,7 @@ export function LiveAdminPanel({
                     </tr>
                   </thead>
                   <tbody>
-                    {outbox.map((o) => (
+                    {filteredOutbox.map((o) => (
                       <tr key={o.id}>
                         <td>{o.programme_code}</td>
                         <td><code>{maskEmail(o.recipient)}</code></td>
@@ -655,16 +1068,15 @@ export function LiveAdminPanel({
                         </td>
                         <td>{formatWatDateTime(o.created_at)}</td>
                         <td>
-                          {o.status !== "sent" && (
-                            <button
-                              type="button"
-                              className="btn-subtle"
-                              disabled={pending}
-                              onClick={() => handleRetryOutbox(o.id)}
-                            >
-                              Retry
-                            </button>
-                          )}
+                          <button
+                            type="button"
+                            className="btn-subtle"
+                            disabled={pending}
+                            onClick={() => handleRetryOutbox(o.id)}
+                            title={o.status === "sent" ? "Resend this notification" : "Retry sending this notification"}
+                          >
+                            {o.status === "sent" ? "Resend" : "Retry"}
+                          </button>
                         </td>
                       </tr>
                     ))}
@@ -673,8 +1085,8 @@ export function LiveAdminPanel({
               </div>
             ) : (
               <div className="live-empty">
-                <strong>No notifications recorded yet</strong>
-                <p>Notifications are logged automatically when submissions, reviewer invitations, or decisions occur.</p>
+                <strong>No notifications match the filter</strong>
+                <p>Try switching the delivery status filter.</p>
               </div>
             )}
           </section>
@@ -682,11 +1094,20 @@ export function LiveAdminPanel({
           <section className="app-card">
             <div className="app-card-head">
               <div>
-                <h2>Audit log ({auditEvents.length})</h2>
+                <h2>Audit log ({filteredAuditEvents.length} of {auditEvents.length})</h2>
                 <p>Permanent record of workflow and administrative events.</p>
               </div>
             </div>
-            {auditEvents.length ? (
+            <div className="table-toolbar" style={{ padding: "0 0 16px" }}>
+              <input
+                type="search"
+                aria-label="Search audit log"
+                placeholder="Search event action or details…"
+                value={auditSearch}
+                onChange={(e) => setAuditSearch(e.target.value)}
+              />
+            </div>
+            {filteredAuditEvents.length ? (
               <div className="live-table-wrap">
                 <table className="live-table">
                   <thead>
@@ -698,7 +1119,7 @@ export function LiveAdminPanel({
                     </tr>
                   </thead>
                   <tbody>
-                    {auditEvents.map((ev) => (
+                    {filteredAuditEvents.map((ev) => (
                       <tr key={ev.id}>
                         <td><code>{ev.action}</code></td>
                         <td>{ev.programme_code || "—"}</td>
@@ -711,8 +1132,8 @@ export function LiveAdminPanel({
               </div>
             ) : (
               <div className="live-empty">
-                <strong>No audit events yet</strong>
-                <p>Every submission, screening, review, decision, and role change is permanently logged here.</p>
+                <strong>No audit events match your search</strong>
+                <p>Try clearing the audit search query.</p>
               </div>
             )}
           </section>

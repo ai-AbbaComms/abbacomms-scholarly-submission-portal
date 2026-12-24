@@ -386,11 +386,69 @@ export async function grantRoleAction(input: {
     p_target_user_id: input.targetUserId,
     p_programme: input.programme,
     p_role: input.role,
-    p_track_id: input.role === "chair" ? input.trackId || null : null,
+    p_track_id: input.role === "chair" || input.role === "editor" ? input.trackId || null : null,
   });
   if (error) return { ok: false, error: error.message };
   revalidatePortal();
   return { ok: true, message: `Granted ${input.role} role for ${input.programme}.` };
+}
+
+export async function toggleSuspendRoleAction(input: {
+  roleId: string;
+  suspend: boolean;
+}): Promise<ActionResult> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("suspend_programme_role", {
+    p_role_id: input.roleId,
+    p_suspend: input.suspend,
+  });
+  if (error) return { ok: false, error: error.message };
+  revalidatePortal();
+  return { ok: true, message: input.suspend ? "Role assignment suspended." : "Role assignment resumed." };
+}
+
+export async function inviteUserByEmailAction(input: {
+  email: string;
+  programme: ProgrammeCode;
+  role: PortalRole;
+  trackId?: string | null;
+}): Promise<ActionResult> {
+  const supabase = await createClient();
+  const email = input.email.trim().toLowerCase();
+  if (!email || !email.includes("@")) {
+    return { ok: false, error: "Please enter a valid email address." };
+  }
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("user_id, display_name")
+    .eq("email", email)
+    .maybeSingle();
+
+  if (profile) {
+    const { error } = await supabase.rpc("grant_programme_role", {
+      p_target_user_id: profile.user_id,
+      p_programme: input.programme,
+      p_role: input.role,
+      p_track_id: input.role === "chair" || input.role === "editor" ? input.trackId || null : null,
+    });
+    if (error) return { ok: false, error: error.message };
+  }
+
+  await dispatchPortalEmail({
+    to: email,
+    programme: input.programme,
+    templateKey: input.role === "reviewer" ? "reviewer_invited" : "submission_received",
+    customMessage: `You have been assigned the ${input.role} role for ${input.programme === "AICIC" ? "AICIC 2027" : "AJIC Journal"}. Sign in with this email to access your workspace.`,
+  });
+
+  revalidatePortal();
+  return {
+    ok: true,
+    message: profile
+      ? `Role granted to registered account ${email} and notification email sent.`
+      : `Invitation sent to ${email}. When they create an account, their ${input.role} role will be linked.`,
+  };
 }
 
 export async function revokeRoleAction(roleId: string): Promise<ActionResult> {

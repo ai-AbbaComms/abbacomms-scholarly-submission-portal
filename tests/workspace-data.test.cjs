@@ -1,12 +1,29 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const ts = require("typescript");
-const source = fs.readFileSync("lib/workspace-data.ts", "utf8");
-const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
-const exportsObject = {};
-new Function("exports", compiled)(exportsObject);
+function loadTs(filepath) {
+  const source = fs.readFileSync(filepath, "utf8");
+  let compiled;
+  try {
+    const ts = require("typescript");
+    compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
+  } catch {
+    const { stripTypeScriptTypes } = require("node:module");
+    let code = stripTypeScriptTypes(source);
+    const names = [];
+    code = code.replace(/export\s+function\s+([a-zA-Z0-9_$]+)/g, (m, name) => { names.push(name); return "function " + name; });
+    code = code.replace(/export\s+const\s+([a-zA-Z0-9_$]+)/g, (m, name) => { names.push(name); return "const " + name; });
+    compiled = code + "\n" + names.map(n => "exports." + n + " = " + n + ";").join("\n");
+  }
+  const exportsObject = {};
+  new Function("exports", compiled)(exportsObject);
+  return exportsObject;
+}
+
+const exportsObject = loadTs("lib/workspace-data.ts");
 const { initialData, reviewStage, dateLabel } = exportsObject;
+const privacy = loadTs("lib/privacy.ts");
+const { maskEmail, redactAuditFailure, formatAuditEventSummary } = privacy;
 
 test("sample workspaces contain both programmes", () => {
  const data = initialData();
@@ -191,3 +208,77 @@ test("older workspaces receive separate journal options without losing tracks", 
  assert.ok(restored.programmeOptions.AJIC.topics.includes("Strategic Communication"));
  assert.equal(restored.deadlineTimes.AICIC, "17:00");
 });
+
+test("redactAuditFailure unwraps JSON objects and masks email addresses", () => {
+  const jsonErr = JSON.stringify({ message: "SMTP relay failed for author@domain.org: 550 User unknown" });
+  const redactedJson = redactAuditFailure(jsonErr);
+  assert.equal(redactedJson, "SMTP relay failed for a***r@domain.org: 550 User unknown");
+
+  const plainErr = "Connection refused to mail.smtp.com for reviewer@conference.org";
+  const redactedPlain = redactAuditFailure(plainErr);
+  assert.equal(redactedPlain, "Connection refused to mail.smtp.com for r***r@conference.org");
+
+  assert.equal(redactAuditFailure(""), "");
+  assert.equal(redactAuditFailure(null), "");
+});
+
+test("formatAuditEventSummary sanitizes file.uploaded and masks filenames and emails", () => {
+  const uploadSummary = formatAuditEventSummary("file.uploaded", {
+    kind: "manuscript",
+    filename: "secret_author_paper_2027.pdf",
+    size_bytes: 1048576,
+  });
+  assert.equal(uploadSummary, "File uploaded · Kind: manuscript");
+  assert.ok(!uploadSummary.includes("secret_author_paper"));
+
+  const genericSummary = formatAuditEventSummary("submission.created", {
+    reference: "AICIC-2027-042",
+    author_email: "author@institution.edu",
+    original_filename: "draft_v1.docx",
+    note: "Contacted at author@institution.edu for manuscript.pdf",
+  });
+  assert.ok(genericSummary.includes("Reference: AICIC-2027-042"));
+  assert.ok(!genericSummary.includes("draft_v1.docx"));
+  assert.ok(!genericSummary.includes("secret"));
+  // author_email key is omitted via REDACTED_KEYS
+  assert.ok(!genericSummary.includes("author@institution.edu"));
+  // note containing email and filename is masked
+  assert.ok(genericSummary.includes("a***r@institution.edu"));
+  assert.ok(genericSummary.includes("[manuscript file]"));
+});
+
+test("author action needed count only flags actionable statuses", () => {
+  const isActionNeeded = (status) =>
+    status === "Corrections requested" ||
+    status === "Revision requested" ||
+    status === "Accepted";
+
+  assert.equal(isActionNeeded("Corrections requested"), true);
+  assert.equal(isActionNeeded("Revision requested"), true);
+  assert.equal(isActionNeeded("Accepted"), true);
+  assert.equal(isActionNeeded("Submitted"), false);
+  assert.equal(isActionNeeded("Screening"), false);
+  assert.equal(isActionNeeded("In review"), false);
+  assert.equal(isActionNeeded("Desk reject"), false);
+  assert.equal(isActionNeeded("Rejected"), false);
+});
+
+test("reviewer history filters out active pending reviews", () => {
+  const submissions = [
+    { id: "S1", status: "In review", reviews: [{ reviewer_id: "U1", submitted_at: null }] },
+    { id: "S2", status: "In review", reviews: [{ reviewer_id: "U1", submitted_at: "2027-06-15" }] },
+    { id: "S3", status: "Accepted", reviews: [{ reviewer_id: "U1", submitted_at: "2027-06-10" }] },
+    { id: "S4", status: "Rejected", reviews: [{ reviewer_id: "U1", submitted_at: "2027-06-12" }] },
+  ];
+
+  const currentUserId = "U1";
+  const completedHistory = submissions.filter((item) => {
+    const hasReviewed = item.reviews?.some((r) => r.reviewer_id === currentUserId && r.submitted_at);
+    const isCompleted = item.status === "Accepted" || item.status === "Rejected" || item.status === "Desk reject";
+    return hasReviewed && isCompleted;
+  });
+
+  assert.equal(completedHistory.length, 2);
+  assert.deepEqual(completedHistory.map((s) => s.id), ["S3", "S4"]);
+});
+

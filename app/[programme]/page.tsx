@@ -120,7 +120,6 @@ export default async function ProgrammePage({ params }: { params: Promise<{ prog
     <>
       <Header initialUserEmail={userEmail} />
       <main className="section programme-page">
-        <Link className="back-link" href="/">← All submission pathways</Link>
         <div className="programme-logo-row">
           <div className="programme-logo-wrap">
             <img

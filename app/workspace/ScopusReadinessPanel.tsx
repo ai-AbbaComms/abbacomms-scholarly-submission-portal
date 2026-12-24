@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+
 export type ScopusMetrics = {
   total_ajic: number;
   total_aicic: number;
@@ -17,7 +19,37 @@ export type ScopusMetrics = {
   author_countries: { country: string; count: number }[];
 };
 
+type ChecklistItem = {
+  id: string;
+  category: string;
+  criterion: string;
+  target: string;
+  status: "Compliant" | "In progress" | "Needs attention";
+  evidence: string;
+};
+
+const DEFAULT_SCOPUS_CHECKLIST: ChecklistItem[] = [
+  { id: "c1", category: "Journal Policy", criterion: "Convincing editorial concept & published policy", target: "Clear scope & independent peer review", status: "Compliant", evidence: "Defined at /policies and /ajic" },
+  { id: "c2", category: "Journal Policy", criterion: "Peer review type & transparency", target: "Double-anonymous peer review", status: "Compliant", evidence: "Double-anonymous sitewide & blinding check" },
+  { id: "c3", category: "Editorial Quality", criterion: "Editorial Board international diversity", target: "International academic board", status: "In progress", evidence: "Editor appointments in progress" },
+  { id: "c4", category: "Author Diversity", criterion: "Author geographic diversity", target: "Multi-country researcher intake", status: "In progress", evidence: "Tracked in live author country table" },
+  { id: "c5", category: "Ethics & Integrity", criterion: "Publication ethics & malpractice statement", target: "COPE-aligned ethical guidelines", status: "Compliant", evidence: "10 formal policies published at /policies" },
+  { id: "c6", category: "Content Quality", criterion: "English abstracts & title clarity", target: "100% English abstracts", status: "Compliant", evidence: "Enforced at manuscript intake" },
+  { id: "c7", category: "Publication Regularity", criterion: "Regular publication schedule", target: "Biannual publication (April & October)", status: "Compliant", evidence: "AJIC published schedule" },
+  { id: "c8", category: "Online Accessibility", criterion: "Website quality & persistent availability", target: "Accessible web portal & clear guidance", status: "Compliant", evidence: "ASP digital foundation live" },
+  { id: "c9", category: "Licensing Clarity", criterion: "Open access licensing & copyright", target: "CC BY 4.0 with author copyright retention", status: "Compliant", evidence: "CC BY 4.0 stated on /ajic and /policies" },
+  { id: "c10", category: "Transparency", criterion: "APC & fee waiver transparency", target: "Clear APC amounts and waiver process", status: "Compliant", evidence: "USD 150 after acceptance; waivers requested before submit" },
+];
+
 export function ScopusReadinessPanel({ metrics }: { metrics: ScopusMetrics | null }) {
+  const [checklist, setChecklist] = useState<ChecklistItem[]>(DEFAULT_SCOPUS_CHECKLIST);
+
+  function handleStatusChange(id: string, newStatus: ChecklistItem["status"]) {
+    setChecklist((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, status: newStatus } : item))
+    );
+  }
+
   if (!metrics) {
     return (
       <section className="app-card">
@@ -28,6 +60,8 @@ export function ScopusReadinessPanel({ metrics }: { metrics: ScopusMetrics | nul
       </section>
     );
   }
+
+  const compliantCount = checklist.filter((c) => c.status === "Compliant").length;
 
   return (
     <>
@@ -43,9 +77,9 @@ export function ScopusReadinessPanel({ metrics }: { metrics: ScopusMetrics | nul
           <small>{metrics.coi_response_rate}% COI invitation response rate</small>
         </article>
         <article className="app-kpi">
-          <span>Published Records</span>
-          <strong>{metrics.published_ajic + metrics.published_aicic}</strong>
-          <small>{metrics.published_ajic} AJIC · {metrics.published_aicic} AICIC</small>
+          <span>Scopus Criteria Readiness</span>
+          <strong>{compliantCount} / {checklist.length}</strong>
+          <small>{Math.round((compliantCount / checklist.length) * 100)}% compliant criteria</small>
         </article>
       </section>
 
@@ -91,6 +125,63 @@ export function ScopusReadinessPanel({ metrics }: { metrics: ScopusMetrics | nul
         </div>
       </section>
 
+      {/* Editable Scopus Readiness Checklist */}
+      <section className="app-card">
+        <div className="app-card-head">
+          <div>
+            <h2>Scopus Readiness Checklist ({compliantCount}/{checklist.length} Compliant)</h2>
+            <p>Editorial evaluation criteria required for formal Scopus Title Evaluation. Select a status to update readiness tracking.</p>
+          </div>
+        </div>
+        <div className="live-table-wrap">
+          <table className="live-table">
+            <thead>
+              <tr>
+                <th>Category</th>
+                <th>Evaluation Criterion</th>
+                <th>Scopus Benchmark</th>
+                <th>Status</th>
+                <th>Live Portal Evidence</th>
+              </tr>
+            </thead>
+            <tbody>
+              {checklist.map((item) => (
+                <tr key={item.id}>
+                  <td><strong>{item.category}</strong></td>
+                  <td>{item.criterion}</td>
+                  <td><small>{item.target}</small></td>
+                  <td>
+                    <select
+                      className="ticket-filter-select"
+                      style={{
+                        padding: "4px 8px",
+                        fontSize: 12,
+                        borderRadius: 6,
+                        fontWeight: 600,
+                        backgroundColor:
+                          item.status === "Compliant" ? "#dcfce7" : item.status === "In progress" ? "#fef3c7" : "#fee2e2",
+                        color:
+                          item.status === "Compliant" ? "#166534" : item.status === "In progress" ? "#92400e" : "#991b1b",
+                        borderColor:
+                          item.status === "Compliant" ? "#86efac" : item.status === "In progress" ? "#fcd34d" : "#fca5a5",
+                      }}
+                      value={item.status}
+                      onChange={(e) => handleStatusChange(item.id, e.target.value as ChecklistItem["status"])}
+                      aria-label={`Status for ${item.criterion}`}
+                    >
+                      <option value="Compliant">Compliant</option>
+                      <option value="In progress">In progress</option>
+                      <option value="Needs attention">Needs attention</option>
+                    </select>
+                  </td>
+                  <td><small>{item.evidence}</small></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
       <section className="app-card">
         <div className="app-card-head">
           <div>
@@ -118,7 +209,7 @@ export function ScopusReadinessPanel({ metrics }: { metrics: ScopusMetrics | nul
             </table>
           </div>
         ) : (
-          <p className="muted-note">No researcher country data recorded yet.</p>
+          <p className="muted-note" style={{ padding: "16px 20px" }}>No researcher country data recorded yet.</p>
         )}
       </section>
     </>

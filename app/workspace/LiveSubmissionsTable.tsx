@@ -105,8 +105,22 @@ export function LiveSubmissionsTable({
                     </Link>
                     <small>{item.category}{item.track_name ? ` · ${item.track_name}` : ""}</small>
                   </td>
-                  <td><span className={`programme-tag ${item.programme_code.toLowerCase()}`}>{item.programme_code}</span></td>
-                  <td><span className={`status-pill ${stageTone(item.stage)}`}>{item.stage}</span></td>
+                  <td>
+                    <span className={`status-pill ${stageTone(item.stage)}`}>{item.stage}</span>
+                    {role === "author" && (
+                      <div style={{ marginTop: 4 }}>
+                        {item.stage === "Corrections requested" ? (
+                          <small style={{ color: "#92400e", fontWeight: 600 }}>Action: Submit corrections</small>
+                        ) : item.stage === "Revision requested" ? (
+                          <small style={{ color: "#92400e", fontWeight: 600 }}>Action: Submit revision</small>
+                        ) : item.stage === "Accepted" ? (
+                          <small style={{ color: "#065f46", fontWeight: 600 }}>Action: Upload final files</small>
+                        ) : (
+                          <small className="muted-note" style={{ color: "#64748b", display: "block" }}>No action needed · With editors</small>
+                        )}
+                      </div>
+                    )}
+                  </td>
                   <td className="num-cell">R{item.current_round}</td>
                   <td className="num-cell">{formatShortDate(item.updated_at)}</td>
                   <td>

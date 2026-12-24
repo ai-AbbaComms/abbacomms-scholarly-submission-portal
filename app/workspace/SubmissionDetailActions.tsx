@@ -174,6 +174,7 @@ export function ReviewerReviewForm({
   const [chairComments, setChairComments] = useState(initialDraft?.chair_comments || "");
   const [recommendation, setRecommendation] = useState<AcademicDecision>(initialDraft?.recommendation || "Minor revision");
   const [feedback, setFeedback] = useState<{ type: "ok" | "error"; text: string } | null>(null);
+  const [errorList, setErrorList] = useState<{ id: string; message: string }[]>([]);
   const [pending, startTransition] = useTransition();
 
   function handleSaveDraft() {
@@ -193,11 +194,23 @@ export function ReviewerReviewForm({
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setFeedback(null);
-    const incomplete = labels.some((l) => !scores[l] || scores[l] < 1 || scores[l] > 5);
-    if (incomplete) {
-      setFeedback({ type: "error", text: "Please score every evaluation criterion from 1 to 5." });
+    const errs: { id: string; message: string }[] = [];
+    for (const l of labels) {
+      if (!scores[l] || scores[l] < 1 || scores[l] > 5) {
+        errs.push({ id: `score-${l.toLowerCase().replace(/\s+/g, "-")}`, message: `Please provide a score for criterion: ${l}` });
+      }
+    }
+    if (!authorComments.trim() || authorComments.trim().length < 10) {
+      errs.push({ id: "review-author-comments", message: "Constructive comments for the author must be at least 10 characters." });
+    }
+
+    if (errs.length > 0) {
+      setErrorList(errs);
+      setFeedback({ type: "error", text: `Please fix ${errs.length} item(s) before submitting your review.` });
       return;
     }
+
+    setErrorList([]);
     startTransition(async () => {
       const res = await submitReviewAction({
         assignmentId,
@@ -226,10 +239,35 @@ export function ReviewerReviewForm({
         </div>
       </div>
 
+      {feedback && <p className={`inline-feedback ${feedback.type}`} role="status">{feedback.text}</p>}
+
+      {errorList.length > 0 && (
+        <div className="live-alert" role="alert" style={{ background: "#fee2e2", borderColor: "#ef4444", color: "#991b1b", marginBottom: 16 }}>
+          <strong>Please fix the following {errorList.length} item{errorList.length === 1 ? "" : "s"} before submitting:</strong>
+          <ul style={{ margin: "8px 0 0", paddingLeft: 20 }}>
+            {errorList.map((err) => (
+              <li key={err.id}>
+                <a
+                  href={`#${err.id}`}
+                  style={{ color: "#b91c1c", textDecoration: "underline", fontWeight: 600 }}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    document.getElementById(err.id)?.scrollIntoView({ behavior: "smooth" });
+                    document.getElementById(err.id)?.focus();
+                  }}
+                >
+                  {err.message}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       <form className="portal-form" onSubmit={handleSubmit}>
         <div className="score-grid">
           {labels.map((label) => (
-            <label className="form-field" key={label}>
+            <label className="form-field" key={label} id={`score-${label.toLowerCase().replace(/\s+/g, "-")}`}>
               <span>{label}</span>
               <select
                 required
@@ -245,8 +283,8 @@ export function ReviewerReviewForm({
           ))}
         </div>
 
-        <label className="form-field">
-          <span>Constructive comments for the author</span>
+        <label className="form-field" id="review-author-comments">
+          <span>Constructive comments for the author *</span>
           <textarea
             required
             minLength={10}

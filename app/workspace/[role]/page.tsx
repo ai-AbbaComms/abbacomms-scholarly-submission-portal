@@ -322,9 +322,14 @@ export default async function WorkspacePage({
   }
 
   const activeCount = submissions.filter((item) => !["Accepted", "Rejected", "Final files received"].includes(item.stage)).length;
-  const actionNeededCount = submissions.filter((item) =>
-    ["Screening", "Corrections requested", "Recommendation", "Decision recorded", "Revision requested", "Accepted"].includes(item.stage)
-  ).length;
+  const actionNeededCount =
+    role === "author"
+      ? submissions.filter((item) =>
+          ["Corrections requested", "Revision requested", "Accepted"].includes(item.stage)
+        ).length
+      : submissions.filter((item) =>
+          ["Screening", "Corrections requested", "Recommendation", "Decision recorded", "Revision requested"].includes(item.stage)
+        ).length;
 
   const meta = sectionMeta(role, section);
   const headerAction =
@@ -409,6 +414,21 @@ export default async function WorkspacePage({
                 </div>
               </section>
             )
+          ) : section === "history" ? (
+            <section className="app-card">
+              <div className="app-card-head">
+                <div>
+                  <h2>Completed review history ({reviewCount})</h2>
+                  <p>Archived record of all submitted peer-review assessments and recommendations.</p>
+                </div>
+              </div>
+              <LiveSubmissionsTable
+                role="reviewer"
+                items={submissions.filter((item) => !["In review", "Screening"].includes(item.stage))}
+                emptyTitle="No completed reviews yet"
+                emptyDescription="Completed and submitted peer reviews will appear in your review history archive."
+              />
+            </section>
           ) : (
             <section className="app-card">
               <div className="app-card-head">
