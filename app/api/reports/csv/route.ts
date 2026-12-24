@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "../../../../lib/supabase/server";
 import { checkRateLimit, getClientIp } from "../../../../lib/rate-limit";
+import { isTestSubmission } from "../../../../lib/portal-types";
 
 function csvCell(value: unknown): string {
   let str = String(value ?? "");
@@ -65,9 +66,14 @@ export async function GET(request: NextRequest) {
     "Submitted At (UTC)",
     "Updated At (UTC)",
   ];
+  const includeTest = request.nextUrl.searchParams.get("include_test") === "true";
+  const filteredRows = includeTest
+    ? (rows || [])
+    : (rows || []).filter((r) => !isTestSubmission(r.reference, r.title));
+
   const lines = [
     header.map(csvCell).join(","),
-    ...(rows || []).map((row) =>
+    filteredRows.map((row) =>
       [
         row.reference,
         row.programme_code,

@@ -279,21 +279,28 @@ export function computeWordCount(text: string | null | undefined): number {
 
 export type CategoryWordLimit = {
   min?: number;
-  max: number;
+  max?: number;
   label: string;
+  source: string;
 };
 
 export function getCategoryWordCountLimit(programme: ProgrammeCode, category: string): CategoryWordLimit {
   const norm = (category || "").toLowerCase();
   if (programme === "AICIC") {
-    if (norm.includes("extended")) return { max: 2500, label: "Extended abstract: max 2,500 words" };
-    if (norm.includes("short")) return { max: 4000, label: "Short paper: max 4,000 words" };
-    return { max: 8000, label: "Full paper: max 8,000 words" };
+    // Official source: AICIC 2027 Call for Papers & A12 Verified Specification
+    if (norm.includes("extended")) {
+      return { min: 800, max: 1500, label: "Extended abstract: max 1,500 words", source: "AICIC 2027 Call for Papers" };
+    }
+    if (norm.includes("short")) {
+      return { min: 2000, max: 4000, label: "Short paper: max 4,000 words", source: "AICIC 2027 Call for Papers" };
+    }
+    return { min: 4000, max: 8000, label: "Full paper: max 8,000 words", source: "AICIC 2027 Call for Papers" };
   } else {
-    if (norm.includes("policy")) return { max: 3000, label: "Policy brief: max 3,000 words" };
-    if (norm.includes("case")) return { max: 5000, label: "Case study: max 5,000 words" };
-    if (norm.includes("review")) return { max: 8000, label: "Review paper: max 8,000 words" };
-    return { min: 6000, max: 8000, label: "Research article: 6,000 – 8,000 words" };
+    // Official source: AJIC Author Guidelines (abbacomms.com/ajic/guidelines/) — unverified hard limits dropped
+    return {
+      label: "AJIC manuscript (rolling submission; no hard word limit mandated by author guidelines)",
+      source: "AJIC Author Guidelines",
+    };
   }
 }
 

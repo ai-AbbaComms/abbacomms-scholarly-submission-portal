@@ -114,29 +114,68 @@ export async function createSubmissionAction(input: {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "Authentication required." };
 
-  // 1. Intake deadline gating
-  const { data: progSetting } = await (supabase as any)
+  // 1. Intake gating (fail closed: query error or missing row blocks submission)
+  const { data: progSetting, error: settingErr } = await (supabase as any)
     .from("programme_settings")
-    .select("deadline_at")
+    .select("opens_at, deadline_at")
     .eq("programme_code", input.programme)
     .maybeSingle();
 
-  if (progSetting && progSetting.deadline_at) {
-    const deadlineTime = new Date(progSetting.deadline_at).getTime();
-    if (!Number.isNaN(deadlineTime) && Date.now() > deadlineTime) {
+  if (settingErr || !progSetting) {
+    return {
+      ok: false,
+      error: `Unable to verify intake status for ${input.programme}; manuscript intake is currently closed.`,
+    };
+  }
+
+  const now = Date.now();
+  if (progSetting.opens_at) {
+    const openTime = new Date(progSetting.opens_at).getTime();
+    if (!Number.isNaN(openTime) && now < openTime) {
       return {
         ok: false,
-        error: `Manuscript intake for ${input.programme} has closed (deadline: ${progSetting.deadline_at}).`,
+        error: `Manuscript intake for ${input.programme} is not yet open (opens ${progSetting.opens_at}).`,
       };
     }
   }
 
-  // 2. Category word count validation & mismatch warning check
-  const wordLimit = getCategoryWordCountLimit(input.programme, input.category);
-  if (input.wordCount > wordLimit.max * 1.25) {
+  if (progSetting.deadline_at) {
+    const deadlineTime = new Date(progSetting.deadline_at).getTime();
+    if (!Number.isNaN(deadlineTime) && now > deadlineTime) {
+      return {
+        ok: false,
+        error: `Manuscript intake for ${input.programme} has closed (deadline was ${progSetting.deadline_at}).`,
+      };
+    }
+  }
+
+  // 2. Word count validation: compute word count on abstract, check minimums, and enforce official limits without client trust
+  const abstractWords = computeWordCount(input.abstract);
+  if (abstractWords < 20) {
     return {
       ok: false,
-      error: `Word count (${input.wordCount}) exceeds the maximum allowance for ${input.category} (${wordLimit.label}).`,
+      error: "Please provide a complete abstract (minimum 20 words).",
+    };
+  }
+
+  if (input.wordCount < 100) {
+    return {
+      ok: false,
+      error: "Please provide a valid estimated word count (minimum 100 words).",
+    };
+  }
+
+  const wordLimit = getCategoryWordCountLimit(input.programme, input.category);
+  if (wordLimit.max && input.wordCount > wordLimit.max) {
+    return {
+      ok: false,
+      error: `Word count (${input.wordCount}) exceeds the official maximum limit for ${input.category} (${wordLimit.label}; source: ${wordLimit.source}).`,
+    };
+  }
+  if (input.category.toLowerCase().includes("extended") && abstractWords > 1500) {
+    return {
+      ok: false,
+      error: `Extended abstract text (${abstractWords} words) exceeds the official 1,500 word limit.`,
     };
   }
 
@@ -446,7 +485,7 @@ export async function toggleSuspendRoleAction(input: {
   if (user && input.suspend) {
     const { data: targetRole } = await (supabase as any)
       .from("programme_roles")
-      .select("user_id, role, programme_code")
+      .select("user_id, role, programme_code, suspended_at")
       .eq("id", input.roleId)
       .maybeSingle();
 
@@ -454,7 +493,7 @@ export async function toggleSuspendRoleAction(input: {
       return { ok: false, error: "Administrators cannot suspend their own admin role." };
     }
 
-    if (targetRole && targetRole.role === "admin") {
+    if (targetRole && targetRole.role === "admin" && targetRole.suspended_at === null) {
       const { count } = await (supabase as any)
         .from("programme_roles")
         .select("id", { count: "exact", head: true })
@@ -472,13 +511,7 @@ export async function toggleSuspendRoleAction(input: {
     p_role_id: input.roleId,
     p_suspend: input.suspend,
   });
-  if (error) {
-    const { error: updateErr } = await (supabase as any)
-      .from("programme_roles")
-      .update({ suspended_at: input.suspend ? new Date().toISOString() : null })
-      .eq("id", input.roleId);
-    if (updateErr) return { ok: false, error: error.message || updateErr.message };
-  }
+  if (error) return { ok: false, error: error.message };
   revalidatePortal();
   return { ok: true, message: input.suspend ? "Role assignment suspended." : "Role assignment resumed." };
 }
@@ -545,7 +578,7 @@ export async function revokeRoleAction(roleId: string): Promise<ActionResult> {
   if (user) {
     const { data: targetRole } = await (supabase as any)
       .from("programme_roles")
-      .select("user_id, role, programme_code")
+      .select("user_id, role, programme_code, suspended_at")
       .eq("id", roleId)
       .maybeSingle();
 
@@ -553,7 +586,7 @@ export async function revokeRoleAction(roleId: string): Promise<ActionResult> {
       return { ok: false, error: "Administrators cannot revoke their own admin role." };
     }
 
-    if (targetRole && targetRole.role === "admin") {
+    if (targetRole && targetRole.role === "admin" && targetRole.suspended_at === null) {
       const { count } = await (supabase as any)
         .from("programme_roles")
         .select("id", { count: "exact", head: true })
@@ -600,18 +633,7 @@ export async function reorderTrackAction(input: {
     p_track_id: input.trackId,
     p_direction: input.direction,
   });
-  if (error) {
-    const { data: track } = await supabase
-      .from("tracks")
-      .select("id, display_order")
-      .eq("id", input.trackId)
-      .maybeSingle();
-    if (track) {
-      const delta = input.direction === "up" ? -1 : 1;
-      const newOrder = (track.display_order ?? 0) + delta;
-      await supabase.from("tracks").update({ display_order: newOrder }).eq("id", input.trackId);
-    }
-  }
+  if (error) return { ok: false, error: error.message };
   revalidatePortal();
   return { ok: true, message: "Track priority updated." };
 }
@@ -705,6 +727,14 @@ export async function updateProgrammeFeeAction(input: {
 
 export async function runOriginalityCheckAction(submissionId: string): Promise<ActionResult<{ flags_found: number }>> {
   const supabase = await createClient();
+  const { data: sub } = await supabase
+    .from("submissions")
+    .select("reference, title")
+    .eq("id", submissionId)
+    .maybeSingle();
+
+  const isTest = sub ? isTestSubmission(sub.reference, sub.title) : false;
+
   const { data, error } = await supabase.rpc("run_originality_check", {
     p_submission_id: submissionId,
   });
@@ -714,7 +744,11 @@ export async function runOriginalityCheckAction(submissionId: string): Promise<A
   return {
     ok: true,
     data: { flags_found: count },
-    message: count > 0 ? `Originality check complete: ${count} overlap flag(s) identified.` : "Originality check complete: no overlaps detected.",
+    message: isTest
+      ? `Originality check complete [Sandbox/Test]: ${count} flag(s) isolated from official Scopus metrics.`
+      : count > 0
+        ? `Originality check complete: ${count} overlap flag(s) identified.`
+        : "Originality check complete: no overlaps detected.",
   };
 }
 

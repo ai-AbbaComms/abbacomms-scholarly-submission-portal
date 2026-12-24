@@ -10,6 +10,7 @@ import { LiveAdminPanel, type AdminSupportTicket } from "../LiveAdminPanel";
 import { ScopusReadinessPanel, type ScopusMetrics } from "../ScopusReadinessPanel";
 import { AppealsPanel, type EditorialAppealRow } from "../AppealsPanel";
 import {
+  isTestSubmission,
   OFFICIAL_AICIC_TRACKS,
   OFFICIAL_AJIC_SECTIONS,
   type PortalRole,
@@ -403,13 +404,14 @@ export default async function WorkspacePage({
     supportTickets = (ticketsRes.data as AdminSupportTicket[]) || [];
   }
 
-  const activeCount = submissions.filter((item) => !["Accepted", "Rejected", "Final files received"].includes(item.stage)).length;
+  const productionSubmissions = submissions.filter((item) => !isTestSubmission(item.reference, item.title));
+  const activeCount = productionSubmissions.filter((item) => !["Accepted", "Rejected", "Final files received"].includes(item.stage)).length;
   const actionNeededCount =
     role === "author"
-      ? submissions.filter((item) =>
+      ? productionSubmissions.filter((item) =>
           ["Corrections requested", "Revision requested", "Accepted"].includes(item.stage)
         ).length
-      : submissions.filter((item) =>
+      : productionSubmissions.filter((item) =>
           ["Screening", "Corrections requested", "Recommendation", "Decision recorded", "Revision requested"].includes(item.stage)
         ).length;
 
@@ -533,7 +535,7 @@ export default async function WorkspacePage({
       {(role === "chair" || role === "editor") && section !== "appeals" && section !== "scopus" && (
         <>
           <section className="app-kpi-grid" aria-label="Queue summary">
-            <article className="app-kpi"><span>{section === "ready" ? "Ready for action" : "In queue"}</span><strong>{submissions.length}</strong><small>{role === "chair" ? "AICIC 2027 track" : "AJIC journal"}</small></article>
+            <article className="app-kpi"><span>{section === "ready" ? "Ready for action" : "In queue"}</span><strong>{productionSubmissions.length}</strong><small>{role === "chair" ? "AICIC 2027 track" : "AJIC journal"}</small></article>
             <article className="app-kpi"><span>In screening / review</span><strong>{activeCount}</strong><small>Currently active</small></article>
             <article className="app-kpi"><span>Requiring attention</span><strong>{actionNeededCount}</strong><small>Screening or ready for decision</small></article>
           </section>
@@ -572,9 +574,9 @@ export default async function WorkspacePage({
       {role === "committee" && (
         <>
           <section className="app-kpi-grid" aria-label="Committee summary">
-            <article className="app-kpi"><span>AICIC 2027 Submissions</span><strong>{submissions.length}</strong><small>Across all 4 official tracks</small></article>
-            <article className="app-kpi"><span>Awaiting Committee Decision</span><strong>{submissions.filter((s) => s.stage === "Decision recorded").length}</strong><small>With Track Chair recommendation</small></article>
-            <article className="app-kpi"><span>Accepted / Final Ready</span><strong>{submissions.filter((s) => ["Accepted", "Final files received"].includes(s.stage)).length}</strong><small>For AICIC 2027 proceedings</small></article>
+            <article className="app-kpi"><span>AICIC 2027 Submissions</span><strong>{productionSubmissions.length}</strong><small>Across all 4 official tracks</small></article>
+            <article className="app-kpi"><span>Awaiting Committee Decision</span><strong>{productionSubmissions.filter((s) => s.stage === "Decision recorded").length}</strong><small>With Track Chair recommendation</small></article>
+            <article className="app-kpi"><span>Accepted / Final Ready</span><strong>{productionSubmissions.filter((s) => ["Accepted", "Final files received"].includes(s.stage)).length}</strong><small>For AICIC 2027 proceedings</small></article>
           </section>
 
           {section === "overview" && submissions.length > 0 && (
@@ -650,7 +652,7 @@ export default async function WorkspacePage({
       {role === "admin" && section === "submissions" && (
         <>
           <section className="app-kpi-grid" aria-label="Administration summary">
-            <article className="app-kpi"><span>Total submissions</span><strong>{submissions.length}</strong><small>AICIC 2027 &amp; AJIC</small></article>
+            <article className="app-kpi"><span>Total submissions</span><strong>{productionSubmissions.length}</strong><small>AICIC 2027 &amp; AJIC</small></article>
             <article className="app-kpi"><span>In pipeline</span><strong>{activeCount}</strong><small>Screening, review, or revision</small></article>
             <article className="app-kpi"><span>Awaiting action</span><strong>{actionNeededCount}</strong><small>Includes committee decisions</small></article>
           </section>

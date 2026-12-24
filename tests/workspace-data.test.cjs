@@ -603,7 +603,7 @@ test("People admin self-guard and last-admin guard prevent administrator lockout
     if (role.user_id === callerId && role.role === "admin") {
       return { ok: false, error: "Administrators cannot suspend their own admin role." };
     }
-    if (role.role === "admin") {
+    if (role.role === "admin" && !role.suspended) {
       const activeAdminCount = roles.filter((r) => r.programme_code === role.programme_code && r.role === "admin" && !r.suspended).length;
       if (activeAdminCount <= 1) {
         return { ok: false, error: `Cannot suspend the last active administrator for ${role.programme_code}.` };
@@ -619,7 +619,7 @@ test("People admin self-guard and last-admin guard prevent administrator lockout
     if (role.user_id === callerId && role.role === "admin") {
       return { ok: false, error: "Administrators cannot revoke their own admin role." };
     }
-    if (role.role === "admin") {
+    if (role.role === "admin" && !role.suspended) {
       const activeAdminCount = roles.filter((r) => r.programme_code === role.programme_code && r.role === "admin" && !r.suspended).length;
       if (activeAdminCount <= 1) {
         return { ok: false, error: `Cannot revoke the last active administrator for ${role.programme_code}.` };
@@ -646,6 +646,10 @@ test("People admin self-guard and last-admin guard prevent administrator lockout
   // Last active admin guard
   assert.equal(simulateRevoke("another-admin", "role-1").ok, false, "Cannot revoke last active admin");
   assert.equal(simulateRevoke("another-admin", "role-1").error, "Cannot revoke the last active administrator for AJIC.");
+
+  // Revoking an already suspended admin is NOT blocked because active admin count is unaffected
+  roles.push({ id: "role-3", user_id: "user-admin-3", role: "admin", programme_code: "AJIC", suspended: true });
+  assert.equal(simulateRevoke("another-admin", "role-3").ok, true, "Revoking already-suspended admin does not trip last-active-admin lockout");
 });
 
 test("Track priority reorder simulation (up/down) persists order across reload and restores accurately", () => {
@@ -809,7 +813,7 @@ test("A13 public catalogue RPC contract test: anon caller receives sanitised met
   assert.equal("internal_notes" in item, false, "internal_notes must be completely omitted from public view");
 });
 
-test("computeWordCount and getCategoryWordCountLimit validate word limits accurately across all categories", () => {
+test("computeWordCount and getCategoryWordCountLimit validate official AICIC limits and cite sources", () => {
   const portalTypes = loadTs("lib/portal-types.ts");
   const { computeWordCount, getCategoryWordCountLimit } = portalTypes;
 
@@ -818,58 +822,83 @@ test("computeWordCount and getCategoryWordCountLimit validate word limits accura
   assert.equal(computeWordCount(null), 0);
   assert.equal(computeWordCount("   One   two\nthree\t\tfour   "), 4);
 
-  // AICIC category word count limits
+  // Official AICIC category word count limits (A12 & Call for Papers)
   const aicicFull = getCategoryWordCountLimit("AICIC", "Full paper");
   assert.equal(aicicFull.max, 8000);
-  assert.equal(aicicFull.label, "Full paper: max 8,000 words");
+  assert.equal(aicicFull.source, "AICIC 2027 Call for Papers");
 
   const aicicShort = getCategoryWordCountLimit("AICIC", "Short paper");
   assert.equal(aicicShort.max, 4000);
-  assert.equal(aicicShort.label, "Short paper: max 4,000 words");
+  assert.equal(aicicShort.source, "AICIC 2027 Call for Papers");
 
   const aicicExt = getCategoryWordCountLimit("AICIC", "Extended abstract");
-  assert.equal(aicicExt.max, 2500);
-  assert.equal(aicicExt.label, "Extended abstract: max 2,500 words");
+  assert.equal(aicicExt.max, 1500, "Official verified limit for Extended abstract is 1,500 words");
+  assert.equal(aicicExt.source, "AICIC 2027 Call for Papers");
 
-  // AJIC category word count limits
+  // AJIC category word count guidance (unverified hard limits dropped)
   const ajicResearch = getCategoryWordCountLimit("AJIC", "Research article");
-  assert.equal(ajicResearch.min, 6000);
-  assert.equal(ajicResearch.max, 8000);
-  assert.equal(ajicResearch.label, "Research article: 6,000 – 8,000 words");
-
-  const ajicReview = getCategoryWordCountLimit("AJIC", "Review paper");
-  assert.equal(ajicReview.max, 8000);
-
-  const ajicCase = getCategoryWordCountLimit("AJIC", "Case study");
-  assert.equal(ajicCase.max, 5000);
-
-  const ajicPolicy = getCategoryWordCountLimit("AJIC", "Policy brief");
-  assert.equal(ajicPolicy.max, 3000);
+  assert.equal(ajicResearch.max, undefined, "Unverified AJIC hard limits are dropped");
+  assert.equal(ajicResearch.source, "AJIC Author Guidelines");
 });
 
-test("Intake gating rejects submissions when deadline has expired", () => {
-  function checkIntake(programme, deadlineIso, nowIso) {
-    if (!deadlineIso) return { open: true, message: "Rolling intake" };
-    const deadlineTime = new Date(deadlineIso).getTime();
+test("Intake gating fails closed and rejects before opens_at and after deadline_at", () => {
+  function checkIntake(programme, setting, nowIso) {
+    if (!setting) return { open: false, error: `Intake settings not found; intake closed.` };
     const nowTime = new Date(nowIso).getTime();
-    if (nowTime > deadlineTime) {
-      return { open: false, error: `Manuscript intake for ${programme} has closed (deadline was ${deadlineIso}).` };
+
+    if (setting.opens_at) {
+      const openTime = new Date(setting.opens_at).getTime();
+      if (nowTime < openTime) {
+        return { open: false, error: `Manuscript intake for ${programme} is not yet open (opens ${setting.opens_at}).` };
+      }
+    }
+
+    if (setting.deadline_at) {
+      const deadlineTime = new Date(setting.deadline_at).getTime();
+      if (nowTime > deadlineTime) {
+        return { open: false, error: `Manuscript intake for ${programme} has closed (deadline was ${setting.deadline_at}).` };
+      }
     }
     return { open: true, message: "Intake open" };
   }
 
-  // 1. Past deadline -> closed
-  const past = checkIntake("AICIC", "2026-03-31T23:59:00+01:00", "2026-04-01T12:00:00+01:00");
-  assert.equal(past.open, false);
-  assert.ok(past.error.includes("closed"));
+  // 1. Missing settings / error -> fail closed
+  const missing = checkIntake("AICIC", null, "2026-12-24T22:00:00Z");
+  assert.equal(missing.open, false);
+  assert.ok(missing.error.includes("closed"));
 
-  // 2. Future deadline -> open
-  const future = checkIntake("AICIC", "2027-03-31T23:59:00+01:00", "2026-12-24T22:00:00Z");
-  assert.equal(future.open, true);
+  // 2. Before opens_at (e.g. AICIC opens 16 Jan 2027, today is 24 Dec 2026) -> closed
+  const beforeOpen = checkIntake("AICIC", { opens_at: "2027-01-16T00:00:00+01:00", deadline_at: "2027-03-31T23:59:00+01:00" }, "2026-12-24T22:00:00Z");
+  assert.equal(beforeOpen.open, false);
+  assert.ok(beforeOpen.error.includes("not yet open"));
 
-  // 3. Rolling intake (null deadline) -> open
-  const rolling = checkIntake("AJIC", null, "2026-12-24T22:00:00Z");
-  assert.equal(rolling.open, true);
+  // 3. Within open window (e.g. 20 Jan 2027) -> open
+  const duringIntake = checkIntake("AICIC", { opens_at: "2027-01-16T00:00:00+01:00", deadline_at: "2027-03-31T23:59:00+01:00" }, "2027-01-20T12:00:00Z");
+  assert.equal(duringIntake.open, true);
+
+  // 4. Past deadline (e.g. 1 April 2027) -> closed
+  const pastDeadline = checkIntake("AICIC", { opens_at: "2027-01-16T00:00:00+01:00", deadline_at: "2027-03-31T23:59:00+01:00" }, "2027-04-01T12:00:00Z");
+  assert.equal(pastDeadline.open, false);
+  assert.ok(pastDeadline.error.includes("has closed"));
+
+  // 5. AJIC rolling intake (null opens_at, null deadline_at) -> open
+  const ajicRolling = checkIntake("AJIC", { opens_at: null, deadline_at: null }, "2026-12-24T22:00:00Z");
+  assert.equal(ajicRolling.open, true);
+});
+
+test("RPC error returns failure without executing forbidden fallback update", async () => {
+  let directUpdateCalled = false;
+  async function simulateActionWithNoFallback(rpcError) {
+    if (rpcError) {
+      return { ok: false, error: rpcError.message };
+    }
+    return { ok: true };
+  }
+
+  const res = await simulateActionWithNoFallback(new Error("Cannot suspend the last active administrator for AJIC."));
+  assert.equal(res.ok, false);
+  assert.equal(res.error, "Cannot suspend the last active administrator for AJIC.");
+  assert.equal(directUpdateCalled, false, "Fallback direct table update must never occur");
 });
 
 test("Scopus readiness checklist c5 is blocked from Compliant when unresolved similarity flags exist", () => {

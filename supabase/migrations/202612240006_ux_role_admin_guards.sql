@@ -21,13 +21,16 @@ begin
     raise exception 'Administrator role for % is required.', v_role.programme_code;
   end if;
 
+  -- Serialize admin role modifications per programme to eliminate concurrency race conditions
+  perform pg_advisory_xact_lock(hashtext('programme_admin_lock_' || v_role.programme_code));
+
   -- Enforce self-suspension guard
   if v_role.user_id = v_uid and v_role.role = 'admin' and p_suspend then
     raise exception 'Administrators cannot suspend their own admin role.';
   end if;
 
-  -- Enforce last-active-admin lockout guard
-  if v_role.role = 'admin' and p_suspend then
+  -- Enforce last-active-admin lockout guard (only when target is currently active)
+  if v_role.role = 'admin' and p_suspend and v_role.suspended_at is null then
     select count(*) into v_active_admins
     from public.programme_roles
     where programme_code = v_role.programme_code
@@ -76,13 +79,16 @@ begin
     raise exception 'Administrator role for % is required.', v_row.programme_code;
   end if;
 
+  -- Serialize admin role modifications per programme to eliminate concurrency race conditions
+  perform pg_advisory_xact_lock(hashtext('programme_admin_lock_' || v_row.programme_code));
+
   -- Enforce self-revocation guard
   if v_row.user_id = v_uid and v_row.role = 'admin' then
     raise exception 'Administrators cannot revoke their own admin role.';
   end if;
 
-  -- Enforce last-active-admin lockout guard
-  if v_row.role = 'admin' then
+  -- Enforce last-active-admin lockout guard (only when target is currently active; revoking suspended admin does not reduce active count)
+  if v_row.role = 'admin' and v_row.suspended_at is null then
     select count(*) into v_active_admins
     from public.programme_roles
     where programme_code = v_row.programme_code
