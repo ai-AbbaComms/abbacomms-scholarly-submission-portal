@@ -157,6 +157,13 @@ export async function createSubmissionAction(input: {
     progSetting = fullSetting;
   }
 
+  if (!progSetting) {
+    return {
+      ok: false,
+      error: `Unable to verify intake status for ${input.programme}; manuscript intake is currently closed.`,
+    };
+  }
+
   const now = Date.now();
   if (progSetting.opens_at) {
     const openTime = new Date(progSetting.opens_at).getTime();
