@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "./supabase/server";
 import { dispatchPortalEmail } from "./email";
+import { isValidOrcid } from "./privacy";
 import type { AcademicDecision, PortalRole, ProgrammeCode, ReviewPolicyConfig } from "./portal-types";
 
 export type ActionResult<T = undefined> = { ok: true; data?: T; message?: string } | { ok: false; error: string };
@@ -58,11 +59,16 @@ export async function updateProfileAction(input: {
   const displayName = input.display_name.trim();
   if (displayName.length < 2) return { ok: false, error: "Display name must be at least 2 characters." };
 
+  const rawOrcid = input.orcid.trim();
+  if (rawOrcid && !isValidOrcid(rawOrcid)) {
+    return { ok: false, error: "Invalid ORCID format or check digit. Expected format: 0000-0000-0000-000X." };
+  }
+
   const payload = {
     display_name: displayName.slice(0, 120),
     affiliation: input.affiliation.trim().slice(0, 200) || null,
     country: input.country.trim().slice(0, 100) || null,
-    orcid: input.orcid.trim().slice(0, 40) || null,
+    orcid: rawOrcid.slice(0, 40) || null,
   };
 
   // Update existing profile first (column-level UPDATE grant includes updated_at)
@@ -408,6 +414,20 @@ export async function toggleSuspendRoleAction(input: {
   suspend: boolean;
 }): Promise<ActionResult> {
   const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+
+  if (user && input.suspend) {
+    const { data: targetRole } = await (supabase as any)
+      .from("programme_roles")
+      .select("user_id, role")
+      .eq("id", input.roleId)
+      .maybeSingle();
+
+    if (targetRole && targetRole.user_id === user.id && targetRole.role === "admin") {
+      return { ok: false, error: "Administrators cannot suspend their own admin role." };
+    }
+  }
+
   const { error } = await supabase.rpc("suspend_programme_role", {
     p_role_id: input.roleId,
     p_suspend: input.suspend,
@@ -480,6 +500,33 @@ export async function inviteUserByEmailAction(input: {
 
 export async function revokeRoleAction(roleId: string): Promise<ActionResult> {
   const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+
+  if (user) {
+    const { data: targetRole } = await (supabase as any)
+      .from("programme_roles")
+      .select("user_id, role, programme_code")
+      .eq("id", roleId)
+      .maybeSingle();
+
+    if (targetRole && targetRole.user_id === user.id && targetRole.role === "admin") {
+      return { ok: false, error: "Administrators cannot revoke their own admin role." };
+    }
+
+    if (targetRole && targetRole.role === "admin") {
+      const { count } = await (supabase as any)
+        .from("programme_roles")
+        .select("id", { count: "exact", head: true })
+        .eq("programme_code", targetRole.programme_code)
+        .eq("role", "admin")
+        .is("suspended_at", null);
+
+      if (count !== null && count <= 1) {
+        return { ok: false, error: `Cannot revoke the last active administrator for ${targetRole.programme_code}.` };
+      }
+    }
+  }
+
   const { error } = await supabase.rpc("revoke_programme_role", { p_role_id: roleId });
   if (error) return { ok: false, error: error.message };
   revalidatePortal();

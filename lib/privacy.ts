@@ -246,3 +246,24 @@ export function formatAuditEventSummary(
 
   return parts.length ? parts.join(" · ") : `Workflow action recorded (${action})`;
 }
+
+/**
+ * Validates an ORCID identifier against the standard format and ISO 7064 (MOD 11-2) check digit.
+ * Format: 0000-0000-0000-000[0-9X]
+ */
+export function isValidOrcid(raw: string | null | undefined): boolean {
+  if (!raw) return false;
+  const cleaned = raw.trim();
+  const match = cleaned.match(/^(\d{4})-(\d{4})-(\d{4})-(\d{3}[\dX])$/i);
+  if (!match) return false;
+  const digits = cleaned.replace(/-/g, "").toUpperCase();
+  let total = 0;
+  for (let i = 0; i < 15; i++) {
+    const digit = parseInt(digits[i], 10);
+    total = (total + digit) * 2;
+  }
+  const remainder = total % 11;
+  const result = (12 - remainder) % 11;
+  const checkDigit = result === 10 ? "X" : String(result);
+  return digits[15] === checkDigit;
+}

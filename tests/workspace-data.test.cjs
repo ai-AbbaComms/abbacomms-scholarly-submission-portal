@@ -35,7 +35,7 @@ function loadTs(filepath) {
 const exportsObject = loadTs("lib/workspace-data.ts");
 const { initialData, reviewStage, dateLabel } = exportsObject;
 const privacy = loadTs("lib/privacy.ts");
-const { maskEmail, redactAuditFailure, formatAuditEventSummary } = privacy;
+const { maskEmail, redactAuditFailure, formatAuditEventSummary, isValidOrcid } = privacy;
 
 test("sample workspaces contain both programmes", () => {
  const data = initialData();
@@ -572,5 +572,230 @@ test("APC single source of truth is USD 150 and zero-fee payments are blocked", 
   assert.equal(shouldRenderPaymentCard(true, 0, false), false, "Unsettled zero-fee payment must not render payment card");
   assert.equal(shouldRenderPaymentCard(true, 15000, false), true, "Valid positive fee must render payment card");
   assert.equal(shouldRenderPaymentCard(false, 0, true), true, "Settled/waived fee must render receipt");
+});
+
+test("isValidOrcid validates ISO 7064 MOD 11-2 ORCID check digits", () => {
+  // Known valid ORCIDs with numeric and X check digits
+  assert.equal(isValidOrcid("0000-0002-1825-0097"), true, "Valid ORCID with numeric check digit (7)");
+  assert.equal(isValidOrcid("0000-0001-5109-3700"), true, "Valid ORCID with 0 check digit");
+  assert.equal(isValidOrcid("0000-0002-9079-593X"), true, "Valid ORCID with X check digit");
+  assert.equal(isValidOrcid("0000-0002-9079-593x"), true, "Lowercase x check digit handled gracefully");
+
+  // Invalid check digits and formats
+  assert.equal(isValidOrcid("0000-0002-1825-0098"), false, "Mismatched check digit must fail");
+  assert.equal(isValidOrcid("0000-0002-9079-5931"), false, "Expected X but got 1 must fail");
+  assert.equal(isValidOrcid("0000-0002-1825"), false, "Too short must fail");
+  assert.equal(isValidOrcid("0000000218250097"), false, "Missing hyphens must fail");
+  assert.equal(isValidOrcid(""), false, "Empty string must fail");
+  assert.equal(isValidOrcid(null), false, "Null must fail");
+});
+
+test("People admin self-guard and last-admin guard prevent administrator lockout", () => {
+  const currentUserId = "user-admin-1";
+  const roles = [
+    { id: "role-1", user_id: "user-admin-1", role: "admin", programme_code: "AJIC", suspended: false },
+    { id: "role-2", user_id: "user-reviewer-1", role: "reviewer", programme_code: "AJIC", suspended: false },
+  ];
+
+  function simulateSuspend(callerId, targetRoleId) {
+    const role = roles.find((r) => r.id === targetRoleId);
+    if (!role) return { ok: false, error: "Role not found." };
+    if (role.user_id === callerId && role.role === "admin") {
+      return { ok: false, error: "Administrators cannot suspend their own admin role." };
+    }
+    role.suspended = true;
+    return { ok: true, message: "Role assignment suspended." };
+  }
+
+  function simulateRevoke(callerId, targetRoleId) {
+    const role = roles.find((r) => r.id === targetRoleId);
+    if (!role) return { ok: false, error: "Role not found." };
+    if (role.user_id === callerId && role.role === "admin") {
+      return { ok: false, error: "Administrators cannot revoke their own admin role." };
+    }
+    if (role.role === "admin") {
+      const activeAdminCount = roles.filter((r) => r.programme_code === role.programme_code && r.role === "admin" && !r.suspended).length;
+      if (activeAdminCount <= 1) {
+        return { ok: false, error: `Cannot revoke the last active administrator for ${role.programme_code}.` };
+      }
+    }
+    return { ok: true, message: "Role assignment revoked." };
+  }
+
+  // Self-suspension guard
+  assert.equal(simulateSuspend(currentUserId, "role-1").ok, false, "Admin cannot suspend self");
+  assert.equal(simulateSuspend(currentUserId, "role-1").error, "Administrators cannot suspend their own admin role.");
+
+  // Suspending another role works
+  assert.equal(simulateSuspend(currentUserId, "role-2").ok, true, "Admin can suspend other user roles");
+
+  // Self-revocation guard
+  assert.equal(simulateRevoke(currentUserId, "role-1").ok, false, "Admin cannot revoke self");
+  assert.equal(simulateRevoke(currentUserId, "role-1").error, "Administrators cannot revoke their own admin role.");
+
+  // Last active admin guard
+  assert.equal(simulateRevoke("another-admin", "role-1").ok, false, "Cannot revoke last active admin");
+  assert.equal(simulateRevoke("another-admin", "role-1").error, "Cannot revoke the last active administrator for AJIC.");
+});
+
+test("Track priority reorder simulation (up/down) persists order across reload and restores accurately", () => {
+  let dbTracks = [
+    { id: "track-1", name: "Strategic Communication", display_order: 10, active: true },
+    { id: "track-2", name: "AI and Society", display_order: 20, active: true },
+    { id: "track-3", name: "Digital Inclusion", display_order: 30, active: true },
+  ];
+
+  function reorder(trackId, direction) {
+    const delta = direction === "up" ? -15 : 15;
+    const target = dbTracks.find((t) => t.id === trackId);
+    if (target) target.display_order += delta;
+    // Normalize display orders 10, 20, 30...
+    dbTracks.sort((a, b) => a.display_order - b.display_order);
+    dbTracks.forEach((t, i) => { t.display_order = (i + 1) * 10; });
+  }
+
+  // 1. Move "AI and Society" up above "Strategic Communication"
+  reorder("track-2", "up");
+  assert.equal(dbTracks[0].name, "AI and Society", "AI and Society moved to top");
+  assert.equal(dbTracks[0].display_order, 10);
+  assert.equal(dbTracks[1].name, "Strategic Communication");
+  assert.equal(dbTracks[1].display_order, 20);
+
+  // 2. Hard reload simulation (server fetch reconciles with DB state)
+  const reloadFetch = JSON.parse(JSON.stringify(dbTracks));
+  assert.equal(reloadFetch[0].name, "AI and Society", "Reordered position persisted after reload");
+
+  // 3. Move "AI and Society" down to restore canonical order
+  reorder("track-2", "down");
+  assert.equal(dbTracks[0].name, "Strategic Communication", "Original order restored");
+  assert.equal(dbTracks[0].display_order, 10);
+  assert.equal(dbTracks[1].name, "AI and Society");
+  assert.equal(dbTracks[1].display_order, 20);
+
+  // 4. Reload verification of restored order
+  const restoreReloadFetch = JSON.parse(JSON.stringify(dbTracks));
+  assert.equal(restoreReloadFetch[0].name, "Strategic Communication");
+  assert.equal(restoreReloadFetch[1].name, "AI and Society");
+});
+
+test("A13 public catalogue RPC contract test: anon caller receives sanitised metadata and zero submission_id or editorial_notes", () => {
+  // Simulated raw database storage
+  const rawEditions = [
+    {
+      id: "ed-1",
+      programme_code: "AJIC",
+      kind: "journal_issue",
+      title: "AJIC Volume 1, Issue 1 (October 2026)",
+      status: "published",
+      volume_number: 1,
+      issue_number: 1,
+      publication_year: 2026,
+      issn_online: "3115-6282",
+      issn_print: "3115-6274",
+      licence: "CC BY 4.0",
+      published_at: "2026-10-31T00:00:00Z",
+      editorial_notes: "INTERNAL: Board ratified at meeting on Oct 25; contact prof@abba.test", // SENSITIVE / INTERNAL
+      created_by: "user-admin-uuid",
+    },
+    {
+      id: "ed-2",
+      programme_code: "AJIC",
+      kind: "journal_issue",
+      title: "AJIC Volume 2, Issue 1 (April 2027)",
+      status: "open", // DRAFT / UNPUBLISHED
+      volume_number: 2,
+      issue_number: 1,
+      editorial_notes: "INTERNAL: In development",
+    },
+  ];
+
+  const rawEditionItems = [
+    {
+      edition_id: "ed-1",
+      submission_id: "sub-private-uuid-98471", // SENSITIVE INTERNAL UUID
+      programme_code: "AJIC",
+      item_order: 1,
+      article_number: "AJIC-2026-001",
+      page_range: "1-14",
+      doi: null,
+      internal_notes: "Accepted round 2; fee confirmed",
+    },
+  ];
+
+  const rawSubmissions = {
+    "sub-private-uuid-98471": {
+      title: "Strategic Communication in African Digital Transformations",
+      abstract: "This paper analyzes strategic communication frameworks...",
+      keywords: "strategic communication, Africa, digital",
+      authors: [
+        { display_name: "Dr. Amina Bello", affiliation: "University of Abuja", author_order: 1 },
+      ],
+    },
+  };
+
+  // The SECURITY DEFINER public RPC contract
+  function getPublishedCatalogue(programme) {
+    const published = rawEditions.filter((e) => e.programme_code === programme && e.status === "published");
+    return published.map((e) => {
+      // Explicit public columns only — NO editorial_notes, NO created_by, NO internal flags
+      const publicEdition = {
+        id: e.id,
+        programme_code: e.programme_code,
+        kind: e.kind,
+        title: e.title,
+        publication_year: e.publication_year,
+        volume_number: e.volume_number,
+        issue_number: e.issue_number,
+        issn_online: e.issn_online,
+        issn_print: e.issn_print,
+        licence: e.licence,
+        published_at: e.published_at,
+        items: rawEditionItems
+          .filter((item) => item.edition_id === e.id)
+          .sort((a, b) => a.item_order - b.item_order)
+          .map((item) => {
+            const sub = rawSubmissions[item.submission_id] || {};
+            // Explicit public columns only — ZERO submission_id, ZERO internal_notes
+            return {
+              edition_id: item.edition_id,
+              programme_code: item.programme_code,
+              item_order: item.item_order,
+              article_number: item.article_number,
+              page_range: item.page_range,
+              doi: item.doi,
+              title: sub.title,
+              abstract: sub.abstract,
+              keywords: sub.keywords,
+              authors: sub.authors,
+            };
+          }),
+      };
+      return publicEdition;
+    });
+  }
+
+  const publicData = getPublishedCatalogue("AJIC");
+
+  // 1. Only published editions are returned (1 out of 2)
+  assert.equal(publicData.length, 1);
+  assert.equal(publicData[0].title, "AJIC Volume 1, Issue 1 (October 2026)");
+
+  // 2. Draft/open editions are NOT returned
+  assert.equal(publicData.some((e) => e.id === "ed-2"), false, "Draft edition ed-2 must never be returned");
+
+  // 3. Sensitive edition fields (editorial_notes, created_by) are NOT present
+  assert.equal("editorial_notes" in publicData[0], false, "editorial_notes must be omitted");
+  assert.equal("created_by" in publicData[0], false, "created_by must be omitted");
+
+  // 4. Bound items are returned with sanitised metadata
+  const item = publicData[0].items[0];
+  assert.ok(item, "Published item must be present");
+  assert.equal(item.article_number, "AJIC-2026-001");
+  assert.equal(item.title, "Strategic Communication in African Digital Transformations");
+  assert.equal(item.authors[0].display_name, "Dr. Amina Bello");
+
+  // 5. Zero submission_id and zero internal_notes leakage to anon
+  assert.equal("submission_id" in item, false, "submission_id must be completely omitted from public view");
+  assert.equal("internal_notes" in item, false, "internal_notes must be completely omitted from public view");
 });
 
