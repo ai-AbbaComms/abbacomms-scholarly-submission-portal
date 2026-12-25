@@ -103,3 +103,32 @@
 .auth-aside{position:relative;overflow:hidden}
 .auth-aside:before{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.07) 1px,transparent 1px);background-size:24px 24px;pointer-events:none}
 .auth-aside-inner{position:relative;z-index:1}
+
+/* UX Rounds 6-8: Pathway Context Banner, Inline Errors, 44px Touch Targets & Contrast */
+.auth-aside-footer{color:#c2d6ec}
+.auth-kicker{color:#046c4e}
+.auth-intro{color:#475569}
+.auth-top-back{display:inline-flex;align-items:center;min-height:44px;margin:-10px 0 8px;font-size:13px;font-weight:700;color:#334e68;text-decoration:none}
+.auth-top-back:hover{color:#00275d;text-decoration:underline}
+.auth-context-banner{display:grid;gap:4px;margin:0 0 18px;padding:12px 14px;border:1px solid #c5dcf2;border-left:4px solid #00275d;border-radius:10px;background:#f4f8fd}
+.auth-context-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.auth-context-pill{display:inline-block;padding:2px 8px;border-radius:999px;background:#00275d;color:#ffffff;font-size:10.5px;font-weight:800;letter-spacing:.6px;text-transform:uppercase}
+.auth-change-pathway{font-size:12.5px;font-weight:750;color:#00275d;text-decoration:underline;text-underline-offset:3px;min-height:32px;display:inline-flex;align-items:center}
+.auth-change-pathway:hover{color:#046c4e}
+.auth-context-banner strong{font-size:14px;color:var(--navy)}
+.auth-context-banner small{font-size:12.5px;color:#3f556b;line-height:1.45}
+.auth-context-storage a{color:#00275d;font-weight:700;text-decoration:underline}
+.auth-optional{font-weight:500;color:#475569;font-size:12px}
+.auth-field-hint{font-size:12px;color:#475569;line-height:1.45}
+.field-inline-error{display:block;font-size:12px;font-weight:650;color:#b91c1c;line-height:1.4}
+.auth-card input[aria-invalid="true"]{border-color:#dc2626;background:#fffafa}
+.auth-eye-btn{right:2px;width:40px;height:40px;color:#475569}
+.auth-input-wrap input{padding-right:48px}
+.auth-forgot-link{min-height:36px;display:inline-flex;align-items:center}
+.auth-sent-guidance{width:100%;padding:12px 14px;border-radius:10px;background:#f8fafc;border:1px solid #d5e2ee;text-align:left;font-size:12.5px;line-height:1.5;color:#334155}
+.auth-sent-guidance p{margin:0}
+.pw-checks{color:#475569}
+.pw-checks li i{color:#475569}
+.auth-submit{min-height:46px}
+.auth-secondary-btn{min-height:44px}
+

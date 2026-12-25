@@ -1,10 +1,24 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Header, Footer } from "../chrome";
+import { PolicyNavigator, type PolicySectionItem } from "../components/PolicyNavigator";
 import { createClient } from "../../lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-const POLICIES = [
+export const metadata: Metadata = {
+  title: "Publication Ethics & Policies",
+  description:
+    "Ten published governance policies for AICIC 2027 and AJIC: double-anonymous peer review, editorial independence, COPE ethics, duplicate prevention, fee waivers, and licensing.",
+  openGraph: {
+    title: "Publication Ethics & Policies | AbbaComms Scholarly Portal (ASP)",
+    description:
+      "Published peer-review, ethics, originality, APC/waiver, and copyright policies governing AICIC 2027 and AJIC.",
+    url: "https://scholarly.abbacomms.com/policies",
+  },
+};
+
+const POLICIES: readonly PolicySectionItem[] = [
   {
     id: "peer-review",
     num: "01",
@@ -55,9 +69,11 @@ const POLICIES = [
   },
   {
     id: "charges-waivers",
+    aliasAnchor: "waiver-policy",
     num: "09",
     title: "Publication Charges & Waivers",
     body: "For AJIC, an Article Processing Charge (APC) of USD 150 is payable after acceptance only — there is no submission fee. Authors requesting a fee waiver must submit their waiver request before submitting their manuscript. Editorial and peer-review decisions are strictly independent of payment or ability to pay. For AICIC 2027, registration fees will be announced (registration and payments close 30 June 2027). Applicable payments are processed securely via Paystack.",
+    waiverAction: true,
   },
   {
     id: "copyright-licensing",
@@ -65,7 +81,7 @@ const POLICIES = [
     title: "Copyright & Licensing",
     body: "AJIC is an open-access journal published under the Creative Commons Attribution 4.0 International Licence (CC BY 4.0), and authors retain copyright to their published articles. Authors must confirm that all figures, tables, and third-party materials carry proper permissions. AICIC 2027 proceedings (Digital ISBN 978-978-64444-7-5; Print ISBN 978-978-64444-8-2) licensing remains separate from AJIC's CC BY 4.0 journal licence and proceedings licensing terms are not yet published pending formal approval.",
   },
-] as const;
+];
 
 export default async function PoliciesPage() {
   let userEmail: string | null = null;
@@ -85,38 +101,27 @@ export default async function PoliciesPage() {
         <div className="overline">GOVERNANCE &amp; TRANSPARENCY</div>
         <h1>Publication Ethics &amp; Policies</h1>
         <p className="lead">
-          These policies govern all submissions, peer reviews, editorial decisions, and published records across the AICIC 2027 Conference and the AbbaComms Journal of Innovation &amp; Communication (AJIC).
+          These policies govern all drafts, submissions, peer reviews, editorial decisions, and published records across the AICIC 2027 Conference and the AbbaComms Journal of Innovation &amp; Communication (AJIC).
+        </p>
+        <p className="policy-dates-meta">
+          <strong>Effective date:</strong> 24 December 2026 · <strong>Last reviewed:</strong> 25 December 2026 (WAT, Africa/Lagos) · <strong>Operator:</strong> Abba Communications &amp; Innovation Limited
         </p>
 
-        <nav className="policy-toc" aria-label="Policy sections">
-          {POLICIES.map((p) => (
-            <a key={p.id} href={`#${p.id}`}>
-              <span>{p.num}</span> {p.title}
-            </a>
-          ))}
-        </nav>
-
-        <div className="policy-sections">
-          {POLICIES.map((p) => (
-            <section id={p.id} key={p.id} className="policy-card">
-              <div className="policy-card-head">
-                <span className="policy-num">{p.num}</span>
-                <h2>{p.title}</h2>
-              </div>
-              <p>{p.body}</p>
-            </section>
-          ))}
-        </div>
+        <PolicyNavigator
+          sections={POLICIES}
+          navLabel="Policy sections"
+          searchPlaceholder="Filter policies (e.g. waiver, peer review, AI, ISBN, CC BY)…"
+        />
 
         <section className="policy-cta-box">
           <div>
-            <strong>Ready to submit your research?</strong>
+            <strong>Ready to prepare your draft or submission?</strong>
             <p>Confirm your pathway guidelines and start your submission with full ethics and originality declarations.</p>
           </div>
           <div className="form-actions">
             <a href="https://abbacomms.com/aicic2027/" target="_blank" rel="noreferrer" className="button outline">Official AICIC 2027 Website ↗</a>
             <a href="https://abbacomms.com/ajic/guidelines/" target="_blank" rel="noreferrer" className="button outline">Official AJIC Guidelines ↗</a>
-            <Link href="/workspace/author?section=new" className="button primary">Start Submission →</Link>
+            <Link href="/workspace/author?section=new" className="button primary">Start Draft / Submission →</Link>
           </div>
         </section>
       </main>

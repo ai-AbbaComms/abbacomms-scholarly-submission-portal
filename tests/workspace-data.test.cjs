@@ -1546,4 +1546,35 @@ test("A13 v8 contract verification: edition-specific constants, null non-2027 fo
   assert.equal(items[1].art, "ART-002", "Recompacted order must maintain contiguous numbering");
 });
 
+test("resolveSafeAuthNext and describeAuthPathway preserve programme/next safely and block open redirects", () => {
+  const authNext = loadTs("lib/auth-next.ts");
+  const { resolveSafeAuthNext, describeAuthPathway } = authNext;
+
+  assert.equal(
+    resolveSafeAuthNext("/workspace/author?section=new&programme=AICIC"),
+    "/workspace/author?section=new&programme=AICIC"
+  );
+  assert.equal(
+    resolveSafeAuthNext(undefined, "AJIC"),
+    "/workspace/author?section=new&programme=AJIC"
+  );
+  assert.equal(
+    resolveSafeAuthNext(undefined, "aicic"),
+    "/workspace/author?section=new&programme=AICIC"
+  );
+  assert.equal(resolveSafeAuthNext("https://evil.example/phish"), "/workspace/author");
+  assert.equal(resolveSafeAuthNext("//evil.example/phish"), "/workspace/author");
+  assert.equal(resolveSafeAuthNext("/workspace/../admin"), "/workspace/author");
+
+  const aicicCtx = describeAuthPathway("/workspace/author?section=new&programme=AICIC");
+  assert.equal(aicicCtx.programme, "AICIC");
+  assert.ok(aicicCtx.label.includes("AICIC 2027"));
+
+  const ajicCtx = describeAuthPathway("/workspace/author?section=new&programme=AJIC");
+  assert.equal(ajicCtx.programme, "AJIC");
+  assert.ok(ajicCtx.label.includes("AJIC"));
+  assert.ok(ajicCtx.sublabel.includes("USD 150"));
+});
+
+
 

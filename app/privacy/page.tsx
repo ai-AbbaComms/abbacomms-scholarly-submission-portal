@@ -1,21 +1,35 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Header, Footer } from "../chrome";
+import { PolicyNavigator, type PolicySectionItem } from "../components/PolicyNavigator";
 import { createClient } from "../../lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-const PRIVACY_SECTIONS = [
+export const metadata: Metadata = {
+  title: "Privacy Policy & Manuscript Confidentiality",
+  description:
+    "How Abba Communications & Innovation Limited protects researcher personal data, private manuscript files, and double-anonymous peer-review records on ASP.",
+  openGraph: {
+    title: "Privacy Policy & Manuscript Confidentiality | AbbaComms Scholarly Portal (ASP)",
+    description:
+      "Data minimisation, private manuscript storage, double-anonymous identity isolation, and researcher rights across AICIC 2027 and AJIC.",
+    url: "https://scholarly.abbacomms.com/privacy",
+  },
+};
+
+const PRIVACY_SECTIONS: readonly PolicySectionItem[] = [
   {
     id: "controller",
     num: "01",
     title: "Data Controller & Scope",
-    body: "AbbaComms Scholarly Portal (ASP) is operated by Abba Communications & Innovation Limited to manage conference submissions for AICIC 2027 and journal submissions for the AbbaComms Journal of Innovation & Communication (AJIC). This notice explains how researcher accounts, manuscript files, peer-review records, and operational logs are protected.",
+    body: "AbbaComms Scholarly Portal (ASP) is operated by Abba Communications & Innovation Limited to manage conference submissions for AICIC 2027 and journal submissions for the AbbaComms Journal of Innovation & Communication (AJIC). This Privacy Policy explains how researcher accounts, manuscript files, peer-review records, and operational logs are protected.",
   },
   {
     id: "data-collected",
     num: "02",
     title: "Information We Collect",
-    body: "We collect only the information necessary to run scholarly submission and peer review: your name, email address, institutional affiliation, country, optional ORCID iD (authenticated via ORCID or self-reported), manuscript metadata and uploaded files, conflict-of-interest and ethics declarations, review assessments, editorial decisions, and support inquiries.",
+    body: "We collect only the information necessary to run scholarly submission and peer review: your name, email address, institutional affiliation, country, optional ORCID iD (authenticated via ORCID or self-reported), manuscript metadata and uploaded files, conflict-of-interest and ethics declarations, review assessments, editorial decisions, and support enquiries.",
   },
   {
     id: "manuscript-confidentiality",
@@ -45,9 +59,9 @@ const PRIVACY_SECTIONS = [
     id: "researcher-rights",
     num: "07",
     title: "Your Rights & Contact",
-    body: "You may review and update your display name, affiliation, country, and ORCID iD at any time from your Profile & ORCID page. For data-protection questions, correction requests, or confidentiality concerns, contact Programme Administration through the portal Support Desk or review our full Publication Ethics & Policies.",
+    body: "You may review and update your display name, affiliation, country, and ORCID iD at any time from your Profile & ORCID page. For data-protection questions, correction requests, or confidentiality concerns, contact Programme Administration through the portal Support Desk (typical response within 2 working days, WAT) or review our full Publication Ethics & Policies.",
   },
-] as const;
+];
 
 export default async function PrivacyPage() {
   let userEmail: string | null = null;
@@ -64,31 +78,20 @@ export default async function PrivacyPage() {
       <Header initialUserEmail={userEmail} />
       <main className="section policies-page">
         <Link className="back-link" href="/">← Back to AbbaComms Scholarly Portal (ASP)</Link>
-        <div className="overline">PRIVACY &amp; CONFIDENTIALITY</div>
-        <h1>Privacy, Data Protection &amp; Manuscript Confidentiality</h1>
+        <div className="overline">PRIVACY POLICY &amp; CONFIDENTIALITY</div>
+        <h1>Privacy Policy &amp; Manuscript Confidentiality</h1>
         <p className="lead">
           How Abba Communications &amp; Innovation Limited protects researcher personal data, confidential manuscripts, and double-anonymous peer-review records across AICIC 2027 and AJIC.
         </p>
+        <p className="policy-dates-meta">
+          <strong>Effective date:</strong> 24 December 2026 · <strong>Last reviewed:</strong> 25 December 2026 (WAT, Africa/Lagos) · <strong>Data Controller:</strong> Abba Communications &amp; Innovation Limited
+        </p>
 
-        <nav className="policy-toc" aria-label="Privacy sections">
-          {PRIVACY_SECTIONS.map((s) => (
-            <a key={s.id} href={`#${s.id}`}>
-              <span>{s.num}</span> {s.title}
-            </a>
-          ))}
-        </nav>
-
-        <div className="policy-sections">
-          {PRIVACY_SECTIONS.map((s) => (
-            <section id={s.id} key={s.id} className="policy-card">
-              <div className="policy-card-head">
-                <span className="policy-num">{s.num}</span>
-                <h2>{s.title}</h2>
-              </div>
-              <p>{s.body}</p>
-            </section>
-          ))}
-        </div>
+        <PolicyNavigator
+          sections={PRIVACY_SECTIONS}
+          navLabel="Privacy policy sections"
+          searchPlaceholder="Filter privacy sections (e.g. ORCID, confidentiality, retention, AI)…"
+        />
 
         <section className="policy-cta-box">
           <div>

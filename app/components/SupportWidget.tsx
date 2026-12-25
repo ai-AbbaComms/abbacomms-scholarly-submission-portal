@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { formatShortDate, stageTone } from "../../lib/portal-types";
+import type { SupportOpenDetail } from "./SupportTriggerButton";
 
 type ChatMessage = { role: "user" | "assistant"; text: string };
 type UserTicket = {
@@ -19,7 +21,7 @@ const QUICK_PROMPTS = [
   "How do I submit to AICIC 2027?",
   "What file formats are accepted?",
   "How does peer review work?",
-  "How do Paystack fees work?",
+  "What are the fees and waivers?",
 ];
 
 const CATEGORIES = [
@@ -30,6 +32,15 @@ const CATEGORIES = [
   "Technical Bug",
   "General Inquiry",
 ] as const;
+
+const CATEGORY_LABELS: Record<(typeof CATEGORIES)[number], string> = {
+  "Submission Issue": "Submission Issue",
+  "Account & Login": "Account & Sign-In",
+  "Peer Review": "Peer Review",
+  "Payment & Billing": "Fees, Waivers & Payments",
+  "Technical Bug": "Technical Bug",
+  "General Inquiry": "General & Editorial Enquiry",
+};
 
 function FormattedMessage({ text }: { text: string }) {
   const blocks = text
@@ -79,7 +90,7 @@ export function SupportWidget() {
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       role: "assistant",
-      text: "Hello! Welcome to the AbbaComms Support Desk. Ask any question about AICIC 2027, AJIC submissions, peer review, or payments — or switch to Submit Ticket above to reach an administrator directly.",
+      text: "Hello! This is the automated AbbaComms Portal Assistant. Ask about AICIC 2027, AJIC submissions, peer review, or fee waivers — or switch to Submit Ticket to reach our human Editorial & Technical Desk (typical reply: within 2 working days, WAT).",
     },
   ]);
   const [input, setInput] = useState("");
@@ -94,10 +105,39 @@ export function SupportWidget() {
   const [ticketBusy, setTicketBusy] = useState(false);
   const [ticketError, setTicketError] = useState("");
   const [ticketReceipt, setTicketReceipt] = useState<string | null>(null);
+  const [ticketSubmitted, setTicketSubmitted] = useState(false);
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [myTickets, setMyTickets] = useState<UserTicket[]>([]);
   const [loadedUser, setLoadedUser] = useState(false);
 
   const chatEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function handleOpenSupport(e: Event) {
+      const detail = (e as CustomEvent<SupportOpenDetail>).detail || {};
+      setOpen(true);
+      if (detail.tab) setTab(detail.tab);
+      if (detail.category && (CATEGORIES as readonly string[]).includes(detail.category)) {
+        setCategory(detail.category as (typeof CATEGORIES)[number]);
+      }
+      if (detail.subject) {
+        setSubject(detail.subject);
+      }
+      setTicketReceipt(null);
+      setTicketError("");
+    }
+    window.addEventListener("asp:open-support", handleOpenSupport);
+    return () => window.removeEventListener("asp:open-support", handleOpenSupport);
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [open]);
 
   useEffect(() => {
     if (open && tab === "chat") {
@@ -143,7 +183,7 @@ export function SupportWidget() {
           role: "assistant",
           text:
             data.reply ||
-            "We could not process that right now. Please switch to the Submit Ticket tab above to reach our administrators.",
+            "We could not process that right now. Please switch to the Submit Ticket tab above to reach our human administrators.",
         },
       ]);
     } catch {
@@ -151,7 +191,7 @@ export function SupportWidget() {
         ...prev,
         {
           role: "assistant",
-          text: "Connection interrupted. Please switch to the Submit Ticket tab above to reach our Portal Administrator.",
+          text: "Connection interrupted. Please switch to the Submit Ticket tab above to reach our Portal Administration team.",
         },
       ]);
     } finally {
@@ -164,21 +204,38 @@ export function SupportWidget() {
     void sendChat(input);
   }
 
+  const nameInvalid = (touched.name || ticketSubmitted) && name.trim().length < 2;
+  const emailInvalid = (touched.email || ticketSubmitted) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  const subjectInvalid = (touched.subject || ticketSubmitted) && subject.trim().length < 3;
+  const messageInvalid = (touched.message || ticketSubmitted) && message.trim().length < 10;
+
   async function handleTicketSubmit(e: FormEvent) {
     e.preventDefault();
+    setTicketSubmitted(true);
     setTicketError("");
     setTicketReceipt(null);
+
+    if (
+      name.trim().length < 2 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ||
+      subject.trim().length < 3 ||
+      message.trim().length < 10
+    ) {
+      setTicketError("Please complete all required fields marked with * before sending.");
+      return;
+    }
+
     setTicketBusy(true);
     try {
       const res = await fetch("/api/support/tickets", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name,
-          email,
+          name: name.trim(),
+          email: email.trim(),
           category,
-          subject,
-          message,
+          subject: subject.trim(),
+          message: message.trim(),
           pageUrl: pathname,
           chatContext: attachChat && messages.length > 1 ? messages.slice(-8) : [],
         }),
@@ -191,6 +248,8 @@ export function SupportWidget() {
       setTicketReceipt(data.reference);
       setSubject("");
       setMessage("");
+      setTicketSubmitted(false);
+      setTouched({});
       fetch("/api/support/tickets")
         .then((r) => (r.ok ? r.json() : null))
         .then((d: { tickets?: UserTicket[] } | null) => {
@@ -207,7 +266,7 @@ export function SupportWidget() {
   return (
     <div className="support-root">
       {open && (
-        <section className="support-drawer" role="dialog" aria-label="AbbaComms Support Desk">
+        <section className="support-drawer" role="dialog" aria-modal="false" aria-label="AbbaComms Support Desk">
           <header className="support-header">
             <div className="support-header-id">
               <span className="support-emblem" aria-hidden="true">
@@ -218,12 +277,33 @@ export function SupportWidget() {
               </span>
               <div>
                 <strong>AbbaComms Support Desk</strong>
-                <small>Editorial &amp; Technical Assistance</small>
+                <small>
+                  {tab === "chat"
+                    ? "Automated Assistant · Human Desk via Ticket"
+                    : "Human Editorial & Technical Desk · Replies within 2 working days (WAT)"}
+                </small>
               </div>
             </div>
-            <button type="button" className="support-close" aria-label="Close support desk" onClick={() => setOpen(false)}>
-              ×
-            </button>
+            <div className="support-header-actions">
+              <button
+                type="button"
+                className="support-close"
+                aria-label="Minimise support desk"
+                title="Minimise"
+                onClick={() => setOpen(false)}
+              >
+                −
+              </button>
+              <button
+                type="button"
+                className="support-close"
+                aria-label="Close support desk"
+                title="Close"
+                onClick={() => setOpen(false)}
+              >
+                ×
+              </button>
+            </div>
           </header>
 
           <div className="support-tabs" role="tablist">
@@ -234,7 +314,7 @@ export function SupportWidget() {
               className={tab === "chat" ? "active" : ""}
               onClick={() => setTab("chat")}
             >
-              Live Help
+              Automated Help
             </button>
             <button
               type="button"
@@ -249,6 +329,12 @@ export function SupportWidget() {
 
           {tab === "chat" ? (
             <div className="support-chat-wrap">
+              <div className="support-auto-banner">
+                <span>Automated guidance</span>
+                <button type="button" onClick={() => setTab("ticket")}>
+                  Need a human reply? Open ticket →
+                </button>
+              </div>
               <div className="support-messages">
                 {messages.map((m, i) => (
                   <div key={i} className={`support-bubble ${m.role}`}>
@@ -256,7 +342,7 @@ export function SupportWidget() {
                   </div>
                 ))}
                 {thinking && (
-                  <div className="support-bubble assistant typing" aria-label="Support specialist is typing">
+                  <div className="support-bubble assistant typing" aria-label="Automated assistant is replying">
                     <span /><span /><span />
                   </div>
                 )}
@@ -273,7 +359,9 @@ export function SupportWidget() {
               </div>
 
               <form className="support-input-bar" onSubmit={handleChatSubmit}>
+                <label htmlFor="support-chat-input" className="sr-only">Write your question</label>
                 <input
+                  id="support-chat-input"
                   type="text"
                   placeholder="Write your question here…"
                   value={input}
@@ -295,50 +383,91 @@ export function SupportWidget() {
                   <span className="upload-badge">TICKET RECEIVED</span>
                   <strong>Reference: {ticketReceipt}</strong>
                   <p>
-                    Your request has been routed directly to the Portal Administration team. You can track responses here and by email.
+                    Your enquiry has been routed to our Portal Administration &amp; Editorial Desk. Typical response time: within 2 working days (Africa/Lagos, WAT).
                   </p>
                   <button type="button" className="button outline" onClick={() => setTicketReceipt(null)}>
                     Submit another ticket
                   </button>
                 </div>
               ) : (
-                <form className="support-ticket-form" onSubmit={handleTicketSubmit}>
+                <form className="support-ticket-form" onSubmit={handleTicketSubmit} noValidate>
                   <p className="support-human-intro">
-                    Need manual review from a human administrator? Submit a tracked ticket below.
+                    Reach our human Editorial &amp; Technical Desk for waiver requests, submission issues, or editorial enquiries. <strong>Typical reply: within 2 working days (WAT).</strong>
                   </p>
                   <div className="support-field-row">
                     <label>
-                      <span>Your name</span>
-                      <input required minLength={2} value={name} onChange={(e) => setName(e.target.value)} placeholder="Full name" />
+                      <span>Your name <span className="req-star" aria-hidden="true">*</span></span>
+                      <input
+                        required
+                        minLength={2}
+                        value={name}
+                        aria-invalid={nameInvalid}
+                        onBlur={() => setTouched((t) => ({ ...t, name: true }))}
+                        onChange={(e) => setName(e.target.value)}
+                        placeholder="Full name"
+                      />
+                      {nameInvalid && <small className="field-inline-error">Enter at least 2 characters.</small>}
                     </label>
                     <label>
-                      <span>Email</span>
-                      <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@university.edu" />
+                      <span>Email address <span className="req-star" aria-hidden="true">*</span></span>
+                      <input
+                        type="email"
+                        required
+                        value={email}
+                        aria-invalid={emailInvalid}
+                        onBlur={() => setTouched((t) => ({ ...t, email: true }))}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="you@university.edu"
+                      />
+                      {emailInvalid && <small className="field-inline-error">Enter a valid email address.</small>}
                     </label>
                   </div>
                   <label>
-                    <span>Category</span>
+                    <span>Category <span className="req-star" aria-hidden="true">*</span></span>
                     <select value={category} onChange={(e) => setCategory(e.target.value as (typeof CATEGORIES)[number])}>
-                      {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                      {CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>)}
                     </select>
                   </label>
                   <label>
-                    <span>Subject</span>
-                    <input required minLength={3} value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Brief summary of your request" />
+                    <span>Subject <span className="req-star" aria-hidden="true">*</span></span>
+                    <input
+                      required
+                      minLength={3}
+                      value={subject}
+                      aria-invalid={subjectInvalid}
+                      onBlur={() => setTouched((t) => ({ ...t, subject: true }))}
+                      onChange={(e) => setSubject(e.target.value)}
+                      placeholder="Brief summary of your enquiry"
+                    />
+                    {subjectInvalid && <small className="field-inline-error">Enter at least 3 characters.</small>}
                   </label>
                   <label>
-                    <span>Details</span>
-                    <textarea required minLength={10} rows={3} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Include any manuscript reference (e.g. AICIC27-0001) or payment reference…" />
+                    <span>Details <span className="req-star" aria-hidden="true">*</span></span>
+                    <textarea
+                      required
+                      minLength={10}
+                      rows={3}
+                      value={message}
+                      aria-invalid={messageInvalid}
+                      onBlur={() => setTouched((t) => ({ ...t, message: true }))}
+                      onChange={(e) => setMessage(e.target.value)}
+                      placeholder="Include any manuscript reference (e.g. AICIC27-0001) or waiver rationale…"
+                    />
+                    {messageInvalid && <small className="field-inline-error">Enter at least 10 characters.</small>}
                   </label>
                   {messages.length > 1 && (
                     <label className="support-check">
                       <input type="checkbox" checked={attachChat} onChange={(e) => setAttachChat(e.target.checked)} />
-                      <span>Include my recent chat conversation for context</span>
+                      <span>Include my automated help transcript for context</span>
                     </label>
                   )}
+                  <p className="support-privacy-note">
+                    <strong>Privacy note:</strong> Messages are reviewed by Portal Administration for support only. Do not paste unpublished manuscript full text here.{" "}
+                    <Link href="/privacy" onClick={() => setOpen(false)}>Read Privacy Policy</Link>
+                  </p>
                   {ticketError && <p className="inline-feedback error" role="alert">{ticketError}</p>}
                   <button type="submit" className="button primary" disabled={ticketBusy}>
-                    {ticketBusy ? "Sending ticket…" : "Send to Administrator"}
+                    {ticketBusy ? "Sending ticket…" : "Send to Support Desk"}
                   </button>
                 </form>
               )}

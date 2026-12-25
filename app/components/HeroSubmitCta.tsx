@@ -3,35 +3,44 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
-export function HeroSubmitCta({ isSignedIn }: { isSignedIn: boolean }) {
+const AICIC_OPENS_AT_MS = new Date("2027-01-16T00:00:00+01:00").getTime();
+
+export function HeroSubmitCta({
+  isSignedIn,
+  aicicOpenNow,
+}: {
+  isSignedIn: boolean;
+  aicicOpenNow?: boolean;
+}) {
   const [open, setOpen] = useState(false);
-  const wrapRef = useRef<HTMLDivElement>(null);
+  const [isAicicOpen, setIsAicicOpen] = useState(Boolean(aicicOpenNow));
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    setIsAicicOpen(Date.now() >= AICIC_OPENS_AT_MS);
+  }, []);
 
   useEffect(() => {
     if (!open) return;
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") setOpen(false);
-    }
-    function onClickOutside(e: MouseEvent) {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
+      if (e.key === "Escape") {
         setOpen(false);
+        triggerRef.current?.focus();
       }
     }
     document.addEventListener("keydown", onKeyDown);
-    document.addEventListener("mousedown", onClickOutside);
-    return () => {
-      document.removeEventListener("keydown", onKeyDown);
-      document.removeEventListener("mousedown", onClickOutside);
-    };
+    return () => document.removeEventListener("keydown", onKeyDown);
   }, [open]);
 
   return (
-    <div className="hero-cta-wrap" ref={wrapRef}>
+    <div className="hero-cta-wrap">
       <div className="hero-cta-row">
         <button
+          ref={triggerRef}
           type="button"
           className="button primary"
           aria-expanded={open}
+          aria-haspopup="dialog"
           aria-controls="hero-pathway-chooser"
           onClick={() => setOpen((prev) => !prev)}
         >
@@ -43,47 +52,109 @@ export function HeroSubmitCta({ isSignedIn }: { isSignedIn: boolean }) {
             My Workspace
           </Link>
         ) : (
-          <>
-            <Link className="button hero-secondary" href="/auth/sign-in">
-              Sign In
-            </Link>
-            <Link className="hero-tertiary-link" href="/auth/sign-up">
-              Create account
-            </Link>
-          </>
+          <Link className="button hero-secondary" href="/auth/sign-in">
+            Sign In
+          </Link>
         )}
       </div>
 
       {open && (
-        <div
-          id="hero-pathway-chooser"
-          className="hero-pathway-chooser"
-          role="region"
-          aria-label="Choose your submission pathway"
-        >
-          <div className="hero-pathway-chooser-head">
-            <span>Select a submission pathway</span>
-            <small>{isSignedIn ? "Opens your submission form directly" : "Sign in or create an account next — your chosen pathway is saved"}</small>
+        <>
+          <div
+            className="chooser-backdrop"
+            aria-hidden="true"
+            onClick={() => setOpen(false)}
+          />
+          <div
+            id="hero-pathway-chooser"
+            className="hero-pathway-chooser overlay"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="chooser-title"
+          >
+            <div className="hero-pathway-chooser-head">
+              <div>
+                <span id="chooser-title">Select a submission pathway</span>
+                <small>
+                  {isSignedIn
+                    ? "Opens your selected pathway directly in your Author workspace."
+                    : "Your chosen pathway is carried in the link through sign-in or account creation so you land straight in the right form."}
+                </small>
+              </div>
+              <button
+                type="button"
+                className="chooser-close-btn"
+                aria-label="Close pathway chooser"
+                onClick={() => {
+                  setOpen(false);
+                  triggerRef.current?.focus();
+                }}
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="hero-pathway-options">
+              <div className="hero-pathway-card">
+                <div className="hero-pathway-card-top">
+                  <strong>AICIC 2027 Conference</strong>
+                  <span className="chooser-pill">
+                    {isAicicOpen ? "Intake open" : "Drafts open · Intake 16 Jan 2027"}
+                  </span>
+                </div>
+                <p>
+                  14–15 Aug 2027 (virtual) · Deadline 31 Mar 2027 23:59 WAT. Registration fees will be announced (fee amount currently held pending approval; closes 30 Jun 2027).
+                </p>
+                <div className="hero-pathway-card-actions">
+                  <Link
+                    className="button primary chooser-action"
+                    href="/workspace/author?section=new&programme=AICIC"
+                    onClick={() => setOpen(false)}
+                  >
+                    {isAicicOpen ? "Submit to AICIC 2027 →" : "Prepare AICIC draft →"}
+                  </Link>
+                  <Link className="chooser-verify-link" href="/aicic" onClick={() => setOpen(false)}>
+                    Review tracks &amp; dates first
+                  </Link>
+                </div>
+              </div>
+
+              <div className="hero-pathway-card">
+                <div className="hero-pathway-card-top">
+                  <strong>AJIC Journal</strong>
+                  <span className="chooser-pill gold">Rolling intake</span>
+                </div>
+                <p>
+                  April &amp; October issues · Open-access CC BY 4.0. APC USD 150 applies after acceptance only (request waivers before submitting).
+                </p>
+                <div className="hero-pathway-card-actions">
+                  <Link
+                    className="button primary chooser-action"
+                    href="/workspace/author?section=new&programme=AJIC"
+                    onClick={() => setOpen(false)}
+                  >
+                    Submit to AJIC →
+                  </Link>
+                  <Link className="chooser-verify-link" href="/ajic" onClick={() => setOpen(false)}>
+                    Review focus areas &amp; fees first
+                  </Link>
+                </div>
+              </div>
+            </div>
+
+            <div className="chooser-footer-links">
+              <Link href="/policies" onClick={() => setOpen(false)}>
+                Publication Ethics &amp; Policies
+              </Link>
+              <Link href="/policies#charges-waivers" onClick={() => setOpen(false)}>
+                Fee Waiver Guidance
+              </Link>
+              <Link href="/privacy" onClick={() => setOpen(false)}>
+                Privacy Policy
+              </Link>
+            </div>
           </div>
-          <div className="hero-pathway-options">
-            <Link
-              className="hero-pathway-option"
-              href="/workspace/author?section=new&programme=AICIC"
-              onClick={() => setOpen(false)}
-            >
-              <strong>AICIC 2027 Conference</strong>
-              <span>Conference papers · 14–15 Aug 2027 (virtual)</span>
-            </Link>
-            <Link
-              className="hero-pathway-option"
-              href="/workspace/author?section=new&programme=AJIC"
-              onClick={() => setOpen(false)}
-            >
-              <strong>AJIC Journal</strong>
-              <span>Original manuscripts · April &amp; October issues</span>
-            </Link>
-          </div>
-        </div>
+        </>
       )}
     </div>
   );

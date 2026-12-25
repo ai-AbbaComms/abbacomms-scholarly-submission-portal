@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { createClient } from "../../lib/supabase/client";
 import { evaluatePassword, friendlyAuthError } from "../../lib/password-policy";
+import { isValidOrcid } from "../../lib/privacy";
+import { describeAuthPathway } from "../../lib/auth-next";
 
 type Mode = "sign-in" | "sign-up" | "forgot-password" | "reset-password";
 
@@ -44,13 +46,16 @@ export function AuthForm({
   const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [orcid, setOrcid] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const [submitted, setSubmitted] = useState(false);
   const [message, setMessage] = useState(
     bannerMessage === "confirmation-failed"
-      ? "That confirmation or recovery link has expired. Please sign in or request a fresh link."
+      ? "That confirmation or recovery link has expired (links expire after 1 hour and are single-use). Please sign in or request a fresh link."
       : bannerMessage === "password-updated"
         ? "Your password has been updated. Sign in with your new password."
         : ""
@@ -68,8 +73,44 @@ export function AuthForm({
   const resetting = mode === "reset-password";
   const enforcePolicy = signingUp || resetting;
 
+  const pathwayContext = useMemo(() => describeAuthPathway(nextPath), [nextPath]);
+  const hasCustomNext = nextPath !== "/workspace/author";
+  const nextQuery = hasCustomNext ? `?next=${encodeURIComponent(nextPath)}` : "";
+
   const pwCheck = evaluatePassword(password);
   const passwordsMatch = confirmPassword.length > 0 && password === confirmPassword;
+  const trimmedOrcid = orcid.trim();
+  const orcidValid = trimmedOrcid.length === 0 || isValidOrcid(trimmedOrcid);
+
+  // Field-level inline validation (untouched fields are never marked invalid)
+  const nameError =
+    signingUp && (touched.name || submitted) && name.trim().length < 2
+      ? "Please enter your full name (at least 2 characters)."
+      : "";
+  const emailError =
+    !resetting && (touched.email || submitted) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+      ? "Please enter a valid email address."
+      : "";
+  const orcidError =
+    signingUp && (touched.orcid || submitted) && trimmedOrcid.length > 0 && !orcidValid
+      ? "Invalid ORCID iD or check digit. Use 0000-0002-1825-0097 format or leave blank."
+      : "";
+  const passwordError =
+    !forgot && (touched.password || submitted)
+      ? password.length === 0
+        ? "Please enter your password."
+        : enforcePolicy && !pwCheck.passed
+          ? "Password must be at least 8 characters with uppercase, lowercase, a number, and a symbol."
+          : ""
+      : "";
+  const confirmError =
+    enforcePolicy && (touched.confirm || submitted) && (confirmPassword.length === 0 || password !== confirmPassword)
+      ? "Passwords do not match. Re-enter the same password."
+      : "";
+  const consentError =
+    signingUp && submitted && !privacyConsent
+      ? "Please confirm that you have read and agree to the Privacy Policy and Publication Ethics."
+      : "";
 
   useEffect(() => {
     if (resendCooldown <= 0) return;
@@ -87,7 +128,7 @@ export function AuthForm({
         setRecoveryReady(true);
       } else {
         setRecoveryReady(false);
-        setError("Your password reset link is missing or has expired. Please request a new reset link.");
+        setError("Your password reset link is missing or has expired (links expire after 1 hour). Please request a new reset link.");
       }
     });
     return () => {
@@ -105,13 +146,13 @@ export function AuthForm({
           redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent("/auth/reset-password")}`,
         });
         if (resetErr) throw resetErr;
-        setMessage(`A new password reset link has been sent to ${email.trim()}.`);
+        setMessage(`A new password reset link has been sent to ${email.trim()}. Check spam/junk if it does not arrive within 2 minutes.`);
       } else {
         const { error: resendErr } = await supabase.auth.resend({
           type: "signup",
           email: email.trim(),
           options: {
-            emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent("/workspace/author")}`,
+            emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath)}`,
           },
         });
         if (resendErr) throw resendErr;
@@ -126,9 +167,26 @@ export function AuthForm({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setSubmitted(true);
     setError("");
     setMessage("");
 
+    if (signingUp && name.trim().length < 2) {
+      setError("Please enter your full name.");
+      return;
+    }
+    if (!resetting && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setError("Please enter a valid email address.");
+      return;
+    }
+    if (signingUp && trimmedOrcid.length > 0 && !isValidOrcid(trimmedOrcid)) {
+      setError("Please enter a valid 16-digit ORCID iD (e.g. 0000-0002-1825-0097) or leave the optional ORCID field blank.");
+      return;
+    }
+    if (!forgot && password.length === 0) {
+      setError("Please enter your password.");
+      return;
+    }
     if (enforcePolicy) {
       if (!pwCheck.passed) {
         setError("Password must be at least 8 characters and include uppercase, lowercase, a number, and a symbol.");
@@ -139,18 +197,16 @@ export function AuthForm({
         return;
       }
     }
+    if (signingUp && !privacyConsent) {
+      setError("Please confirm that you have read and agree to the Privacy Policy & Manuscript Confidentiality notice.");
+      return;
+    }
 
     setBusy(true);
     try {
       const supabase = createClient();
       if (signingUp) {
         const cleanName = name.trim();
-        if (cleanName.length < 2) {
-          throw new Error("Please enter your full name.");
-        }
-        if (!privacyConsent) {
-          throw new Error("Please confirm that you have read and agree to the Privacy, Data Protection & Manuscript Confidentiality notice.");
-        }
         const { data, error: signUpError } = await supabase.auth.signUp({
           email: email.trim(),
           password,
@@ -158,13 +214,14 @@ export function AuthForm({
             data: {
               display_name: cleanName,
               privacy_consent_at: new Date().toISOString(),
+              ...(trimmedOrcid ? { orcid: trimmedOrcid.toUpperCase() } : {}),
             },
-            emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent("/workspace/author")}`,
+            emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath)}`,
           },
         });
         if (signUpError) throw signUpError;
         if (data.session) {
-          router.replace("/workspace/author");
+          router.replace(nextPath);
           router.refresh();
         } else {
           setSentState("signup");
@@ -214,20 +271,27 @@ export function AuthForm({
           {sentState === "signup" ? (
             <>
               We have sent an activation link to <strong>{email.trim()}</strong>. Open the email and select{" "}
-              <strong>Confirm Email Address</strong> to activate your account.
+              <strong>Confirm Email Address</strong> to activate your account
+              {pathwayContext ? ` and continue to ${pathwayContext.label}` : ""}.
             </>
           ) : (
             <>
-              If an account exists for <strong>{email.trim()}</strong>, we have sent a secure password reset link. Check your inbox and spam folder.
+              If an account exists for <strong>{email.trim()}</strong>, we have sent a single-use password reset link.
             </>
           )}
         </p>
+
+        <div className="auth-sent-guidance">
+          <p>
+            <strong>Helpful guidance:</strong> Check your <strong>spam or junk folder</strong> if the message does not arrive within 2 minutes. Confirmation and recovery links <strong>expire after 1 hour</strong> and can be used once.
+          </p>
+        </div>
 
         {error && <p className="auth-alert error" role="alert">{error}</p>}
         {message && <p className="auth-alert success" role="status">{message}</p>}
 
         <div className="auth-sent-actions">
-          <Link href="/auth/sign-in" className="auth-submit auth-btn-link">
+          <Link href={`/auth/sign-in${nextQuery}`} className="auth-submit auth-btn-link">
             Proceed to Sign In
           </Link>
           <button
@@ -243,8 +307,40 @@ export function AuthForm({
     );
   }
 
+  const alternatePathwayHref =
+    pathwayContext?.programme === "AICIC"
+      ? `${signingUp ? "/auth/sign-up" : "/auth/sign-in"}?next=${encodeURIComponent("/workspace/author?section=new&programme=AJIC")}`
+      : pathwayContext?.programme === "AJIC"
+        ? `${signingUp ? "/auth/sign-up" : "/auth/sign-in"}?next=${encodeURIComponent("/workspace/author?section=new&programme=AICIC")}`
+        : "/#pathways";
+
   return (
     <section className="auth-card">
+      <Link href="/" className="auth-top-back">
+        ← Back to AbbaComms Scholarly Portal
+      </Link>
+
+      {(mode === "sign-in" || mode === "sign-up") && pathwayContext && (
+        <div className="auth-context-banner" role="region" aria-label="Selected submission pathway">
+          <div className="auth-context-head">
+            <span className="auth-context-pill">Selected pathway</span>
+            <Link href={alternatePathwayHref} className="auth-change-pathway">
+              {pathwayContext.programme === "AICIC"
+                ? "Switch to AJIC"
+                : pathwayContext.programme === "AJIC"
+                  ? "Switch to AICIC"
+                  : "Change pathway"}
+            </Link>
+          </div>
+          <strong>{pathwayContext.label}</strong>
+          <small>{pathwayContext.sublabel}</small>
+          <small className="auth-context-storage">
+            Your pathway is preserved in this link through sign-in or account creation.{" "}
+            <Link href="/#pathways">Compare all pathways</Link>
+          </small>
+        </div>
+      )}
+
       <div className="auth-kicker">
         {signingUp
           ? "RESEARCHER REGISTRATION"
@@ -265,18 +361,20 @@ export function AuthForm({
       </h1>
       <p className="auth-intro">
         {signingUp
-          ? "Register once for AICIC 2027 and AJIC submissions and peer reviews. Committee roles are assigned by administrators."
+          ? "Register once for AICIC 2027 and AJIC drafts, submissions, and peer reviews. Editorial and committee roles are assigned by administrators."
           : forgot
-            ? "Enter the email address linked to your account and we will send you a secure recovery link."
+            ? "Enter the email address linked to your account and we will send a single-use recovery link (valid for 1 hour; check spam/junk if needed)."
             : resetting
               ? "Create a strong new password meeting all security requirements below."
-              : "Sign in to manage your manuscripts, complete peer reviews, or access your committee workspace."}
+              : "Sign in to manage your drafts and submissions, complete peer reviews, or access your editorial workspace."}
       </p>
 
-      <form onSubmit={submit}>
+      <form onSubmit={submit} noValidate>
         {signingUp && (
           <div className="auth-field">
-            <label htmlFor="auth-name">Full name</label>
+            <label htmlFor="auth-name">
+              Full name <span className="req-star" aria-hidden="true">*</span>
+            </label>
             <input
               id="auth-name"
               autoComplete="name"
@@ -285,14 +383,20 @@ export function AuthForm({
               maxLength={120}
               placeholder="e.g. Dr. Amina Bello"
               value={name}
+              aria-invalid={Boolean(nameError)}
+              aria-describedby={nameError ? "auth-name-err" : undefined}
+              onBlur={() => setTouched((t) => ({ ...t, name: true }))}
               onChange={(e) => setName(e.target.value)}
             />
+            {nameError && <span id="auth-name-err" className="field-inline-error" role="alert">{nameError}</span>}
           </div>
         )}
 
         {!resetting && (
           <div className="auth-field">
-            <label htmlFor="auth-email">Email address</label>
+            <label htmlFor="auth-email">
+              Email address <span className="req-star" aria-hidden="true">*</span>
+            </label>
             <input
               id="auth-email"
               type="email"
@@ -300,17 +404,50 @@ export function AuthForm({
               required
               placeholder="researcher@university.edu"
               value={email}
+              aria-invalid={Boolean(emailError)}
+              aria-describedby={emailError ? "auth-email-err" : undefined}
+              onBlur={() => setTouched((t) => ({ ...t, email: true }))}
               onChange={(e) => setEmail(e.target.value)}
             />
+            {emailError && <span id="auth-email-err" className="field-inline-error" role="alert">{emailError}</span>}
+          </div>
+        )}
+
+        {signingUp && (
+          <div className="auth-field">
+            <label htmlFor="auth-orcid">ORCID iD <span className="auth-optional">(optional)</span></label>
+            <input
+              id="auth-orcid"
+              type="text"
+              inputMode="text"
+              maxLength={25}
+              placeholder="0000-0002-1825-0097"
+              value={orcid}
+              aria-invalid={Boolean(orcidError)}
+              aria-describedby="auth-orcid-help"
+              onBlur={() => setTouched((t) => ({ ...t, orcid: true }))}
+              onChange={(e) => setOrcid(e.target.value)}
+            />
+            {orcidError ? (
+              <span id="auth-orcid-help" className="field-inline-error" role="alert">{orcidError}</span>
+            ) : (
+              <span id="auth-orcid-help" className="auth-field-hint">
+                {trimmedOrcid && orcidValid
+                  ? "✓ Valid ORCID format & check digit (you can also authenticate via ORCID in Profile & ORCID after sign-in)."
+                  : "Optional — add now or link via authenticated ORCID iD in Profile & ORCID after sign-in."}
+              </span>
+            )}
           </div>
         )}
 
         {!forgot && (
           <div className="auth-field">
             <div className="auth-label-row">
-              <label htmlFor="auth-password">{resetting ? "New password" : "Password"}</label>
+              <label htmlFor="auth-password">
+                {resetting ? "New password" : "Password"} <span className="req-star" aria-hidden="true">*</span>
+              </label>
               {mode === "sign-in" && (
-                <Link href="/auth/forgot-password" className="auth-forgot-link">
+                <Link href={`/auth/forgot-password${nextQuery}`} className="auth-forgot-link">
                   Forgot password?
                 </Link>
               )}
@@ -324,17 +461,22 @@ export function AuthForm({
                 minLength={enforcePolicy ? 8 : undefined}
                 placeholder={enforcePolicy ? "Min. 8 chars with A-Z, a-z, 0-9 & symbol" : "Enter your password"}
                 value={password}
+                aria-invalid={Boolean(passwordError)}
+                aria-describedby={passwordError ? "auth-password-err" : undefined}
+                onBlur={() => setTouched((t) => ({ ...t, password: true }))}
                 onChange={(e) => setPassword(e.target.value)}
               />
               <button
                 type="button"
                 className="auth-eye-btn"
                 aria-label={showPassword ? "Hide password" : "Show password"}
+                aria-pressed={showPassword}
                 onClick={() => setShowPassword((v) => !v)}
               >
                 <EyeIcon visible={showPassword} />
               </button>
             </div>
+            {passwordError && <span id="auth-password-err" className="field-inline-error" role="alert">{passwordError}</span>}
 
             {enforcePolicy && (
               <div className="pw-meter" aria-live="polite">
@@ -363,7 +505,9 @@ export function AuthForm({
 
         {enforcePolicy && (
           <div className="auth-field">
-            <label htmlFor="auth-confirm">Confirm password</label>
+            <label htmlFor="auth-confirm">
+              Confirm password <span className="req-star" aria-hidden="true">*</span>
+            </label>
             <div className="auth-input-wrap">
               <input
                 id="auth-confirm"
@@ -373,12 +517,16 @@ export function AuthForm({
                 minLength={8}
                 placeholder="Re-enter your password"
                 value={confirmPassword}
+                aria-invalid={Boolean(confirmError)}
+                aria-describedby={confirmError ? "auth-confirm-err" : undefined}
+                onBlur={() => setTouched((t) => ({ ...t, confirm: true }))}
                 onChange={(e) => setConfirmPassword(e.target.value)}
               />
               <button
                 type="button"
                 className="auth-eye-btn"
                 aria-label={showConfirm ? "Hide confirmation password" : "Show confirmation password"}
+                aria-pressed={showConfirm}
                 onClick={() => setShowConfirm((v) => !v)}
               >
                 <EyeIcon visible={showConfirm} />
@@ -389,30 +537,36 @@ export function AuthForm({
                 {passwordsMatch ? "✓ Passwords match" : "Passwords do not match"}
               </span>
             )}
+            {confirmError && confirmPassword.length === 0 && (
+              <span id="auth-confirm-err" className="field-inline-error" role="alert">{confirmError}</span>
+            )}
           </div>
         )}
 
         {signingUp && (
-          <label className="auth-consent-field" htmlFor="auth-privacy-consent">
-            <input
-              id="auth-privacy-consent"
-              type="checkbox"
-              required
-              checked={privacyConsent}
-              onChange={(e) => setPrivacyConsent(e.target.checked)}
-            />
-            <span>
-              I have read and agree to the{" "}
-              <Link href="/privacy" target="_blank" rel="noreferrer">
-                Privacy, Data Protection &amp; Manuscript Confidentiality
-              </Link>{" "}
-              notice and{" "}
-              <Link href="/policies" target="_blank" rel="noreferrer">
-                Publication Ethics &amp; Policies
-              </Link>
-              .
-            </span>
-          </label>
+          <div className="auth-field">
+            <label className="auth-consent-field" htmlFor="auth-privacy-consent">
+              <input
+                id="auth-privacy-consent"
+                type="checkbox"
+                required
+                checked={privacyConsent}
+                onChange={(e) => setPrivacyConsent(e.target.checked)}
+              />
+              <span>
+                I have read and agree to the{" "}
+                <Link href="/privacy" target="_blank" rel="noreferrer">
+                  Privacy Policy &amp; Manuscript Confidentiality
+                </Link>{" "}
+                and{" "}
+                <Link href="/policies" target="_blank" rel="noreferrer">
+                  Publication Ethics &amp; Policies
+                </Link>
+                . <span className="req-star" aria-hidden="true">*</span>
+              </span>
+            </label>
+            {consentError && <span className="field-inline-error" role="alert">{consentError}</span>}
+          </div>
         )}
 
         {error && <p className="auth-alert error" role="alert">{error}</p>}
@@ -455,7 +609,7 @@ export function AuthForm({
         ) : (
           <span>
             {signingUp || forgot ? "Already have an account?" : "New to the portal?"}{" "}
-            <Link href={signingUp || forgot ? "/auth/sign-in" : "/auth/sign-up"}>
+            <Link href={`${signingUp || forgot ? "/auth/sign-in" : "/auth/sign-up"}${nextQuery}`}>
               {signingUp || forgot ? "Sign in" : "Create an account"}
             </Link>
           </span>

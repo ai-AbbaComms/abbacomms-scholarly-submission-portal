@@ -38,6 +38,15 @@ export function Header({ initialUserEmail }: { initialUserEmail?: string | null 
     }
   }, []);
 
+  useEffect(() => {
+    if (!expanded) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setExpanded(false);
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [expanded]);
+
   async function signOut() {
     setExpanded(false);
     try {
@@ -54,14 +63,19 @@ export function Header({ initialUserEmail }: { initialUserEmail?: string | null 
     <header className="site-header">
       <div className="header-inner">
         <Link href="/" className="wordmark" aria-label="AbbaComms Scholarly Portal (ASP) home" onClick={() => setExpanded(false)}>
-          <img src="/abbacomms.jpeg" alt="AbbaComms" />
+          <picture>
+            <source srcSet="/abbacomms.webp" type="image/webp" />
+            <img src="/abbacomms.jpeg" alt="AbbaComms" width={166} height={55} className="img-skeleton" />
+          </picture>
           <span className="brand-divider" />
           <span className="brand-label">Scholarly<br />Portal (ASP)</span>
         </Link>
         <button
+          type="button"
           className="site-menu-toggle"
           aria-expanded={expanded}
           aria-controls="public-nav"
+          aria-label={expanded ? "Close main menu" : "Open main menu"}
           onClick={() => setExpanded(!expanded)}
         >
           {expanded ? "Close" : "Menu"} <span aria-hidden="true">{expanded ? "×" : "☰"}</span>
@@ -116,7 +130,10 @@ export function Footer() {
         <div className="footer-brand-col">
           <Link href="/" className="footer-logo-wrap" aria-label="AbbaComms Scholarly Portal (ASP)">
             <span className="footer-logo-pill">
-              <img src="/abbacomms.jpeg" alt="AbbaComms" />
+              <picture>
+                <source srcSet="/abbacomms.webp" type="image/webp" />
+                <img src="/abbacomms.jpeg" alt="AbbaComms" width={84} height={28} loading="lazy" />
+              </picture>
             </span>
           </Link>
           <div className="footer-brand-name">AbbaComms Scholarly Portal (ASP)</div>
@@ -132,7 +149,8 @@ export function Footer() {
           <ul>
             <li><Link href="/aicic">AICIC 2027 Conference</Link></li>
             <li><Link href="/ajic">AJIC Journal</Link></li>
-            <li><Link href="/workspace/author?section=new">Submit a Manuscript</Link></li>
+            <li><Link href="/workspace/author?section=new">Start a Draft / Submission</Link></li>
+            <li><Link href="/policies#charges-waivers">Fee Waivers &amp; APC Policy</Link></li>
           </ul>
         </div>
 
@@ -150,7 +168,7 @@ export function Footer() {
           <h4>Standards &amp; Ethics</h4>
           <ul>
             <li><Link href="/policies">Publication Ethics &amp; Policies</Link></li>
-            <li><Link href="/privacy">Privacy &amp; Confidentiality</Link></li>
+            <li><Link href="/privacy">Privacy Policy &amp; Confidentiality</Link></li>
             <li><Link href="/policies#duplicate-publication">Duplicate Prevention Policy</Link></li>
             <li><a href="https://abbacomms.com/aicic2027/" target="_blank" rel="noreferrer">AICIC 2027 Website ↗</a></li>
             <li><a href="https://abbacomms.com/ajic/guidelines/" target="_blank" rel="noreferrer">AJIC Guidelines ↗</a></li>

@@ -8,7 +8,10 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         <div className="auth-aside-inner">
           <Link href="/" className="auth-aside-brand">
             <span className="auth-logo-pill">
-              <img src="/abbacomms.jpeg" alt="AbbaComms" />
+              <picture>
+                <source srcSet="/abbacomms.webp" type="image/webp" />
+                <img src="/abbacomms.jpeg" alt="AbbaComms" width={84} height={28} />
+              </picture>
             </span>
             <span className="auth-aside-kicker">SCHOLARLY PORTAL</span>
           </Link>
@@ -47,7 +50,10 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
       <main className="auth-stage">
         <div className="auth-mobile-brand">
           <Link href="/">
-            <img src="/abbacomms.jpeg" alt="AbbaComms" />
+            <picture>
+              <source srcSet="/abbacomms.webp" type="image/webp" />
+              <img src="/abbacomms.jpeg" alt="AbbaComms" width={78} height={26} />
+            </picture>
             <span>Scholarly Portal (ASP)</span>
           </Link>
         </div>

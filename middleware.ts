@@ -32,10 +32,26 @@ export async function middleware(request: NextRequest) {
   }
 
   if (user && isAuthEntry) {
-    const workspace = request.nextUrl.clone();
-    workspace.pathname = "/workspace/author";
-    workspace.search = "";
-    return NextResponse.redirect(workspace);
+    const requestedNext = request.nextUrl.searchParams.get("next") || "";
+    const requestedProg = (request.nextUrl.searchParams.get("programme") || "").toUpperCase();
+    const target = request.nextUrl.clone();
+    if (
+      (requestedNext.startsWith("/account") || requestedNext.startsWith("/workspace")) &&
+      !requestedNext.includes("..") &&
+      !requestedNext.includes("\\") &&
+      !requestedNext.startsWith("//")
+    ) {
+      const parsed = new URL(requestedNext, request.nextUrl.origin);
+      target.pathname = parsed.pathname;
+      target.search = parsed.search;
+    } else if (requestedProg === "AICIC" || requestedProg === "AJIC") {
+      target.pathname = "/workspace/author";
+      target.search = `?section=new&programme=${requestedProg}`;
+    } else {
+      target.pathname = "/workspace/author";
+      target.search = "";
+    }
+    return NextResponse.redirect(target);
   }
 
   return response;
