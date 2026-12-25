@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createClient } from "../../lib/supabase/client";
 import type { PortalRole } from "../../lib/portal-types";
 
@@ -113,6 +113,26 @@ export function AppShell({
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const menuBtnRef = useRef<HTMLButtonElement>(null);
+  const closeSidebarRef = useRef<HTMLButtonElement>(null);
+
+  function closeMobileNav() {
+    setMobileOpen(false);
+    requestAnimationFrame(() => menuBtnRef.current?.focus());
+  }
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    requestAnimationFrame(() => closeSidebarRef.current?.focus());
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeMobileNav();
+      }
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [mobileOpen]);
 
   const selectedRole: PortalRole = activeRole === "account" ? availableRoles[0] || "author" : activeRole;
   const navItems = ROLE_NAV[selectedRole] || ROLE_NAV.author;
@@ -136,19 +156,25 @@ export function AppShell({
 
   return (
     <div className="app-shell">
-      {mobileOpen && <div className="app-backdrop" onClick={() => setMobileOpen(false)} aria-hidden="true" />}
+      {mobileOpen && <div className="app-backdrop" onClick={closeMobileNav} aria-hidden="true" />}
 
-      <aside className={`app-sidebar ${mobileOpen ? "open" : ""}`} aria-label="Workspace navigation">
+      <aside
+        className={`app-sidebar ${mobileOpen ? "open" : ""}`}
+        aria-label="Workspace navigation"
+        role={mobileOpen ? "dialog" : undefined}
+        aria-modal={mobileOpen ? true : undefined}
+      >
         <div className="app-brand">
           <Link href={`/workspace/${selectedRole}`} className="app-brand-link" onClick={() => setMobileOpen(false)}>
             <img src="/abbacomms.jpeg" alt="AbbaComms" />
             <span className="app-brand-sub">Scholarly Portal (ASP)</span>
           </Link>
           <button
+            ref={closeSidebarRef}
             type="button"
             className="app-sidebar-close"
             aria-label="Close navigation"
-            onClick={() => setMobileOpen(false)}
+            onClick={closeMobileNav}
           >
             ×
           </button>
@@ -225,9 +251,11 @@ export function AppShell({
         <header className="app-topbar">
           <div className="app-topbar-left">
             <button
+              ref={menuBtnRef}
               type="button"
               className="app-menu-btn"
               aria-label="Open navigation"
+              aria-expanded={mobileOpen}
               onClick={() => setMobileOpen(true)}
             >
               ☰

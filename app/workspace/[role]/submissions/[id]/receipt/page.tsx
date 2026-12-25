@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "../../../../../../lib/supabase/server";
@@ -12,6 +13,11 @@ import {
 } from "../../../../../../lib/portal-types";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Official Submission Receipt",
+  description: "Printable official submission receipt with timestamp and SHA-256 verification.",
+};
 
 export default async function SubmissionReceiptPage({
   params,

@@ -533,7 +533,11 @@ export function AuthForm({
               </button>
             </div>
             {confirmPassword.length > 0 && (
-              <span className={`pw-match ${passwordsMatch ? "ok" : "bad"}`}>
+              <span
+                id={!passwordsMatch ? "auth-confirm-err" : undefined}
+                className={`pw-match ${passwordsMatch ? "ok" : "bad"}`}
+                role={!passwordsMatch ? "alert" : "status"}
+              >
                 {passwordsMatch ? "✓ Passwords match" : "Passwords do not match"}
               </span>
             )}
@@ -551,6 +555,8 @@ export function AuthForm({
                 type="checkbox"
                 required
                 checked={privacyConsent}
+                aria-invalid={Boolean(consentError)}
+                aria-describedby={consentError ? "auth-consent-err" : undefined}
                 onChange={(e) => setPrivacyConsent(e.target.checked)}
               />
               <span>
@@ -562,10 +568,10 @@ export function AuthForm({
                 <Link href="/policies" target="_blank" rel="noreferrer">
                   Publication Ethics &amp; Policies
                 </Link>
-                . <span className="req-star" aria-hidden="true">*</span>
+                . <span className="req-star" aria-hidden="true">*</span><span className="sr-only"> (required)</span>
               </span>
             </label>
-            {consentError && <span className="field-inline-error" role="alert">{consentError}</span>}
+            {consentError && <span id="auth-consent-err" className="field-inline-error" role="alert">{consentError}</span>}
           </div>
         )}
 

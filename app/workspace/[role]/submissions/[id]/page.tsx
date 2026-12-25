@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "../../../../../lib/supabase/server";
@@ -33,6 +34,29 @@ import {
 } from "../../../../../lib/portal-types";
 
 export const dynamic = "force-dynamic";
+
+const ROLE_TITLE_LABELS: Record<string, string> = {
+  author: "Author Workspace",
+  reviewer: "Reviewer Workspace",
+  chair: "Track Chair Workspace",
+  editor: "Journal Editor Workspace",
+  committee: "Scientific Committee Workspace",
+  production: "Production Desk",
+  admin: "Administration",
+};
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ role: string }>;
+}): Promise<Metadata> {
+  const { role } = await params;
+  const label = ROLE_TITLE_LABELS[role] || "Workspace";
+  return {
+    title: `Submission Detail — ${label}`,
+    description: `Inspect manuscript metadata, peer-review status, and authorised workflow actions in ${label}.`,
+  };
+}
 
 const VALID_ROLES = new Set<PortalRole>(["author", "reviewer", "chair", "editor", "committee", "production", "admin"]);
 

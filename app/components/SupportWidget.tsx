@@ -111,10 +111,30 @@ export function SupportWidget() {
   const [loadedUser, setLoadedUser] = useState(false);
 
   const chatEndRef = useRef<HTMLDivElement>(null);
+  const fabRef = useRef<HTMLButtonElement>(null);
+  const lastTriggerRef = useRef<HTMLElement | null>(null);
+  const closeBtnRef = useRef<HTMLButtonElement>(null);
+  const chatTabRef = useRef<HTMLButtonElement>(null);
+  const ticketTabRef = useRef<HTMLButtonElement>(null);
+  const ticketNameRef = useRef<HTMLInputElement>(null);
+  const ticketEmailRef = useRef<HTMLInputElement>(null);
+  const ticketSubjectRef = useRef<HTMLInputElement>(null);
+  const ticketMessageRef = useRef<HTMLTextAreaElement>(null);
+
+  function closeDrawer() {
+    setOpen(false);
+    const target = lastTriggerRef.current && document.contains(lastTriggerRef.current)
+      ? lastTriggerRef.current
+      : fabRef.current;
+    requestAnimationFrame(() => target?.focus());
+  }
 
   useEffect(() => {
     function handleOpenSupport(e: Event) {
       const detail = (e as CustomEvent<SupportOpenDetail>).detail || {};
+      if (document.activeElement instanceof HTMLElement) {
+        lastTriggerRef.current = document.activeElement;
+      }
       setOpen(true);
       if (detail.tab) setTab(detail.tab);
       if (detail.category && (CATEGORIES as readonly string[]).includes(detail.category)) {
@@ -132,8 +152,12 @@ export function SupportWidget() {
 
   useEffect(() => {
     if (!open) return;
+    requestAnimationFrame(() => closeBtnRef.current?.focus());
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeDrawer();
+      }
     }
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
@@ -215,13 +239,24 @@ export function SupportWidget() {
     setTicketError("");
     setTicketReceipt(null);
 
-    if (
-      name.trim().length < 2 ||
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ||
-      subject.trim().length < 3 ||
-      message.trim().length < 10
-    ) {
+    if (name.trim().length < 2) {
       setTicketError("Please complete all required fields marked with * before sending.");
+      ticketNameRef.current?.focus();
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setTicketError("Please complete all required fields marked with * before sending.");
+      ticketEmailRef.current?.focus();
+      return;
+    }
+    if (subject.trim().length < 3) {
+      setTicketError("Please complete all required fields marked with * before sending.");
+      ticketSubjectRef.current?.focus();
+      return;
+    }
+    if (message.trim().length < 10) {
+      setTicketError("Please complete all required fields marked with * before sending.");
+      ticketMessageRef.current?.focus();
       return;
     }
 
@@ -290,36 +325,59 @@ export function SupportWidget() {
                 className="support-close"
                 aria-label="Minimise support desk"
                 title="Minimise"
-                onClick={() => setOpen(false)}
+                onClick={closeDrawer}
               >
                 −
               </button>
               <button
+                ref={closeBtnRef}
                 type="button"
                 className="support-close"
                 aria-label="Close support desk"
                 title="Close"
-                onClick={() => setOpen(false)}
+                onClick={closeDrawer}
               >
                 ×
               </button>
             </div>
           </header>
 
-          <div className="support-tabs" role="tablist">
+          <div
+            className="support-tabs"
+            role="tablist"
+            aria-label="Support Desk options"
+            onKeyDown={(e) => {
+              if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+                e.preventDefault();
+                const next = tab === "chat" ? "ticket" : "chat";
+                setTab(next);
+                requestAnimationFrame(() =>
+                  (next === "chat" ? chatTabRef.current : ticketTabRef.current)?.focus()
+                );
+              }
+            }}
+          >
             <button
+              ref={chatTabRef}
+              id="support-tab-chat"
               type="button"
               role="tab"
               aria-selected={tab === "chat"}
+              aria-controls="support-panel-chat"
+              tabIndex={tab === "chat" ? 0 : -1}
               className={tab === "chat" ? "active" : ""}
               onClick={() => setTab("chat")}
             >
               Automated Help
             </button>
             <button
+              ref={ticketTabRef}
+              id="support-tab-ticket"
               type="button"
               role="tab"
               aria-selected={tab === "ticket"}
+              aria-controls="support-panel-ticket"
+              tabIndex={tab === "ticket" ? 0 : -1}
               className={tab === "ticket" ? "active" : ""}
               onClick={() => setTab("ticket")}
             >
@@ -328,14 +386,14 @@ export function SupportWidget() {
           </div>
 
           {tab === "chat" ? (
-            <div className="support-chat-wrap">
+            <div id="support-panel-chat" role="tabpanel" aria-labelledby="support-tab-chat" className="support-chat-wrap">
               <div className="support-auto-banner">
                 <span>Automated guidance</span>
                 <button type="button" onClick={() => setTab("ticket")}>
                   Need a human reply? Open ticket →
                 </button>
               </div>
-              <div className="support-messages">
+              <div className="support-messages" role="log" aria-live="polite" aria-relevant="additions text">
                 {messages.map((m, i) => (
                   <div key={i} className={`support-bubble ${m.role}`}>
                     <FormattedMessage text={m.text} />
@@ -377,9 +435,9 @@ export function SupportWidget() {
               </form>
             </div>
           ) : (
-            <div className="support-human-wrap">
+            <div id="support-panel-ticket" role="tabpanel" aria-labelledby="support-tab-ticket" className="support-human-wrap">
               {ticketReceipt ? (
-                <div className="support-receipt">
+                <div className="support-receipt" role="status" aria-live="polite">
                   <span className="upload-badge">TICKET RECEIVED</span>
                   <strong>Reference: {ticketReceipt}</strong>
                   <p>
@@ -396,64 +454,74 @@ export function SupportWidget() {
                   </p>
                   <div className="support-field-row">
                     <label>
-                      <span>Your name <span className="req-star" aria-hidden="true">*</span></span>
+                      <span>Your name <span className="req-star" aria-hidden="true">*</span><span className="sr-only"> (required)</span></span>
                       <input
+                        ref={ticketNameRef}
                         required
                         minLength={2}
+                        autoComplete="name"
                         value={name}
                         aria-invalid={nameInvalid}
+                        aria-describedby={nameInvalid ? "support-name-err" : undefined}
                         onBlur={() => setTouched((t) => ({ ...t, name: true }))}
                         onChange={(e) => setName(e.target.value)}
                         placeholder="Full name"
                       />
-                      {nameInvalid && <small className="field-inline-error">Enter at least 2 characters.</small>}
+                      {nameInvalid && <small id="support-name-err" className="field-inline-error" role="alert">Enter at least 2 characters.</small>}
                     </label>
                     <label>
-                      <span>Email address <span className="req-star" aria-hidden="true">*</span></span>
+                      <span>Email address <span className="req-star" aria-hidden="true">*</span><span className="sr-only"> (required)</span></span>
                       <input
+                        ref={ticketEmailRef}
                         type="email"
                         required
+                        autoComplete="email"
                         value={email}
                         aria-invalid={emailInvalid}
+                        aria-describedby={emailInvalid ? "support-email-err" : undefined}
                         onBlur={() => setTouched((t) => ({ ...t, email: true }))}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="you@university.edu"
                       />
-                      {emailInvalid && <small className="field-inline-error">Enter a valid email address.</small>}
+                      {emailInvalid && <small id="support-email-err" className="field-inline-error" role="alert">Enter a valid email address.</small>}
                     </label>
                   </div>
                   <label>
-                    <span>Category <span className="req-star" aria-hidden="true">*</span></span>
+                    <span>Category <span className="req-star" aria-hidden="true">*</span><span className="sr-only"> (required)</span></span>
                     <select value={category} onChange={(e) => setCategory(e.target.value as (typeof CATEGORIES)[number])}>
                       {CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>)}
                     </select>
                   </label>
                   <label>
-                    <span>Subject <span className="req-star" aria-hidden="true">*</span></span>
+                    <span>Subject <span className="req-star" aria-hidden="true">*</span><span className="sr-only"> (required)</span></span>
                     <input
+                      ref={ticketSubjectRef}
                       required
                       minLength={3}
                       value={subject}
                       aria-invalid={subjectInvalid}
+                      aria-describedby={subjectInvalid ? "support-subject-err" : undefined}
                       onBlur={() => setTouched((t) => ({ ...t, subject: true }))}
                       onChange={(e) => setSubject(e.target.value)}
                       placeholder="Brief summary of your enquiry"
                     />
-                    {subjectInvalid && <small className="field-inline-error">Enter at least 3 characters.</small>}
+                    {subjectInvalid && <small id="support-subject-err" className="field-inline-error" role="alert">Enter at least 3 characters.</small>}
                   </label>
                   <label>
-                    <span>Details <span className="req-star" aria-hidden="true">*</span></span>
+                    <span>Details <span className="req-star" aria-hidden="true">*</span><span className="sr-only"> (required)</span></span>
                     <textarea
+                      ref={ticketMessageRef}
                       required
                       minLength={10}
                       rows={3}
                       value={message}
                       aria-invalid={messageInvalid}
+                      aria-describedby={messageInvalid ? "support-message-err" : undefined}
                       onBlur={() => setTouched((t) => ({ ...t, message: true }))}
                       onChange={(e) => setMessage(e.target.value)}
                       placeholder="Include any manuscript reference (e.g. AICIC27-0001) or waiver rationale…"
                     />
-                    {messageInvalid && <small className="field-inline-error">Enter at least 10 characters.</small>}
+                    {messageInvalid && <small id="support-message-err" className="field-inline-error" role="alert">Enter at least 10 characters.</small>}
                   </label>
                   {messages.length > 1 && (
                     <label className="support-check">
@@ -500,11 +568,19 @@ export function SupportWidget() {
       )}
 
       <button
+        ref={fabRef}
         type="button"
         className={`support-fab ${open ? "is-open" : ""}`}
         aria-label={open ? "Close Support Desk" : "Open AbbaComms Support Desk"}
         aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          if (open) {
+            closeDrawer();
+          } else {
+            lastTriggerRef.current = fabRef.current;
+            setOpen(true);
+          }
+        }}
       >
         <span className="support-fab-dot" aria-hidden="true" />
         {open ? (

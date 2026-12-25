@@ -131,4 +131,7 @@
 .pw-checks li i{color:#475569}
 .auth-submit{min-height:46px}
 .auth-secondary-btn{min-height:44px}
+.auth-card input:not([type="checkbox"]):not([type="radio"]):focus-visible{outline:2px solid #00275d;outline-offset:2px;box-shadow:0 0 0 4px rgba(200,155,60,.35)}
+.auth-eye-btn{min-width:44px;min-height:44px}
+.auth-forgot-link{min-height:44px}
 

@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createClient } from "../lib/supabase/client";
 
 export function Header({ initialUserEmail }: { initialUserEmail?: string | null } = {}) {
   const path = usePathname();
   const router = useRouter();
   const [expanded, setExpanded] = useState(false);
+  const menuToggleRef = useRef<HTMLButtonElement>(null);
   const [userEmail, setUserEmail] = useState<string | null>(initialUserEmail ?? null);
   const [checked, setChecked] = useState(initialUserEmail !== undefined);
 
@@ -41,7 +42,10 @@ export function Header({ initialUserEmail }: { initialUserEmail?: string | null 
   useEffect(() => {
     if (!expanded) return;
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") setExpanded(false);
+      if (e.key === "Escape") {
+        setExpanded(false);
+        requestAnimationFrame(() => menuToggleRef.current?.focus());
+      }
     }
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
@@ -71,6 +75,7 @@ export function Header({ initialUserEmail }: { initialUserEmail?: string | null 
           <span className="brand-label">Scholarly<br />Portal (ASP)</span>
         </Link>
         <button
+          ref={menuToggleRef}
           type="button"
           className="site-menu-toggle"
           aria-expanded={expanded}

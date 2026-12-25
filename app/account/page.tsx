@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "../../lib/supabase/server";
@@ -6,6 +7,11 @@ import { ProfileEditor } from "./ProfileEditor";
 import type { PortalRole, ProgrammeCode } from "../../lib/portal-types";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Profile & ORCID",
+  description: "Manage your researcher display name, institutional affiliation, country, and authenticated ORCID iD.",
+};
 
 type RoleRow = { programme_code: ProgrammeCode; role: PortalRole; track_id: string | null };
 

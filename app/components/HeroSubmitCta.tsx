@@ -15,6 +15,13 @@ export function HeroSubmitCta({
   const [open, setOpen] = useState(false);
   const [isAicicOpen, setIsAicicOpen] = useState(Boolean(aicicOpenNow));
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeBtnRef = useRef<HTMLButtonElement>(null);
+
+  function closeChooser() {
+    setOpen(false);
+    requestAnimationFrame(() => triggerRef.current?.focus());
+  }
 
   useEffect(() => {
     setIsAicicOpen(Date.now() >= AICIC_OPENS_AT_MS);
@@ -22,10 +29,28 @@ export function HeroSubmitCta({
 
   useEffect(() => {
     if (!open) return;
+    requestAnimationFrame(() => closeBtnRef.current?.focus());
+
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") {
-        setOpen(false);
-        triggerRef.current?.focus();
+        e.preventDefault();
+        closeChooser();
+        return;
+      }
+      if (e.key === "Tab" && dialogRef.current) {
+        const focusables = dialogRef.current.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        );
+        if (!focusables.length) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     }
     document.addEventListener("keydown", onKeyDown);
@@ -63,9 +88,10 @@ export function HeroSubmitCta({
           <div
             className="chooser-backdrop"
             aria-hidden="true"
-            onClick={() => setOpen(false)}
+            onClick={closeChooser}
           />
           <div
+            ref={dialogRef}
             id="hero-pathway-chooser"
             className="hero-pathway-chooser overlay"
             role="dialog"
@@ -82,13 +108,11 @@ export function HeroSubmitCta({
                 </small>
               </div>
               <button
+                ref={closeBtnRef}
                 type="button"
                 className="chooser-close-btn"
                 aria-label="Close pathway chooser"
-                onClick={() => {
-                  setOpen(false);
-                  triggerRef.current?.focus();
-                }}
+                onClick={closeChooser}
               >
                 ×
               </button>

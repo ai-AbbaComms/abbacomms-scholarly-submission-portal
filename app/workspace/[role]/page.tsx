@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect, notFound } from "next/navigation";
 import { createClient } from "../../../lib/supabase/server";
@@ -123,6 +124,27 @@ function sectionMeta(role: PortalRole, section: string): { breadcrumb: string; t
     audit: { breadcrumb: "Administration / Reports & Audit", title: "Reports, outbox & audit log" },
   };
   return adminTitles[section] || adminTitles.submissions;
+}
+
+export async function generateMetadata({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ role: string }>;
+  searchParams: Promise<{ section?: string; new?: string }>;
+}): Promise<Metadata> {
+  const { role: rawRole } = await params;
+  const query = await searchParams;
+  if (!VALID_ROLES.has(rawRole as PortalRole)) {
+    return { title: "Workspace" };
+  }
+  const role = rawRole as PortalRole;
+  const section = resolveSection(role, query.section, query.new);
+  const meta = sectionMeta(role, section);
+  return {
+    title: `${meta.breadcrumb} — ${meta.title}`,
+    description: `AbbaComms Scholarly Portal (ASP) ${meta.breadcrumb} workspace.`,
+  };
 }
 
 export default async function WorkspacePage({

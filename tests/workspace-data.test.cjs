@@ -1730,6 +1730,85 @@ test("A13 EditionsManagerPanel maintains <768px mobile card parity and /catalogu
   assert.equal(catalogueViewSrc.includes("submission_id"), false, "Public catalogue UI must never reference internal submission_id");
 });
 
+test("A14 WCAG 2.2 AA: contrast >= 4.5:1, skip-link target, focus-not-obscured, ARIA dialogs/tabs, inline validation, and unique route metadata", () => {
+  function relativeLuminance(hex) {
+    const clean = hex.replace("#", "");
+    const channels = [0, 2, 4].map((i) => {
+      const c = parseInt(clean.slice(i, i + 2), 16) / 255;
+      return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+  }
+  function contrastRatio(a, b) {
+    const la = relativeLuminance(a);
+    const lb = relativeLuminance(b);
+    return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+  }
+
+  // SC 1.4.3 Contrast >= 4.5:1 for normal text
+  assert.ok(contrastRatio("#ffffff", "#007a2b") >= 4.5, "Hero primary green button must meet >= 4.5:1 contrast");
+  assert.ok(contrastRatio("#ffffff", "#00275d") >= 4.5, "Primary navy button must meet >= 4.5:1 contrast");
+  assert.ok(contrastRatio("#475569", "#f8fafc") >= 4.5, "Muted slate text on light surface must meet >= 4.5:1 contrast");
+  assert.ok(contrastRatio("#6b4c0e", "#fdf6e3") >= 4.5, "Gold status badge text must meet >= 4.5:1 contrast");
+  assert.ok(contrastRatio("#b91c1c", "#ffffff") >= 4.5, "Inline error text must meet >= 4.5:1 contrast");
+
+  // SC 2.4.1 Bypass Blocks: skip link target must be programmatically focusable
+  const layoutSrc = fs.readFileSync(path.join(process.cwd(), "app/layout.tsx"), "utf8");
+  assert.ok(layoutSrc.includes('href="#main-content"'), "Root layout must include skip link");
+  assert.ok(layoutSrc.includes('id="main-content" tabIndex={-1}'), "Main content landmark wrapper must have tabIndex={-1}");
+
+  // SC 2.4.7 & 2.4.11 Focus Visible & Focus Not Obscured + SC 2.5.8 Target Size + Reduced Motion
+  const cssSrc = fs.readFileSync(path.join(process.cwd(), "app/globals.css"), "utf8");
+  assert.ok(cssSrc.includes("scroll-padding-top: 96px"), "Sticky header scroll-padding-top must be configured");
+  assert.ok(cssSrc.includes("scroll-padding-bottom: 96px"), "Bottom floating FAB scroll-padding-bottom must be configured");
+  assert.ok(cssSrc.includes("scroll-margin-top: 96px"), "Focused elements must have scroll-margin-top");
+  assert.ok(cssSrc.includes("prefers-reduced-motion: reduce"), "Reduced motion media query must be present");
+  assert.ok(cssSrc.includes("forced-colors: active"), "Forced colors focus ring must be present");
+  assert.ok(cssSrc.includes("background: #007a2b"), "Hero primary green button contrast fill must be present");
+
+  // SupportWidget: focus restoration, Escape, ARIA tablist/tabpanel/log, en-GB Minimise label, aria-describedby errors
+  const supportSrc = fs.readFileSync(path.join(process.cwd(), "app/components/SupportWidget.tsx"), "utf8");
+  assert.ok(supportSrc.includes('aria-label="Minimise support desk"'), "Support desk minimise button must use en-GB Minimise");
+  assert.ok(supportSrc.includes('role="tablist"'), "Support tabs must declare role=tablist");
+  assert.ok(supportSrc.includes('role="tabpanel"'), "Support panels must declare role=tabpanel");
+  assert.ok(supportSrc.includes('role="log" aria-live="polite"'), "Support chat messages must declare live log region");
+  assert.ok(supportSrc.includes('aria-describedby={nameInvalid ? "support-name-err" : undefined}'), "Ticket form fields must link inline errors via aria-describedby");
+
+  // HeroSubmitCta: modal focus trap and Escape restoration
+  const ctaSrc = fs.readFileSync(path.join(process.cwd(), "app/components/HeroSubmitCta.tsx"), "utf8");
+  assert.ok(ctaSrc.includes('role="dialog"') && ctaSrc.includes('aria-modal="true"'), "Pathway chooser must be an accessible modal dialog");
+  assert.ok(ctaSrc.includes('e.key === "Tab"'), "Pathway chooser modal must trap Tab focus");
+
+  // AuthForm: accessible authentication (no paste blocking, valid aria-describedby for confirm & consent)
+  const authSrc = fs.readFileSync(path.join(process.cwd(), "app/auth/AuthForm.tsx"), "utf8");
+  assert.equal(authSrc.includes("onPaste"), false, "AuthForm must never block password pasting (SC 3.3.8)");
+  assert.ok(authSrc.includes('id="auth-consent-err"'), "Sign-up consent error must have an aria-describedby target");
+
+  // SC 2.4.2 Page Titled: every App Router page.tsx exports metadata or generateMetadata
+  const requiredMetadataPages = [
+    "app/page.tsx",
+    "app/[programme]/page.tsx",
+    "app/catalogue/page.tsx",
+    "app/policies/page.tsx",
+    "app/privacy/page.tsx",
+    "app/auth/sign-in/page.tsx",
+    "app/auth/sign-up/page.tsx",
+    "app/auth/forgot-password/page.tsx",
+    "app/auth/reset-password/page.tsx",
+    "app/account/page.tsx",
+    "app/workspace/[role]/page.tsx",
+    "app/workspace/[role]/submissions/[id]/page.tsx",
+    "app/workspace/[role]/submissions/[id]/receipt/page.tsx",
+  ];
+  for (const rel of requiredMetadataPages) {
+    const src = fs.readFileSync(path.join(process.cwd(), rel), "utf8");
+    assert.ok(
+      /export\s+(const\s+metadata|async\s+function\s+generateMetadata)/.test(src),
+      `${rel} must export metadata or generateMetadata for SC 2.4.2 Page Titled`,
+    );
+  }
+});
+
 
 
 
