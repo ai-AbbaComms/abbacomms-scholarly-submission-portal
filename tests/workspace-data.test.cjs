@@ -1343,8 +1343,8 @@ test("Scopus metrics test data isolation filters test profiles and test appeals"
   assert.equal(validAppeals[2].id, "a3");
 });
 
-test("A13 v7 contract verification: edition-specific constants, natural-key seed idempotency, archive exclusion, move-out lock, role mapping, and single-edition binding", () => {
-  // 1. Defect 1: AICIC constants edition-specific (2027 gets official constants, 2028 does not inherit)
+test("A13 v8 contract verification: edition-specific constants, null non-2027 format, natural-key seed idempotency without resurrection, archive exclusion, move-out lock, role mapping, and single-edition binding", () => {
+  // 1. Defects 1 & 6: AICIC constants edition-specific (2027 gets official constants, 2028 leaves ISBNs/dates/format null)
   function createAicicEdition(year, customIsbns = {}) {
     if (year === 2027) {
       return {
@@ -1363,7 +1363,7 @@ test("A13 v7 contract verification: edition-specific constants, natural-key seed
       digital_isbn: customIsbns.digital_isbn || null,
       print_isbn: customIsbns.print_isbn || null,
       conference_dates: customIsbns.conference_dates || null,
-      conference_format: "Fully Virtual",
+      conference_format: customIsbns.conference_format || null,
       licence: null,
     };
   }
@@ -1371,18 +1371,19 @@ test("A13 v7 contract verification: edition-specific constants, natural-key seed
   const ed2027 = createAicicEdition(2027);
   assert.equal(ed2027.digital_isbn, "978-978-64444-7-5");
   assert.equal(ed2027.conference_dates, "14–15 August 2027");
+  assert.equal(ed2027.conference_format, "Fully Virtual");
 
   const ed2028 = createAicicEdition(2028);
   assert.equal(ed2028.digital_isbn, null, "Future AICIC edition must NOT inherit 2027 ISBNs");
   assert.equal(ed2028.conference_dates, null, "Future AICIC edition must NOT inherit 2027 dates");
+  assert.equal(ed2028.conference_format, null, "Future AICIC edition must NOT invent conference_format");
 
-  // 2. Defect 2: Seed idempotency against both ID and natural key, preserving published_at
+  // 2. Defect 5: Seed idempotency matches natural key first, preserves archived status/operator title, and leaves published_at null
   const editionsStore = new Map();
   function seedAjic(id, vol, issue, pubYear, pubMonth, issueMonth) {
-    // Check natural key or ID
     let existingKey = null;
     for (const [k, v] of editionsStore.entries()) {
-      if (k === id || (v.programme_code === "AJIC" && v.volume_number === vol && v.issue_number === issue)) {
+      if (v.programme_code === "AJIC" && v.volume_number === vol && v.issue_number === issue) {
         existingKey = k;
         break;
       }
@@ -1391,13 +1392,15 @@ test("A13 v7 contract verification: edition-specific constants, natural-key seed
       const existing = editionsStore.get(existingKey);
       editionsStore.set(existingKey, {
         ...existing,
-        title: `AJIC Volume ${vol}, Issue ${issue} (${issueMonth} ${pubYear})`,
-        published_at: existing.published_at || "2026-10-15T12:00:00Z",
+        issn_online: "3115-6282",
+        issn_print: "3115-6274",
+        licence: "CC BY 4.0",
       });
       return existingKey;
     }
-    editionsStore.set(id, {
-      id,
+    const targetId = editionsStore.has(id) ? `generated-${vol}-${issue}` : id;
+    editionsStore.set(targetId, {
+      id: targetId,
       programme_code: "AJIC",
       volume_number: vol,
       issue_number: issue,
@@ -1405,26 +1408,37 @@ test("A13 v7 contract verification: edition-specific constants, natural-key seed
       publication_month: pubMonth,
       issue_month: issueMonth,
       title: `AJIC Volume ${vol}, Issue ${issue} (${issueMonth} ${pubYear})`,
-      published_at: "2026-10-15T12:00:00Z",
+      published_at: null,
       status: "published",
     });
-    return id;
+    return targetId;
   }
 
-  // Pre-existing natural-key row with custom ID
+  // Pre-existing archived natural-key row with custom ID and operator title, PLUS unrelated row on fixed UUID
+  editionsStore.set("seed-uuid-11", {
+    id: "seed-uuid-11",
+    programme_code: "AJIC",
+    volume_number: 9,
+    issue_number: 1,
+    title: "Unrelated Issue",
+    published_at: null,
+    status: "open",
+  });
   editionsStore.set("custom-id-99", {
     id: "custom-id-99",
     programme_code: "AJIC",
     volume_number: 1,
     issue_number: 1,
-    title: "Old Title",
-    published_at: "2026-10-15T12:00:00Z",
-    status: "published",
+    title: "Operator Custom Title",
+    published_at: null,
+    status: "archived",
   });
 
   const resKey = seedAjic("seed-uuid-11", 1, 1, 2026, 10, "October");
   assert.equal(resKey, "custom-id-99", "Natural key match updates existing custom ID without duplicate violation");
-  assert.equal(editionsStore.get("custom-id-99").published_at, "2026-10-15T12:00:00Z", "published_at preserved");
+  assert.equal(editionsStore.get("custom-id-99").status, "archived", "Archived seed must NOT be resurrected");
+  assert.equal(editionsStore.get("custom-id-99").title, "Operator Custom Title", "Operator title must NOT be overwritten");
+  assert.equal(editionsStore.get("custom-id-99").published_at, null, "published_at must stay null at month precision");
 
   // 3. Defect 3: Public catalogue excludes archived editions
   editionsStore.set("e-pub", { id: "e-pub", status: "published" });
