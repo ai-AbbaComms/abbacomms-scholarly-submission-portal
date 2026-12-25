@@ -5,7 +5,15 @@ import { Header, Footer } from "../chrome";
 import { createClient } from "../../lib/supabase/server";
 import { DeadlineDisplay } from "../components/DeadlineDisplay";
 import { SupportTriggerButton } from "../components/SupportTriggerButton";
-import { formatWatDateTime, OFFICIAL_AICIC_TRACKS, OFFICIAL_AJIC_SECTIONS, type ProgrammeCode, type PublicProgrammeInfo } from "../../lib/portal-types";
+import {
+  formatEditionPublicationLabel,
+  formatWatDateTime,
+  OFFICIAL_AICIC_TRACKS,
+  OFFICIAL_AJIC_SECTIONS,
+  type ProgrammeCode,
+  type PublicCatalogueEdition,
+  type PublicProgrammeInfo,
+} from "../../lib/portal-types";
 
 export const dynamic = "force-dynamic";
 
@@ -111,15 +119,20 @@ export default async function ProgrammePage({ params }: { params: Promise<{ prog
   const item = PROGRAMME_CONTENT[programme];
   let userEmail: string | null = null;
   let info: PublicProgrammeInfo | null = null;
+  let publishedEditions: PublicCatalogueEdition[] = [];
 
   try {
     const supabase = await createClient();
-    const [{ data: { user } }, { data: rpcInfo }] = await Promise.all([
+    const [{ data: { user } }, { data: rpcInfo }, { data: rpcEditions }] = await Promise.all([
       supabase.auth.getUser(),
       supabase.rpc("get_public_programme_info", { p_programme: item.code }),
+      supabase.rpc("public_published_catalogue", { p_programme: item.code }),
     ]);
     userEmail = user?.email ?? null;
     info = (rpcInfo as PublicProgrammeInfo) || null;
+    if (Array.isArray(rpcEditions)) {
+      publishedEditions = rpcEditions as PublicCatalogueEdition[];
+    }
   } catch {
     // Fallback to static defaults
   }
@@ -360,11 +373,24 @@ export default async function ProgrammePage({ params }: { params: Promise<{ prog
                 </div>
               </div>
               <div className="archive-info-box">
-                <h3>Current &amp; Forthcoming Issues</h3>
+                <h3>Current &amp; Published Issues</h3>
                 <p>
-                  AJIC publishes twice annually in <strong>April</strong> and <strong>October</strong>, beginning with <strong>Volume 1, Issue 1 (October 2026)</strong>. An integrated searchable issue archive on ASP is forthcoming; author guidelines and journal information are published on the official AJIC website.
+                  AJIC publishes twice annually in <strong>April</strong> and <strong>October</strong>, beginning with <strong>Volume 1, Issue 1 (October 2026)</strong>. Browse published issues in the portal catalogue or review author guidelines on the official AJIC website.
                 </p>
+                {publishedEditions.length > 0 && (
+                  <ul className="archive-published-mini">
+                    {publishedEditions.slice(0, 4).map((ed) => (
+                      <li key={ed.id}>
+                        <strong>{ed.title}</strong> — {formatEditionPublicationLabel(ed)}
+                        {Array.isArray(ed.items) && ed.items.length > 0 ? ` (${ed.items.length} published article${ed.items.length === 1 ? "" : "s"})` : ""}
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 <div className="archive-links">
+                  <Link href="/catalogue?programme=AJIC" className="inline-text-link">
+                    Browse Published Catalogue →
+                  </Link>
                   <a href="https://abbacomms.com/ajic/guidelines/" target="_blank" rel="noreferrer" className="inline-text-link">
                     Official AJIC Guidelines ↗
                   </a>

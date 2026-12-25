@@ -9,13 +9,16 @@ import { LiveSubmissionsTable, type TableSubmissionItem } from "../LiveSubmissio
 import { LiveAdminPanel, type AdminSupportTicket } from "../LiveAdminPanel";
 import { ScopusReadinessPanel, type ScopusMetrics } from "../ScopusReadinessPanel";
 import { AppealsPanel, type EditorialAppealRow } from "../AppealsPanel";
+import { EditionsManagerPanel, type EligibleEditionSubmission } from "../EditionsManagerPanel";
 import {
   isTestSubmission,
   OFFICIAL_AICIC_TRACKS,
   OFFICIAL_AJIC_SECTIONS,
+  type EditionItemRecord,
   type PortalRole,
   type PortalUserRecord,
   type ProgrammeCode,
+  type ProgrammeEditionRecord,
   type PublicProgrammeInfo,
   type ReviewerCoiPreview,
   type ReviewPolicyConfig,
@@ -60,11 +63,11 @@ function resolveSection(role: PortalRole, rawSection?: string, isNew?: string): 
   if (role === "author") return rawSection === "new" || isNew === "1" ? "new" : "submissions";
   if (role === "reviewer") return rawSection === "assigned" || rawSection === "history" ? rawSection : "invitations";
   if (role === "chair") return rawSection === "ready" || rawSection === "overdue" ? rawSection : "queue";
-  if (role === "editor") return rawSection === "ready" || rawSection === "appeals" || rawSection === "scopus" ? rawSection : "queue";
-  if (role === "committee") return rawSection === "decisions" || rawSection === "final" ? rawSection : "overview";
+  if (role === "editor") return rawSection === "ready" || rawSection === "appeals" || rawSection === "scopus" || rawSection === "editions" ? rawSection : "queue";
+  if (role === "committee") return rawSection === "decisions" || rawSection === "final" || rawSection === "editions" ? rawSection : "overview";
   if (role === "production") return rawSection === "aicic" || rawSection === "published" ? rawSection : "ajic";
   if (role === "admin") {
-    if (rawSection === "people" || rawSection === "tracks" || rawSection === "settings" || rawSection === "audit" || rawSection === "support" || rawSection === "scopus") {
+    if (rawSection === "editions" || rawSection === "people" || rawSection === "tracks" || rawSection === "settings" || rawSection === "audit" || rawSection === "support" || rawSection === "scopus") {
       return rawSection;
     }
     return "submissions";
@@ -91,6 +94,7 @@ function sectionMeta(role: PortalRole, section: string): { breadcrumb: string; t
       : { breadcrumb: "Track Chair / Track Queue", title: "Track submissions" };
   }
   if (role === "editor") {
+    if (section === "editions") return { breadcrumb: "Journal Editor / Issues & Volumes", title: "AJIC issues & volumes" };
     if (section === "appeals") return { breadcrumb: "Journal Editor / Appeals & Ethics", title: "Appeals, corrections & retractions" };
     if (section === "scopus") return { breadcrumb: "Journal Editor / Scopus Readiness", title: "Scopus editorial evidence" };
     return section === "ready"
@@ -98,6 +102,7 @@ function sectionMeta(role: PortalRole, section: string): { breadcrumb: string; t
       : { breadcrumb: "Journal Editor / Editorial Queue", title: "Journal manuscripts" };
   }
   if (role === "committee") {
+    if (section === "editions") return { breadcrumb: "Scientific Committee / Proceedings Editions", title: "AICIC proceedings editions" };
     if (section === "decisions") return { breadcrumb: "Scientific Committee / Decisions", title: "Awaiting committee decision" };
     if (section === "final") return { breadcrumb: "Scientific Committee / Proceedings", title: "Proceedings readiness" };
     return { breadcrumb: "Scientific Committee / Overview", title: "AICIC 2027 conference overview" };
@@ -109,6 +114,7 @@ function sectionMeta(role: PortalRole, section: string): { breadcrumb: string; t
   }
   const adminTitles: Record<string, { breadcrumb: string; title: string }> = {
     submissions: { breadcrumb: "Administration / Submissions", title: "Portal submissions" },
+    editions: { breadcrumb: "Administration / Editions & Volumes", title: "Editions, volumes & proceedings" },
     support: { breadcrumb: "Administration / Support Tickets", title: "Human support tickets" },
     people: { breadcrumb: "Administration / People & Roles", title: "People & role assignments" },
     tracks: { breadcrumb: "Administration / Tracks & Categories", title: "Tracks & subject areas" },
@@ -339,6 +345,13 @@ export default async function WorkspacePage({
   let supportTickets: AdminSupportTicket[] = [];
   let scopusMetrics: ScopusMetrics | null = null;
   let appealsList: EditorialAppealRow[] = [];
+  let editionsList: ProgrammeEditionRecord[] = [];
+  const editionItemsByEdition: Record<string, EditionItemRecord[]> = {};
+  let eligibleEditionSubmissions: EligibleEditionSubmission[] = [];
+  let allowedEditionProgrammes: ProgrammeCode[] = [];
+  const adminEditionProgrammes: ProgrammeCode[] = Array.from(
+    new Set(userRoles.filter((r) => r.role === "admin").map((r) => r.programme_code)),
+  );
 
   if ((role === "editor" || role === "admin") && section === "scopus") {
     const { data } = await supabase.rpc("get_scopus_readiness_metrics");
@@ -352,8 +365,76 @@ export default async function WorkspacePage({
       .order("created_at", { ascending: false });
     appealsList = (data as EditorialAppealRow[]) || [];
   }
+  if ((role === "editor" || role === "committee" || role === "admin") && section === "editions") {
+    if (role === "editor") {
+      allowedEditionProgrammes = ["AJIC"];
+    } else if (role === "committee") {
+      allowedEditionProgrammes = ["AICIC"];
+    } else {
+      allowedEditionProgrammes = adminEditionProgrammes.length ? adminEditionProgrammes : ["AJIC", "AICIC"];
+    }
 
-  if (role === "admin" && section !== "submissions") {
+    const [editionsRes, itemsRes, prodRes] = await Promise.all([
+      supabase
+        .from("programme_editions")
+        .select("*")
+        .in("programme_code", allowedEditionProgrammes)
+        .order("publication_year", { ascending: false })
+        .order("publication_month", { ascending: false, nullsFirst: false })
+        .order("volume_number", { ascending: false, nullsFirst: false })
+        .order("issue_number", { ascending: false, nullsFirst: false }),
+      supabase
+        .from("edition_items")
+        .select("*")
+        .in("programme_code", allowedEditionProgrammes)
+        .order("item_order", { ascending: true }),
+      supabase
+        .from("production_records")
+        .select("submission_id, production_stage")
+        .in("programme_code", allowedEditionProgrammes),
+    ]);
+
+    editionsList = (editionsRes.data as ProgrammeEditionRecord[]) || [];
+    const prodStageBySub = new Map<string, string>();
+    for (const row of (prodRes.data as { submission_id: string; production_stage: string }[]) || []) {
+      prodStageBySub.set(row.submission_id, row.production_stage);
+    }
+    const subById = new Map(submissions.map((s) => [s.id, s]));
+
+    for (const rawItem of (itemsRes.data as EditionItemRecord[]) || []) {
+      const sub = subById.get(rawItem.submission_id);
+      const enriched: EditionItemRecord = {
+        ...rawItem,
+        submission_reference: sub?.reference,
+        submission_title: sub?.title,
+        submission_category: sub?.category,
+        submission_stage: sub?.stage,
+        production_stage: prodStageBySub.get(rawItem.submission_id) ?? null,
+      };
+      if (!editionItemsByEdition[rawItem.edition_id]) {
+        editionItemsByEdition[rawItem.edition_id] = [];
+      }
+      editionItemsByEdition[rawItem.edition_id].push(enriched);
+    }
+
+    eligibleEditionSubmissions = submissions
+      .filter(
+        (s) =>
+          allowedEditionProgrammes.includes(s.programme_code) &&
+          (s.stage === "Accepted" || s.stage === "Final files received"),
+      )
+      .map((s) => ({
+        id: s.id,
+        reference: s.reference,
+        programme_code: s.programme_code,
+        title: s.title,
+        category: s.category,
+        stage: s.stage,
+        production_stage: prodStageBySub.get(s.id) ?? null,
+      }));
+  }
+
+  if (role === "admin" && section !== "submissions" && section !== "editions" && section !== "scopus") {
     const [usersRes, settingsRes, auditRes, outboxRes, ticketsRes, rolesStatusRes] = await Promise.all([
       section === "people" ? supabase.rpc("list_portal_users") : Promise.resolve({ data: [] }),
       section === "settings"
@@ -533,7 +614,7 @@ export default async function WorkspacePage({
         </>
       )}
 
-      {(role === "chair" || role === "editor") && section !== "appeals" && section !== "scopus" && (
+      {(role === "chair" || role === "editor") && section !== "appeals" && section !== "scopus" && section !== "editions" && (
         <>
           <section className="app-kpi-grid" aria-label="Queue summary">
             <article className="app-kpi"><span>{section === "ready" ? "Ready for action" : "In queue"}</span><strong>{productionSubmissions.length}</strong><small>{role === "chair" ? "AICIC 2027 track" : "AJIC journal"}</small></article>
@@ -572,7 +653,18 @@ export default async function WorkspacePage({
         <ScopusReadinessPanel metrics={scopusMetrics} />
       )}
 
-      {role === "committee" && (
+      {(role === "editor" || role === "committee" || role === "admin") && section === "editions" && (
+        <EditionsManagerPanel
+          role={role}
+          allowedProgrammes={allowedEditionProgrammes}
+          adminProgrammes={adminEditionProgrammes}
+          editions={editionsList}
+          itemsByEdition={editionItemsByEdition}
+          eligibleSubmissions={eligibleEditionSubmissions}
+        />
+      )}
+
+      {role === "committee" && section !== "editions" && (
         <>
           <section className="app-kpi-grid" aria-label="Committee summary">
             <article className="app-kpi"><span>AICIC 2027 Submissions</span><strong>{productionSubmissions.length}</strong><small>Across all 4 official tracks</small></article>
@@ -675,7 +767,7 @@ export default async function WorkspacePage({
         </>
       )}
 
-      {role === "admin" && section !== "submissions" && section !== "scopus" && (
+      {role === "admin" && section !== "submissions" && section !== "scopus" && section !== "editions" && (
         <LiveAdminPanel
           section={section as "people" | "tracks" | "settings" | "audit" | "support"}
           users={portalUsers}

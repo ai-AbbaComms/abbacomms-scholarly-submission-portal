@@ -1391,3 +1391,192 @@ body { overflow-x: clip; }
   .programme-trust-card, .programme-panel, .path-card { padding: 16px; }
 }
 
+/* ==========================================================================
+   A13 Edition Management & Public Published Catalogue
+   ========================================================================== */
+.edition-create-box,
+.edition-bind-box {
+  margin: 0 0 18px;
+  padding: 16px;
+  border: 1px solid #d5e2ee;
+  border-radius: 12px;
+  background: #f8fbff;
+}
+.edition-create-box h3,
+.edition-bind-box h3,
+.edition-subhead {
+  margin: 0 0 10px;
+  font-size: 15px;
+  color: var(--navy);
+}
+.edition-row-selected { background: #f0f6fc; }
+.edition-workbench-badges,
+.catalogue-edition-badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.edition-lifecycle-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.edition-preflight {
+  margin: 0 0 16px;
+  padding: 11px 14px;
+  border-radius: 10px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #78350f;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.edition-preflight.is-ready {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+  color: #166534;
+}
+.edition-lock-banner {
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #f4f7fa;
+  border: 1px solid #cbd5e1;
+  color: #334e68;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.edition-details-block {
+  margin: 14px 0;
+  padding: 12px 14px;
+  border: 1px solid #d8e4ef;
+  border-radius: 10px;
+  background: #fbfdff;
+}
+.edition-details-block summary {
+  cursor: pointer;
+  font-weight: 750;
+  font-size: 13.5px;
+  color: var(--navy);
+}
+.edition-override-block {
+  border-color: #f4c5c5;
+  background: #fffafa;
+}
+.edition-item-edit-inline {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 170px;
+}
+.edition-item-edit-inline input {
+  padding: 5px 8px;
+  border: 1px solid #c5d3e0;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 12.5px;
+}
+.mobile-edition-card-btn {
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+.mobile-edition-card-btn.is-selected {
+  border-color: #00275d;
+  background: #f0f6fc;
+}
+
+/* Public Catalogue */
+.catalogue-explorer { display: grid; gap: 20px; margin-top: 22px; }
+.catalogue-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid #dce5ed;
+  border-radius: 14px;
+  background: #f8fafc;
+}
+.catalogue-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.catalogue-tab {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid #c5d3e0;
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--navy);
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background .15s, border-color .15s, color .15s;
+}
+.catalogue-tab:hover { background: #eef5fc; border-color: var(--navy); }
+.catalogue-tab.active { background: var(--navy); border-color: var(--navy); color: #ffffff; }
+.catalogue-search-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.catalogue-edition-list { display: grid; gap: 20px; }
+.catalogue-edition-card {
+  border: 1px solid #d5e2ee;
+  border-radius: 14px;
+  background: #ffffff;
+  padding: 22px;
+  box-shadow: 0 2px 10px rgba(0, 39, 93, 0.05);
+}
+.catalogue-edition-head h2 { margin: 10px 0 4px; font-size: clamp(20px, 2.3vw, 26px); letter-spacing: -.4px; }
+.catalogue-edition-period { margin: 0 0 14px; font-size: 14px; font-weight: 700; color: #3d5874; }
+.catalogue-meta-dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+.catalogue-meta-dl dt { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .7px; color: #465a70; }
+.catalogue-meta-dl dd { margin: 2px 0 0; font-size: 13.5px; font-weight: 650; color: var(--navy); }
+.catalogue-items-section { margin-top: 18px; padding-top: 16px; border-top: 1px solid #e2e8f0; }
+.catalogue-items-heading { margin: 0 0 12px; font-size: 15px; color: var(--navy); }
+.catalogue-article-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.catalogue-article-item {
+  padding: 14px 16px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #fbfdff;
+}
+.catalogue-article-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 6px; }
+.catalogue-article-pages { font-size: 12.5px; font-weight: 700; color: #465a70; }
+.catalogue-article-doi { font-size: 12.5px; overflow-wrap: anywhere; }
+.catalogue-article-item h4 { margin: 4px 0 6px; font-size: 16px; line-height: 1.35; color: var(--navy); overflow-wrap: anywhere; }
+.catalogue-article-authors { margin: 0 0 4px; font-size: 13.5px; color: #334e68; line-height: 1.45; }
+.catalogue-article-keywords { margin: 4px 0 0; font-size: 12.5px; color: #465a70; }
+.catalogue-abstract-details { margin-top: 8px; font-size: 13.5px; color: #243b53; }
+.catalogue-abstract-details summary { cursor: pointer; font-weight: 700; color: var(--navy); }
+.catalogue-abstract-details p { margin: 8px 0 0; line-height: 1.6; }
+.catalogue-empty-items,
+.catalogue-empty-state {
+  padding: 16px;
+  border-radius: 10px;
+  border: 1px dashed #c6d3df;
+  background: #f8fafc;
+}
+.catalogue-empty-items p,
+.catalogue-empty-state p { margin: 0; font-size: 13.5px; line-height: 1.6; color: #334e68; }
+.catalogue-empty-state h2 { margin: 0 0 8px; font-size: 18px; }
+.catalogue-empty-links { margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 14px; font-size: 13.5px; }
+.archive-published-mini { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
+.archive-published-mini li { font-size: 13px; color: var(--navy); padding: 8px 10px; border: 1px solid #dce5ed; border-radius: 8px; background: #ffffff; }
+
+@media (max-width: 767.98px) {
+  .edition-lifecycle-actions { width: 100%; }
+  .edition-lifecycle-actions .button { width: 100%; justify-content: center; }
+  .catalogue-edition-card { padding: 16px; }
+  .catalogue-tabs { flex-direction: column; }
+  .catalogue-tab { width: 100%; text-align: left; }
+  .catalogue-search-row .policy-search-input { width: 100%; min-width: 0; font-size: 16px; }
+  .catalogue-meta-dl { flex-direction: column; gap: 10px; }
+}
+
+

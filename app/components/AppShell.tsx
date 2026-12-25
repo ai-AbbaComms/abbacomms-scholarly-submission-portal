@@ -41,6 +41,7 @@ const ROLE_NAV: Record<PortalRole, NavItem[]> = {
   editor: [
     { key: "queue", label: "Editorial Queue", href: "/workspace/editor", icon: "list" },
     { key: "ready", label: "Awaiting Decision", href: "/workspace/editor?section=ready", icon: "check" },
+    { key: "editions", label: "Issues & Volumes", href: "/workspace/editor?section=editions", icon: "layers" },
     { key: "appeals", label: "Appeals & Ethics", href: "/workspace/editor?section=appeals", icon: "support" },
     { key: "scopus", label: "Scopus Readiness", href: "/workspace/editor?section=scopus", icon: "chart" },
   ],
@@ -48,6 +49,7 @@ const ROLE_NAV: Record<PortalRole, NavItem[]> = {
     { key: "overview", label: "Conference Overview", href: "/workspace/committee", icon: "list" },
     { key: "decisions", label: "Awaiting Decision", href: "/workspace/committee?section=decisions", icon: "check" },
     { key: "final", label: "Proceedings Readiness", href: "/workspace/committee?section=final", icon: "layers" },
+    { key: "editions", label: "Proceedings Editions", href: "/workspace/committee?section=editions", icon: "layers" },
   ],
   production: [
     { key: "ajic", label: "AJIC Production", href: "/workspace/production", icon: "layers" },
@@ -56,6 +58,7 @@ const ROLE_NAV: Record<PortalRole, NavItem[]> = {
   ],
   admin: [
     { key: "submissions", label: "Submissions", href: "/workspace/admin", icon: "list" },
+    { key: "editions", label: "Editions & Volumes", href: "/workspace/admin?section=editions", icon: "layers" },
     { key: "support", label: "Support Tickets", href: "/workspace/admin?section=support", icon: "support" },
     { key: "people", label: "People & Roles", href: "/workspace/admin?section=people", icon: "users" },
     { key: "tracks", label: "Tracks & Categories", href: "/workspace/admin?section=tracks", icon: "layers" },

@@ -1636,5 +1636,100 @@ test("All workspace list tables implement <768px stacked mobile cards with full-
   assert.ok(cssSrc.includes("-webkit-line-clamp: 3"), "Mobile submission title must clamp to max 3 lines");
 });
 
+test("A13 edition helpers keep kind/is_special_issue aligned, respect publication_precision without inventing timestamps, and validate DOIs", () => {
+  const portalTypes = loadTs("lib/portal-types.ts");
+  const {
+    normalizeEditionKindAndSpecial,
+    formatEditionPublicationLabel,
+    monthNameFromNumber,
+    isValidDoi,
+    AICIC_2027_EDITION_CONSTANTS,
+    AJIC_EDITION_CONSTANTS,
+  } = portalTypes;
+
+  // Consistent kind <-> is_special_issue pairs
+  assert.deepEqual(normalizeEditionKindAndSpecial("AJIC", false), { kind: "journal_issue", is_special_issue: false });
+  assert.deepEqual(normalizeEditionKindAndSpecial("AJIC", true), { kind: "special_issue", is_special_issue: true });
+  assert.deepEqual(normalizeEditionKindAndSpecial("AICIC", true), { kind: "conference_proceedings", is_special_issue: false });
+  assert.deepEqual(normalizeEditionKindAndSpecial("AICIC", false), { kind: "conference_proceedings", is_special_issue: false });
+
+  // Month lookup
+  assert.equal(monthNameFromNumber(4), "April");
+  assert.equal(monthNameFromNumber(10), "October");
+  assert.equal(monthNameFromNumber(0), null);
+  assert.equal(monthNameFromNumber(13), null);
+
+  // Month precision with null published_at (seeded AJIC Vol. 1 Issue 1 Oct 2026)
+  assert.equal(
+    formatEditionPublicationLabel({
+      programme_code: "AJIC",
+      publication_year: 2026,
+      publication_month: 10,
+      publication_precision: "month",
+      volume_number: 1,
+      issue_number: 1,
+      issue_month: "October",
+      published_at: null,
+    }),
+    "Vol. 1, Issue 1 · October 2026",
+  );
+
+  // Year precision without month
+  assert.equal(
+    formatEditionPublicationLabel({
+      programme_code: "AJIC",
+      publication_year: 2027,
+      publication_precision: "year",
+      volume_number: 2,
+      issue_number: 1,
+      published_at: null,
+    }),
+    "Vol. 2, Issue 1 · 2027",
+  );
+
+  // AICIC 2027 constants and label
+  assert.equal(AICIC_2027_EDITION_CONSTANTS.digital_isbn, "978-978-64444-7-5");
+  assert.equal(AICIC_2027_EDITION_CONSTANTS.print_isbn, "978-978-64444-8-2");
+  assert.equal(AICIC_2027_EDITION_CONSTANTS.conference_dates, "14–15 August 2027");
+  assert.equal(AICIC_2027_EDITION_CONSTANTS.conference_format, "Fully Virtual");
+  assert.equal(AJIC_EDITION_CONSTANTS.issn_print, "3115-6274");
+  assert.equal(AJIC_EDITION_CONSTANTS.issn_online, "3115-6282");
+  assert.equal(AJIC_EDITION_CONSTANTS.licence, "CC BY 4.0");
+  assert.equal(
+    formatEditionPublicationLabel({
+      programme_code: "AICIC",
+      publication_year: 2027,
+      conference_dates: "14–15 August 2027",
+    }),
+    "14–15 August 2027 (2027)",
+  );
+
+  // DOI validation
+  assert.equal(isValidDoi(""), true);
+  assert.equal(isValidDoi(null), true);
+  assert.equal(isValidDoi("10.1234/ajic.2026.001"), true);
+  assert.equal(isValidDoi("not-a-doi"), false);
+});
+
+test("A13 EditionsManagerPanel maintains <768px mobile card parity and /catalogue reads exclusively from public_published_catalogue RPC", () => {
+  const managerSrc = fs.readFileSync(path.join(process.cwd(), "app/workspace/EditionsManagerPanel.tsx"), "utf8");
+  const tableCount = (managerSrc.match(/<table\b/g) || []).length;
+  const desktopOnlyCount = (managerSrc.match(/desktop-table-only/g) || []).length;
+  const mobileListCount = (managerSrc.match(/mobile-card-list/g) || []).length;
+  assert.equal(tableCount, 2, "EditionsManagerPanel should have 2 tables (editions + bound items)");
+  assert.equal(desktopOnlyCount, tableCount, "Every EditionsManagerPanel table must hide below 768px");
+  assert.equal(mobileListCount, tableCount, "Every EditionsManagerPanel table must have a mobile-card-list pair");
+
+  const cataloguePageSrc = fs.readFileSync(path.join(process.cwd(), "app/catalogue/page.tsx"), "utf8");
+  assert.ok(cataloguePageSrc.includes('rpc("public_published_catalogue"'), "/catalogue must call public_published_catalogue RPC");
+  assert.equal(cataloguePageSrc.includes('.from("programme_editions")'), false, "/catalogue must never query programme_editions directly");
+  assert.equal(cataloguePageSrc.includes('.from("edition_items")'), false, "/catalogue must never query edition_items directly");
+
+  const catalogueViewSrc = fs.readFileSync(path.join(process.cwd(), "app/components/PublicCatalogueView.tsx"), "utf8");
+  assert.ok(catalogueViewSrc.includes("Proceedings licensing terms pending formal approval"), "AICIC held licensing must remain untouched");
+  assert.equal(catalogueViewSrc.includes("submission_id"), false, "Public catalogue UI must never reference internal submission_id");
+});
+
+
 
 

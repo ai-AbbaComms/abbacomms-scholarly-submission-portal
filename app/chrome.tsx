@@ -85,6 +85,7 @@ export function Header({ initialUserEmail }: { initialUserEmail?: string | null 
             ["/", "Home"],
             ["/aicic", "AICIC 2027"],
             ["/ajic", "AJIC Journal"],
+            ["/catalogue", "Catalogue"],
             ["/policies", "Policies"],
           ] as const).map(([href, label]) => (
             <Link key={href} href={href} aria-current={path === href ? "page" : undefined} onClick={() => setExpanded(false)}>
@@ -149,6 +150,7 @@ export function Footer() {
           <ul>
             <li><Link href="/aicic">AICIC 2027 Conference</Link></li>
             <li><Link href="/ajic">AJIC Journal</Link></li>
+            <li><Link href="/catalogue">Published Catalogue</Link></li>
             <li><Link href="/workspace/author?section=new">Start a Draft / Submission</Link></li>
             <li><Link href="/policies#charges-waivers">Fee Waivers &amp; APC Policy</Link></li>
           </ul>

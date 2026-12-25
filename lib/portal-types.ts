@@ -394,3 +394,208 @@ export function isTestAppeal(summary?: string | null): boolean {
   ) return true;
   return false;
 }
+
+// ============================================================================
+// A13 v8 Edition Management & Public Catalogue Types / Helpers
+// ============================================================================
+
+export type EditionKind = "journal_issue" | "conference_proceedings" | "special_issue";
+export type EditionStatus = "open" | "in_production" | "published" | "archived";
+export type EditionPrecision = "year" | "month" | "day";
+
+export type ProgrammeEditionRecord = {
+  id: string;
+  programme_code: ProgrammeCode;
+  kind: EditionKind;
+  title: string;
+  status: EditionStatus;
+  publication_year: number;
+  publication_month: number | null;
+  publication_precision: EditionPrecision;
+  volume_number: number | null;
+  issue_number: number | null;
+  issue_month: string | null;
+  is_special_issue: boolean;
+  issn_online: string | null;
+  issn_print: string | null;
+  digital_isbn: string | null;
+  print_isbn: string | null;
+  conference_dates: string | null;
+  conference_format: string | null;
+  licence: string | null;
+  licensing_note: string | null;
+  editorial_notes: string | null;
+  published_at: string | null;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type EditionItemRecord = {
+  id: string;
+  edition_id: string;
+  submission_id: string;
+  programme_code: ProgrammeCode;
+  item_order: number;
+  article_number: string | null;
+  page_range: string | null;
+  doi: string | null;
+  internal_notes: string | null;
+  submission_reference?: string;
+  submission_title?: string;
+  submission_category?: string;
+  submission_stage?: string;
+  production_stage?: string | null;
+};
+
+export type PublicCatalogueAuthor = {
+  display_name: string;
+  affiliation: string | null;
+  author_order: number;
+};
+
+export type PublicCatalogueItem = {
+  item_order: number;
+  article_number: string | null;
+  page_range: string | null;
+  doi: string | null;
+  title: string;
+  abstract: string;
+  keywords: string | null;
+  authors: PublicCatalogueAuthor[];
+};
+
+export type PublicCatalogueEdition = {
+  id: string;
+  programme_code: ProgrammeCode;
+  kind: EditionKind;
+  title: string;
+  status: "published";
+  publication_year: number;
+  publication_month: number | null;
+  publication_precision: EditionPrecision;
+  volume_number: number | null;
+  issue_number: number | null;
+  issue_month: string | null;
+  is_special_issue: boolean;
+  issn_online: string | null;
+  issn_print: string | null;
+  digital_isbn: string | null;
+  print_isbn: string | null;
+  conference_dates: string | null;
+  conference_format: string | null;
+  licence: string | null;
+  licensing_note: string | null;
+  published_at: string | null;
+  items: PublicCatalogueItem[];
+};
+
+export const MONTH_NAMES = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+] as const;
+
+export const AICIC_2027_EDITION_CONSTANTS = {
+  digital_isbn: "978-978-64444-7-5",
+  print_isbn: "978-978-64444-8-2",
+  conference_dates: "14–15 August 2027",
+  conference_format: "Fully Virtual",
+} as const;
+
+export const AJIC_EDITION_CONSTANTS = {
+  issn_print: "3115-6274",
+  issn_online: "3115-6282",
+  licence: "CC BY 4.0",
+} as const;
+
+export function monthNameFromNumber(month: number | null | undefined): string | null {
+  if (!month || !Number.isInteger(month) || month < 1 || month > 12) return null;
+  return MONTH_NAMES[month - 1];
+}
+
+/**
+ * Guarantees kind and is_special_issue remain strictly aligned in UI payloads
+ * (prevents mismatched journal_issue/special_issue pairs across A13 v8 schema).
+ */
+export function normalizeEditionKindAndSpecial(
+  programme: ProgrammeCode,
+  isSpecialIssue: boolean,
+): { kind: EditionKind; is_special_issue: boolean } {
+  if (programme === "AICIC") {
+    return { kind: "conference_proceedings", is_special_issue: false };
+  }
+  return isSpecialIssue
+    ? { kind: "special_issue", is_special_issue: true }
+    : { kind: "journal_issue", is_special_issue: false };
+}
+
+export function editionKindLabel(kind: EditionKind): string {
+  if (kind === "special_issue") return "Special Issue";
+  if (kind === "conference_proceedings") return "Conference Proceedings";
+  return "Journal Issue";
+}
+
+export function editionStatusLabel(status: EditionStatus): string {
+  if (status === "in_production") return "In production";
+  if (status === "published") return "Published";
+  if (status === "archived") return "Archived";
+  return "Open";
+}
+
+export function editionStatusTone(status: EditionStatus): "green" | "gold" | "blue" | "red" {
+  if (status === "published") return "green";
+  if (status === "in_production") return "gold";
+  if (status === "archived") return "red";
+  return "blue";
+}
+
+/**
+ * Formats an edition's publication period strictly according to publication_precision
+ * without inventing a day or timestamp when published_at is null.
+ */
+export function formatEditionPublicationLabel(edition: {
+  programme_code: ProgrammeCode;
+  publication_year: number;
+  publication_month?: number | null;
+  publication_precision?: EditionPrecision | null;
+  volume_number?: number | null;
+  issue_number?: number | null;
+  issue_month?: string | null;
+  conference_dates?: string | null;
+  published_at?: string | null;
+}): string {
+  if (edition.programme_code === "AJIC") {
+    const monthLabel = edition.issue_month || monthNameFromNumber(edition.publication_month);
+    const volIssue =
+      edition.volume_number && edition.issue_number
+        ? `Vol. ${edition.volume_number}, Issue ${edition.issue_number}`
+        : null;
+    const period =
+      edition.publication_precision === "day" && edition.published_at
+        ? formatShortDate(edition.published_at)
+        : edition.publication_precision === "year" || !monthLabel
+          ? String(edition.publication_year)
+          : `${monthLabel} ${edition.publication_year}`;
+    return volIssue ? `${volIssue} · ${period}` : period;
+  }
+  if (edition.conference_dates) {
+    return `${edition.conference_dates} (${edition.publication_year})`;
+  }
+  return String(edition.publication_year);
+}
+
+export function isValidDoi(doi: string | null | undefined): boolean {
+  const clean = (doi || "").trim();
+  if (!clean) return true;
+  return /^10\.\d{4,9}\/[-._;()/:A-Za-z0-9]+$/.test(clean);
+}
+

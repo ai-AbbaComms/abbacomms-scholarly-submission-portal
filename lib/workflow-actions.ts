@@ -4,8 +4,17 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "./supabase/server";
 import { dispatchPortalEmail } from "./email";
 import { isValidOrcid } from "./privacy";
-import type { AcademicDecision, PortalRole, ProgrammeCode, ReviewPolicyConfig } from "./portal-types";
-import { computeWordCount, getCategoryWordCountLimit, isTestSubmission, normalizeAicicCategory, isTestProfile } from "./portal-types";
+import type { AcademicDecision, EditionStatus, PortalRole, ProgrammeCode, ReviewPolicyConfig } from "./portal-types";
+import {
+  computeWordCount,
+  getCategoryWordCountLimit,
+  isTestProfile,
+  isTestSubmission,
+  isValidDoi,
+  monthNameFromNumber,
+  normalizeAicicCategory,
+  normalizeEditionKindAndSpecial,
+} from "./portal-types";
 
 export type ActionResult<T = undefined> = { ok: true; data?: T; message?: string } | { ok: false; error: string };
 
@@ -32,17 +41,22 @@ function revalidatePortal(submissionId?: string) {
   revalidatePath("/");
   revalidatePath("/aicic");
   revalidatePath("/ajic");
+  revalidatePath("/catalogue");
   revalidatePath("/account");
   revalidatePath("/workspace/author");
   revalidatePath("/workspace/reviewer");
   revalidatePath("/workspace/chair");
   revalidatePath("/workspace/editor");
+  revalidatePath("/workspace/committee");
+  revalidatePath("/workspace/production");
   revalidatePath("/workspace/admin");
   if (submissionId) {
     revalidatePath(`/workspace/author/submissions/${submissionId}`);
     revalidatePath(`/workspace/reviewer/submissions/${submissionId}`);
     revalidatePath(`/workspace/chair/submissions/${submissionId}`);
     revalidatePath(`/workspace/editor/submissions/${submissionId}`);
+    revalidatePath(`/workspace/committee/submissions/${submissionId}`);
+    revalidatePath(`/workspace/production/submissions/${submissionId}`);
     revalidatePath(`/workspace/admin/submissions/${submissionId}`);
   }
 }
@@ -1012,4 +1026,272 @@ export async function retryOutboxNotificationAction(outboxId: string): Promise<A
 
   revalidatePath("/workspace/admin");
   return { ok: false, error: reason };
+}
+
+// ============================================================================
+// A13 v8 Edition Management Actions (strictly via approved v8 RPCs)
+// ============================================================================
+
+function friendlyEditionError(raw: string | undefined, fallback: string): string {
+  if (!raw) return fallback;
+  const lower = raw.toLowerCase();
+  if (lower.includes("programme_editions_ajic_vol_issue_idx")) {
+    return "An AJIC edition with this volume, issue number, and issue type already exists.";
+  }
+  if (lower.includes("programme_editions_aicic_year_idx")) {
+    return "An AICIC proceedings edition for this publication year already exists.";
+  }
+  if (lower.includes("edition_items_submission_id_key")) {
+    return "This manuscript is already bound to an edition.";
+  }
+  return friendlyWorkflowError(raw, fallback);
+}
+
+export async function createProgrammeEditionAction(input: {
+  programme: ProgrammeCode;
+  isSpecialIssue?: boolean;
+  title: string;
+  publicationYear: number;
+  publicationMonth?: number | null;
+  volumeNumber?: number | null;
+  issueNumber?: number | null;
+  digitalIsbn?: string | null;
+  printIsbn?: string | null;
+  conferenceDates?: string | null;
+  conferenceFormat?: string | null;
+}): Promise<ActionResult<{ editionId: string }>> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "Authentication required." };
+
+  const title = input.title.trim();
+  if (title.length < 5) return { ok: false, error: "Edition title must be at least 5 characters." };
+  if (!Number.isInteger(input.publicationYear) || input.publicationYear < 2020 || input.publicationYear > 2040) {
+    return { ok: false, error: "Valid publication year between 2020 and 2040 is required." };
+  }
+
+  const { kind, is_special_issue } = normalizeEditionKindAndSpecial(input.programme, Boolean(input.isSpecialIssue));
+  const issueMonth = input.programme === "AJIC" ? monthNameFromNumber(input.publicationMonth) : null;
+
+  if (input.programme === "AJIC") {
+    if (!input.volumeNumber || input.volumeNumber <= 0) {
+      return { ok: false, error: "AJIC editions require a positive volume number." };
+    }
+    if (!input.issueNumber || input.issueNumber <= 0) {
+      return { ok: false, error: "AJIC editions require a positive issue number." };
+    }
+    if (!issueMonth || !input.publicationMonth) {
+      return { ok: false, error: "AJIC editions require a valid publication month (1–12)." };
+    }
+    if (!is_special_issue && input.publicationMonth !== 4 && input.publicationMonth !== 10) {
+      return { ok: false, error: "Standard AJIC issues must be published in April (4) or October (10)." };
+    }
+  }
+
+  const { data, error } = await supabase.rpc("create_programme_edition", {
+    p_programme: input.programme,
+    p_kind: kind,
+    p_title: title,
+    p_publication_year: input.publicationYear,
+    p_publication_month: input.programme === "AJIC" ? input.publicationMonth ?? null : null,
+    p_volume_number: input.programme === "AJIC" ? input.volumeNumber ?? null : null,
+    p_issue_number: input.programme === "AJIC" ? input.issueNumber ?? null : null,
+    p_issue_month: issueMonth,
+    p_is_special_issue: is_special_issue,
+    p_digital_isbn: input.programme === "AICIC" ? (input.digitalIsbn?.trim() || null) : null,
+    p_print_isbn: input.programme === "AICIC" ? (input.printIsbn?.trim() || null) : null,
+    p_conference_dates: input.programme === "AICIC" ? (input.conferenceDates?.trim() || null) : null,
+    p_conference_format: input.programme === "AICIC" ? (input.conferenceFormat?.trim() || null) : null,
+  });
+
+  if (error) return { ok: false, error: friendlyEditionError(error.message, "Could not create edition.") };
+  revalidatePortal();
+  return { ok: true, data: { editionId: String(data) }, message: `Edition created: ${title}.` };
+}
+
+export async function updateEditionMetadataAction(input: {
+  editionId: string;
+  programme: ProgrammeCode;
+  title?: string | null;
+  publicationYear?: number | null;
+  publicationMonth?: number | null;
+  volumeNumber?: number | null;
+  issueNumber?: number | null;
+  isSpecialIssue?: boolean | null;
+  digitalIsbn?: string | null;
+  printIsbn?: string | null;
+  conferenceDates?: string | null;
+  conferenceFormat?: string | null;
+}): Promise<ActionResult> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "Authentication required." };
+
+  const cleanTitle = input.title?.trim() || null;
+  if (cleanTitle !== null && cleanTitle.length < 5) {
+    return { ok: false, error: "Edition title must be at least 5 characters." };
+  }
+
+  const issueMonth =
+    input.programme === "AJIC" && input.publicationMonth
+      ? monthNameFromNumber(input.publicationMonth)
+      : null;
+
+  const { error } = await supabase.rpc("update_edition_metadata", {
+    p_edition_id: input.editionId,
+    p_title: cleanTitle,
+    p_publication_year: input.publicationYear ?? null,
+    p_publication_month: input.programme === "AJIC" ? input.publicationMonth ?? null : null,
+    p_volume_number: input.programme === "AJIC" ? input.volumeNumber ?? null : null,
+    p_issue_number: input.programme === "AJIC" ? input.issueNumber ?? null : null,
+    p_issue_month: issueMonth,
+    p_is_special_issue: input.programme === "AJIC" ? input.isSpecialIssue ?? null : false,
+    p_digital_isbn: input.programme === "AICIC" ? (input.digitalIsbn?.trim() || null) : null,
+    p_print_isbn: input.programme === "AICIC" ? (input.printIsbn?.trim() || null) : null,
+    p_conference_dates: input.programme === "AICIC" ? (input.conferenceDates?.trim() || null) : null,
+    p_conference_format: input.programme === "AICIC" ? (input.conferenceFormat?.trim() || null) : null,
+  });
+
+  if (error) return { ok: false, error: friendlyEditionError(error.message, "Could not update edition metadata.") };
+  revalidatePortal();
+  return { ok: true, message: "Edition metadata updated." };
+}
+
+export async function bindSubmissionToEditionAction(input: {
+  editionId: string;
+  submissionId: string;
+  pageRange?: string | null;
+  doi?: string | null;
+}): Promise<ActionResult<{ itemId: string }>> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "Authentication required." };
+
+  const cleanDoi = input.doi?.trim() || null;
+  if (cleanDoi && !isValidDoi(cleanDoi)) {
+    return { ok: false, error: "Invalid DOI format. Expected format: 10.xxxx/..." };
+  }
+
+  const { data, error } = await supabase.rpc("bind_submission_to_edition", {
+    p_edition_id: input.editionId,
+    p_submission_id: input.submissionId,
+    p_page_range: input.pageRange?.trim() || null,
+    p_doi: cleanDoi,
+  });
+
+  if (error) return { ok: false, error: friendlyEditionError(error.message, "Could not bind submission to edition.") };
+  revalidatePortal(input.submissionId);
+  return { ok: true, data: { itemId: String(data) }, message: "Submission bound to edition." };
+}
+
+export async function unbindSubmissionFromEditionAction(input: {
+  editionId: string;
+  submissionId: string;
+}): Promise<ActionResult> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "Authentication required." };
+
+  const { error } = await supabase.rpc("unbind_submission_from_edition", {
+    p_edition_id: input.editionId,
+    p_submission_id: input.submissionId,
+  });
+
+  if (error) return { ok: false, error: friendlyEditionError(error.message, "Could not unbind submission.") };
+  revalidatePortal(input.submissionId);
+  return { ok: true, message: "Submission unbound and item order recompacted." };
+}
+
+export async function swapEditionItemOrderAction(input: {
+  editionId: string;
+  itemId: string;
+  direction: "up" | "down";
+}): Promise<ActionResult> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "Authentication required." };
+
+  const { error } = await supabase.rpc("swap_edition_item_order", {
+    p_edition_id: input.editionId,
+    p_item_a_id: input.itemId,
+    p_direction: input.direction,
+  });
+
+  if (error) return { ok: false, error: friendlyEditionError(error.message, "Could not reorder item.") };
+  revalidatePortal();
+  return { ok: true, message: "Edition item order updated." };
+}
+
+export async function updateEditionItemMetadataAction(input: {
+  itemId: string;
+  articleNumber?: string | null;
+  pageRange?: string | null;
+  doi?: string | null;
+  updateDoi?: boolean;
+}): Promise<ActionResult> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "Authentication required." };
+
+  const cleanDoi = input.doi?.trim() || null;
+  if (input.updateDoi && cleanDoi && !isValidDoi(cleanDoi)) {
+    return { ok: false, error: "Invalid DOI format. Expected format: 10.xxxx/..." };
+  }
+
+  const { error } = await supabase.rpc("update_edition_item_metadata", {
+    p_item_id: input.itemId,
+    p_article_number: input.articleNumber?.trim() || null,
+    p_page_range: input.pageRange?.trim() || null,
+    p_doi: cleanDoi,
+    p_update_doi: Boolean(input.updateDoi),
+  });
+
+  if (error) return { ok: false, error: friendlyEditionError(error.message, "Could not update item metadata.") };
+  revalidatePortal();
+  return { ok: true, message: "Edition item metadata updated." };
+}
+
+export async function transitionEditionStatusAction(input: {
+  editionId: string;
+  targetStatus: EditionStatus;
+}): Promise<ActionResult> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "Authentication required." };
+
+  const { error } = await supabase.rpc("transition_edition_status", {
+    p_edition_id: input.editionId,
+    p_target_status: input.targetStatus,
+  });
+
+  if (error) return { ok: false, error: friendlyEditionError(error.message, "Could not transition edition status.") };
+  revalidatePortal();
+  return { ok: true, message: `Edition status updated to ${input.targetStatus.replace("_", " ")}.` };
+}
+
+export async function adminOverrideEditionAction(input: {
+  editionId: string;
+  action: "update_metadata" | "emergency_unbind" | "reopen_to_in_production";
+  params?: Record<string, unknown>;
+  reason: string;
+}): Promise<ActionResult> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "Authentication required." };
+
+  const cleanReason = input.reason.trim();
+  if (cleanReason.length < 10) {
+    return { ok: false, error: "Detailed justification reason (at least 10 characters) is required for administrative override." };
+  }
+
+  const { error } = await supabase.rpc("admin_override_edition_action", {
+    p_edition_id: input.editionId,
+    p_action: input.action,
+    p_params: input.params ?? {},
+    p_reason: cleanReason,
+  });
+
+  if (error) return { ok: false, error: friendlyEditionError(error.message, "Could not complete administrative override.") };
+  revalidatePortal();
+  return { ok: true, message: "Administrative override completed and logged to audit trail." };
 }
