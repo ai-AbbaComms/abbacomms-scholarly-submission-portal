@@ -332,7 +332,36 @@ export function isTestSubmission(reference: string | null | undefined, title?: s
 export function isTestProfile(displayName?: string | null, email?: string | null): boolean {
   const name = (displayName || "").trim().toLowerCase();
   const mail = (email || "").trim().toLowerCase();
-  if (name.startsWith("[test]") || name.startsWith("(test)") || name.startsWith("test") || name.startsWith("sample")) return true;
-  if (mail.includes("test") || mail.endsWith("@example.com")) return true;
+  if (
+    name.startsWith("[test]") ||
+    name.startsWith("(test)") ||
+    name === "test user" ||
+    name.startsWith("test ") ||
+    name.startsWith("test_") ||
+    name.startsWith("sample ") ||
+    name.startsWith("sample_")
+  ) return true;
+  if (
+    mail.startsWith("test@") ||
+    mail.startsWith("test.") ||
+    mail.startsWith("test-") ||
+    mail.startsWith("test_") ||
+    mail.endsWith("@example.com") ||
+    mail.endsWith(".test") ||
+    mail.includes("+test@")
+  ) return true;
+  return false;
+}
+
+export function isTestAppeal(summary?: string | null): boolean {
+  const s = (summary || "").trim().toLowerCase();
+  if (
+    s.startsWith("[test]") ||
+    s.startsWith("(test)") ||
+    s.startsWith("test:") ||
+    s.startsWith("test -") ||
+    s.startsWith("test appeal") ||
+    s.startsWith("sample appeal")
+  ) return true;
   return false;
 }

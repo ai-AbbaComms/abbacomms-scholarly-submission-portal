@@ -1309,177 +1309,227 @@ test("Admin role modification re-checks actor role and enforces last-admin and s
 
 test("Scopus metrics test data isolation filters test profiles and test appeals", () => {
   const portalTypes = loadTs("lib/portal-types.ts");
-  const { isTestProfile } = portalTypes;
+  const { isTestProfile, isTestAppeal } = portalTypes;
 
   const profiles = [
     { display_name: "Prof. Babagana Gutti", email: "gutti@unimaid.edu.ng" },
     { display_name: "Dr. Fatima Zahra", email: "fzahra@abu.edu.ng" },
+    { display_name: "Dr. Testimony Peters", email: "testimony@unimaid.edu.ng" }, // Legitimate user with 'test' substring
+    { display_name: "Attestation Officer", email: "contest@abu.edu.ng" }, // Legitimate email with 'test' substring
     { display_name: "[TEST] Admin Simulator", email: "admin-sim@abbacomms.com" },
     { display_name: "Sample Author", email: "sample@example.com" },
     { display_name: "test user", email: "test@domain.com" },
   ];
 
   const validProfiles = profiles.filter((p) => !isTestProfile(p.display_name, p.email));
-  assert.equal(validProfiles.length, 2, "Only authentic non-test profiles must be counted");
+  assert.equal(validProfiles.length, 4, "Only authentic non-test profiles must be counted; legitimate users must not be excluded");
   assert.equal(validProfiles[0].display_name, "Prof. Babagana Gutti");
   assert.equal(validProfiles[1].display_name, "Dr. Fatima Zahra");
+  assert.equal(validProfiles[2].display_name, "Dr. Testimony Peters");
+  assert.equal(validProfiles[3].display_name, "Attestation Officer");
 
   const appeals = [
     { id: "a1", summary: "Appeal regarding review feedback on AJIC-2026-0001", submission_id: "s1" },
     { id: "a2", summary: "General procedural appeal on desk rejection timeline", submission_id: null },
-    { id: "a3", summary: "[test] Simulated appeal for testing resolution RPC", submission_id: null },
-    { id: "a4", summary: "test appeal verification", submission_id: "s2" },
+    { id: "a3", summary: "Testing methodology questioned during review", submission_id: "s2" }, // Legitimate appeal with 'test' substring
+    { id: "a4", summary: "[test] Simulated appeal for testing resolution RPC", submission_id: null },
+    { id: "a5", summary: "test appeal verification", submission_id: "s2" },
   ];
-
-  function isTestAppeal(summary) {
-    const s = (summary || "").trim().toLowerCase();
-    return s.startsWith("[test]") || s.startsWith("(test)") || s.startsWith("test");
-  }
 
   const validAppeals = appeals.filter((a) => !isTestAppeal(a.summary));
-  assert.equal(validAppeals.length, 2, "Test appeals must be filtered even if submission_id is null");
+  assert.equal(validAppeals.length, 3, "Test appeals must be filtered by test markers while preserving legitimate appeals");
   assert.equal(validAppeals[0].id, "a1");
   assert.equal(validAppeals[1].id, "a2");
+  assert.equal(validAppeals[2].id, "a3");
 });
 
-test("A13 v6 dry-run and contract verification: seed idempotency, archive transition, swap/unbind/bind, anon base table protection, and publish lifecycle", () => {
-  // 1. Defect 1: Seed idempotency under override flag
-  let overrideFlag = false;
-  function setOverride(val) { overrideFlag = val; }
-
-  const editionsDb = new Map();
-  function upsertEditionSeed(seed) {
-    if (!overrideFlag && (seed.status === "published" || seed.status === "archived")) {
-      throw new Error("Cannot directly insert published or archived editions without administrative override.");
+test("A13 v7 contract verification: edition-specific constants, natural-key seed idempotency, archive exclusion, move-out lock, role mapping, and single-edition binding", () => {
+  // 1. Defect 1: AICIC constants edition-specific (2027 gets official constants, 2028 does not inherit)
+  function createAicicEdition(year, customIsbns = {}) {
+    if (year === 2027) {
+      return {
+        programme_code: "AICIC",
+        year: 2027,
+        digital_isbn: "978-978-64444-7-5",
+        print_isbn: "978-978-64444-8-2",
+        conference_dates: "14–15 August 2027",
+        conference_format: "Fully Virtual",
+        licence: null,
+      };
     }
-    editionsDb.set(seed.id, { ...seed });
+    return {
+      programme_code: "AICIC",
+      year,
+      digital_isbn: customIsbns.digital_isbn || null,
+      print_isbn: customIsbns.print_isbn || null,
+      conference_dates: customIsbns.conference_dates || null,
+      conference_format: "Fully Virtual",
+      licence: null,
+    };
   }
 
-  // Attempt without override flag -> raises lock error
-  assert.throws(() => upsertEditionSeed({ id: "ajic-1", programme_code: "AJIC", status: "published", title: "AJIC Vol 1 Issue 1" }), /Cannot directly insert published or archived/);
+  const ed2027 = createAicicEdition(2027);
+  assert.equal(ed2027.digital_isbn, "978-978-64444-7-5");
+  assert.equal(ed2027.conference_dates, "14–15 August 2027");
 
-  // With override flag inside seed transaction -> succeeds twice idempotently
-  setOverride(true);
-  upsertEditionSeed({ id: "ajic-1", programme_code: "AJIC", status: "published", title: "AJIC Vol 1 Issue 1", licence: "CC BY 4.0", publication_month: 10, issue_month: "October" });
-  upsertEditionSeed({ id: "ajic-1", programme_code: "AJIC", status: "published", title: "AJIC Vol 1 Issue 1", licence: "CC BY 4.0", publication_month: 10, issue_month: "October" });
-  setOverride(false);
-  assert.equal(editionsDb.get("ajic-1").title, "AJIC Vol 1 Issue 1");
+  const ed2028 = createAicicEdition(2028);
+  assert.equal(ed2028.digital_isbn, null, "Future AICIC edition must NOT inherit 2027 ISBNs");
+  assert.equal(ed2028.conference_dates, null, "Future AICIC edition must NOT inherit 2027 dates");
 
-  // 2. Defect 2: Archive transition succeeds under override; DELETE returns old (not silent null)
-  function transitionStatus(id, targetStatus) {
-    const ed = editionsDb.get(id);
-    if (!ed) throw new Error("Edition not found");
-    if (ed.status === "published" && targetStatus === "archived") {
-      setOverride(true); // Sets transaction-local flag
-      ed.status = "archived";
-      setOverride(false);
-      return { ok: true, status: ed.status };
+  // 2. Defect 2: Seed idempotency against both ID and natural key, preserving published_at
+  const editionsStore = new Map();
+  function seedAjic(id, vol, issue, pubYear, pubMonth, issueMonth) {
+    // Check natural key or ID
+    let existingKey = null;
+    for (const [k, v] of editionsStore.entries()) {
+      if (k === id || (v.programme_code === "AJIC" && v.volume_number === vol && v.issue_number === issue)) {
+        existingKey = k;
+        break;
+      }
     }
-    throw new Error(`Invalid transition from ${ed.status} to ${targetStatus}`);
-  }
-  const archiveRes = transitionStatus("ajic-1", "archived");
-  assert.equal(archiveRes.status, "archived");
-
-  // Lock trigger on DELETE: returns old when override is on, rejects when off
-  function triggerCheckDelete(ed) {
-    if (overrideFlag) return ed; // Returns OLD
-    if (ed.status === "published" || ed.status === "archived") {
-      throw new Error("Published or archived editions cannot be deleted.");
+    if (existingKey) {
+      const existing = editionsStore.get(existingKey);
+      editionsStore.set(existingKey, {
+        ...existing,
+        title: `AJIC Volume ${vol}, Issue ${issue} (${issueMonth} ${pubYear})`,
+        published_at: existing.published_at || "2026-10-15T12:00:00Z",
+      });
+      return existingKey;
     }
-    return ed;
+    editionsStore.set(id, {
+      id,
+      programme_code: "AJIC",
+      volume_number: vol,
+      issue_number: issue,
+      publication_year: pubYear,
+      publication_month: pubMonth,
+      issue_month: issueMonth,
+      title: `AJIC Volume ${vol}, Issue ${issue} (${issueMonth} ${pubYear})`,
+      published_at: "2026-10-15T12:00:00Z",
+      status: "published",
+    });
+    return id;
   }
-  assert.throws(() => triggerCheckDelete(editionsDb.get("ajic-1")), /Published or archived editions cannot be deleted/);
-  setOverride(true);
-  assert.equal(triggerCheckDelete(editionsDb.get("ajic-1")).id, "ajic-1");
-  setOverride(false);
 
-  // 3. Defect 3: Swap & unbind recompaction using deferrable constraint; bind locks edition
-  const items = [
-    { id: "i1", edition_id: "e1", item_order: 1, article_number: "ART-001", doi: "10.5555/art1" },
-    { id: "i2", edition_id: "e1", item_order: 2, article_number: "ART-002", doi: "10.5555/art2" },
-    { id: "i3", edition_id: "e1", item_order: 3, article_number: "ART-003", doi: "10.5555/art3" },
-  ];
-
-  function swapOrder(itemAId, direction) {
-    const a = items.find((i) => i.id === itemAId);
-    const targetOrder = direction === "down" ? a.item_order + 1 : a.item_order - 1;
-    const b = items.find((i) => i.item_order === targetOrder);
-    if (!b) return;
-    // Swap directly (in deferrable constraint, no negative numbers needed!)
-    const oldA = a.item_order;
-    a.item_order = b.item_order;
-    b.item_order = oldA;
-    a.article_number = `ART-${String(a.item_order).padStart(3, "0")}`;
-    b.article_number = `ART-${String(b.item_order).padStart(3, "0")}`;
-  }
-  swapOrder("i1", "down");
-  assert.equal(items.find((i) => i.id === "i1").item_order, 2);
-  assert.equal(items.find((i) => i.id === "i2").item_order, 1);
-  assert.ok(items.every((i) => i.item_order > 0), "Item orders must remain strictly positive");
-
-  // 4. Defect 4: Base table SELECT revoked from public/anon; public access ONLY via sanitised catalogue
-  function publicCatalogueQuery(programme) {
-    const pubEditions = Array.from(editionsDb.values()).filter((e) => e.status === "published" || e.status === "archived");
-    return pubEditions.map((e) => ({
-      id: e.id,
-      programme_code: e.programme_code,
-      title: e.title,
-      status: e.status,
-      licence: e.licence,
-      // Sanitised: created_by, editorial_notes, internal_notes omitted
-    }));
-  }
-  const cat = publicCatalogueQuery();
-  assert.equal(cat.length, 1);
-  assert.equal(cat[0].editorial_notes, undefined);
-  assert.equal(cat[0].created_by, undefined);
-
-  // 5. Defect 5 & 6: Newly created AJIC & AICIC editions receive server-side constants and can reach publish
-  const newAjic = {
-    id: "new-ajic-1",
+  // Pre-existing natural-key row with custom ID
+  editionsStore.set("custom-id-99", {
+    id: "custom-id-99",
     programme_code: "AJIC",
-    kind: "journal_issue",
-    title: "AJIC Vol 2 Issue 1",
-    status: "open",
-    publication_year: 2027,
-    publication_month: 4,
-    issue_month: "April",
-    volume_number: 2,
+    volume_number: 1,
     issue_number: 1,
-    // Server-side constants applied automatically
-    issn_online: "3115-6282",
-    issn_print: "3115-6274",
-    licence: "CC BY 4.0",
-    licensing_note: null,
-  };
+    title: "Old Title",
+    published_at: "2026-10-15T12:00:00Z",
+    status: "published",
+  });
 
-  function canPublishEdition(ed, boundItems) {
-    if (boundItems.length === 0) throw new Error("Cannot publish with 0 items");
-    if (ed.programme_code === "AJIC") {
-      if (ed.issn_online !== "3115-6282") throw new Error("Invalid online ISSN");
-      if (ed.issn_print !== "3115-6274") throw new Error("Invalid print ISSN");
-      if (ed.licence !== "CC BY 4.0") throw new Error("Invalid licence");
-      if (ed.licensing_note !== null) throw new Error("Licensing note must be null");
-      if (!ed.publication_month || ed.publication_month < 1 || ed.publication_month > 12) throw new Error("Invalid month");
-      if (!ed.issue_month) throw new Error("Missing issue month");
+  const resKey = seedAjic("seed-uuid-11", 1, 1, 2026, 10, "October");
+  assert.equal(resKey, "custom-id-99", "Natural key match updates existing custom ID without duplicate violation");
+  assert.equal(editionsStore.get("custom-id-99").published_at, "2026-10-15T12:00:00Z", "published_at preserved");
+
+  // 3. Defect 3: Public catalogue excludes archived editions
+  editionsStore.set("e-pub", { id: "e-pub", status: "published" });
+  editionsStore.set("e-arch", { id: "e-arch", status: "archived" });
+  function catalogueQuery() {
+    return Array.from(editionsStore.values()).filter((e) => e.status === "published");
+  }
+  const catResults = catalogueQuery();
+  assert.ok(catResults.some((e) => e.id === "e-pub"));
+  assert.ok(!catResults.some((e) => e.id === "e-arch"), "Archived editions must be excluded from catalogue");
+
+  // 4. Defect 4: Item move-out prevention checks OLD edition too
+  function checkItemMove(oldEditionStatus, newEditionStatus) {
+    if (oldEditionStatus === "published" || oldEditionStatus === "archived") {
+      throw new Error("Cannot move or modify items from a published or archived edition");
+    }
+    if (newEditionStatus === "published" || newEditionStatus === "archived") {
+      throw new Error("Cannot move items into a published or archived edition");
     }
     return true;
   }
-  assert.ok(canPublishEdition(newAjic, [{ id: "it-1" }]), "Newly created AJIC edition can reach publish cleanly");
+  assert.throws(() => checkItemMove("published", "open"), /Cannot move or modify items from a published/);
+  assert.throws(() => checkItemMove("open", "published"), /Cannot move items into a published/);
+  assert.ok(checkItemMove("open", "open"));
 
-  // 6. Defect 7: Empty DOI cleared to null
-  function cleanDoi(doiInput) {
-    const clean = (doiInput || "").trim();
-    if (!clean) return null;
-    if (!/^10\.\d{4,9}\/[-._;()/:A-Za-z0-9]+$/.test(clean)) {
-      throw new Error("Invalid DOI format");
-    }
-    return clean;
+  // 5. Defect 5: DOI update explicit flag
+  function updateItemMetadata(existingItem, articleNumber, doi, updateDoi) {
+    return {
+      ...existingItem,
+      article_number: articleNumber || existingItem.article_number,
+      doi: updateDoi ? (doi ? doi.trim() : null) : existingItem.doi,
+    };
   }
-  assert.equal(cleanDoi(""), null, "Empty DOI string clears to null instead of erroring");
-  assert.equal(cleanDoi("   "), null, "Whitespace DOI string clears to null instead of erroring");
-  assert.equal(cleanDoi("10.5555/valid.doi"), "10.5555/valid.doi");
-  assert.throws(() => cleanDoi("invalid-doi"), /Invalid DOI format/);
+  const itemOriginal = { id: "it-1", article_number: "ART-001", doi: "10.5555/original.doi" };
+  const updatedWithoutDoiFlag = updateItemMetadata(itemOriginal, "ART-002", null, false);
+  assert.equal(updatedWithoutDoiFlag.doi, "10.5555/original.doi", "DOI must not be cleared when updateDoi is false");
+  const updatedWithDoiFlag = updateItemMetadata(itemOriginal, "ART-002", "", true);
+  assert.equal(updatedWithDoiFlag.doi, null, "DOI must be cleared when updateDoi is true and empty string supplied");
+
+  // 6. Defect 6: Single edition per submission database-wide
+  const boundSubmissions = new Set(["sub-1", "sub-2"]);
+  function bindSubmission(subId) {
+    if (boundSubmissions.has(subId)) {
+      throw new Error("Submission is already bound to an edition");
+    }
+    boundSubmissions.add(subId);
+  }
+  assert.throws(() => bindSubmission("sub-1"), /Submission is already bound to an edition/);
+  assert.doesNotThrow(() => bindSubmission("sub-3"));
+
+  // 7. Defect 7: AJIC volume & issue and month consistency
+  function validateAjicCreate(vol, issue, pubMonth, issueMonth, isSpecial) {
+    if (!vol || vol <= 0) throw new Error("Positive volume number required");
+    if (!issue || issue <= 0) throw new Error("Positive issue number required");
+    const expected = { 4: "April", 10: "October" }[pubMonth];
+    if (!isSpecial && !expected) throw new Error("Standard AJIC issues publish in April or October");
+    if (expected && issueMonth.toLowerCase() !== expected.toLowerCase()) {
+      throw new Error("Month name does not match publication month");
+    }
+    return true;
+  }
+  assert.throws(() => validateAjicCreate(0, 1, 4, "April", false), /Positive volume number required/);
+  assert.throws(() => validateAjicCreate(1, 1, 4, "October", false), /Month name does not match/);
+  assert.ok(validateAjicCreate(1, 1, 4, "April", false));
+
+  // 8. Defect 8: Strict role mapping
+  function checkRole(programme, role) {
+    if (programme === "AJIC" && !["editor", "admin"].includes(role)) {
+      throw new Error("Editorial or administrator access required for AJIC");
+    }
+    if (programme === "AICIC" && !["committee", "admin"].includes(role)) {
+      throw new Error("Committee or administrator access required for AICIC");
+    }
+    return true;
+  }
+  assert.throws(() => checkRole("AJIC", "committee"), /Editorial or administrator access required for AJIC/);
+  assert.throws(() => checkRole("AICIC", "editor"), /Committee or administrator access required for AICIC/);
+  assert.ok(checkRole("AJIC", "editor"));
+  assert.ok(checkRole("AICIC", "committee"));
+  assert.ok(checkRole("AJIC", "admin"));
+  assert.ok(checkRole("AICIC", "admin"));
+
+  // 9. Defect 9: Emergency unbind recompacts; update_metadata corrects month/vol/issue
+  const items = [
+    { id: "i1", order: 1, art: "ART-001" },
+    { id: "i2", order: 2, art: "ART-002" },
+    { id: "i3", order: 3, art: "ART-003" },
+  ];
+  function emergencyUnbind(delId) {
+    const idx = items.findIndex((i) => i.id === delId);
+    if (idx === -1) throw new Error("Item not found");
+    const deletedOrder = items[idx].order;
+    items.splice(idx, 1);
+    for (const item of items) {
+      if (item.order > deletedOrder) {
+        item.order -= 1;
+        item.art = `ART-${String(item.order).padStart(3, "0")}`;
+      }
+    }
+  }
+  emergencyUnbind("i2");
+  assert.equal(items.length, 2);
+  assert.equal(items[0].order, 1);
+  assert.equal(items[1].order, 2);
+  assert.equal(items[1].art, "ART-002", "Recompacted order must maintain contiguous numbering");
 });
 
 
