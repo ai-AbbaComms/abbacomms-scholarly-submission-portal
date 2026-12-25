@@ -150,7 +150,7 @@ export function ScopusReadinessPanel({ metrics }: { metrics: ScopusMetrics | nul
             <p>Editorial evaluation criteria required for formal Scopus Title Evaluation. Select a status to update readiness tracking.</p>
           </div>
         </div>
-        <div className="live-table-wrap">
+        <div className="live-table-wrap desktop-table-only">
           <table className="live-table">
             <thead>
               <tr>
@@ -199,6 +199,42 @@ export function ScopusReadinessPanel({ metrics }: { metrics: ScopusMetrics | nul
             </tbody>
           </table>
         </div>
+
+        <div className="mobile-card-list" role="list" aria-label="Scopus readiness checklist">
+          {effectiveChecklist.map((item) => (
+            <article key={item.id} className="mobile-data-card" role="listitem">
+              <div className="mobile-card-top">
+                <span className="detail-meta-pill">{item.category}</span>
+              </div>
+              <strong className="mobile-data-title">{item.criterion}</strong>
+              <p className="mobile-sub-meta">Benchmark: {item.target}</p>
+              <p className="mobile-data-detail">Evidence: {item.evidence}</p>
+              <label className="mobile-inline-select-label">
+                <span>Readiness status</span>
+                <select
+                  className="ticket-filter-select mobile-full-select"
+                  style={{
+                    backgroundColor:
+                      item.status === "Compliant" ? "#dcfce7" : item.status === "In progress" ? "#fef3c7" : "#fee2e2",
+                    color:
+                      item.status === "Compliant" ? "#166534" : item.status === "In progress" ? "#92400e" : "#991b1b",
+                    borderColor:
+                      item.status === "Compliant" ? "#86efac" : item.status === "In progress" ? "#fcd34d" : "#fca5a5",
+                  }}
+                  value={item.status}
+                  onChange={(e) => handleStatusChange(item.id, e.target.value as ChecklistItem["status"])}
+                  aria-label={`Mobile status for ${item.criterion}`}
+                >
+                  <option value="Compliant" disabled={item.id === "c5" && hasUnresolvedFlags}>
+                    {item.id === "c5" && hasUnresolvedFlags ? "Compliant (blocked: unresolved flags)" : "Compliant"}
+                  </option>
+                  <option value="In progress">In progress</option>
+                  <option value="Needs attention">Needs attention</option>
+                </select>
+              </label>
+            </article>
+          ))}
+        </div>
       </section>
 
       <section className="app-card">
@@ -209,24 +245,36 @@ export function ScopusReadinessPanel({ metrics }: { metrics: ScopusMetrics | nul
           </div>
         </div>
         {metrics.author_countries.length ? (
-          <div className="live-table-wrap">
-            <table className="live-table">
-              <thead>
-                <tr>
-                  <th>Country</th>
-                  <th>Researchers</th>
-                </tr>
-              </thead>
-              <tbody>
-                {metrics.author_countries.map((c) => (
-                  <tr key={c.country}>
-                    <td><strong>{c.country}</strong></td>
-                    <td className="num-cell">{c.count}</td>
+          <>
+            <div className="live-table-wrap desktop-table-only">
+              <table className="live-table">
+                <thead>
+                  <tr>
+                    <th>Country</th>
+                    <th>Researchers</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {metrics.author_countries.map((c) => (
+                    <tr key={c.country}>
+                      <td><strong>{c.country}</strong></td>
+                      <td className="num-cell">{c.count}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="mobile-card-list" role="list" aria-label="Author geographical distribution">
+              {metrics.author_countries.map((c) => (
+                <article key={c.country} className="mobile-data-card mobile-data-card-compact" role="listitem">
+                  <div className="mobile-card-top">
+                    <strong className="mobile-data-title">{c.country}</strong>
+                    <span className="detail-meta-pill num-cell">{c.count} researcher{c.count === 1 ? "" : "s"}</span>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </>
         ) : (
           <p className="muted-note" style={{ padding: "16px 20px" }}>No researcher country data recorded yet.</p>
         )}

@@ -1576,5 +1576,65 @@ test("resolveSafeAuthNext and describeAuthPathway preserve programme/next safely
   assert.ok(ajicCtx.sublabel.includes("USD 150"));
 });
 
+test("formatDeadlineStatusLine makes open/close target explicit and DeadlineDisplay separates countdown from deadline line", () => {
+  const portalTypes = loadTs("lib/portal-types.ts");
+  const { formatDeadlineStatusLine } = portalTypes;
+
+  const opensIso = "2027-01-16T00:00:00+01:00";
+  const deadlineIso = "2027-03-31T23:59:00+01:00";
+
+  // Before opening (25 Dec 2026 17:00 UTC = 18:00 WAT)
+  const beforeOpens = formatDeadlineStatusLine(deadlineIso, opensIso, new Date("2026-12-25T17:00:00Z").getTime());
+  assert.equal(beforeOpens, "Submission opens in 21 days, 6 hrs (16 Jan 2027)");
+
+  // During intake (1 Feb 2027 12:00 WAT)
+  const duringIntake = formatDeadlineStatusLine(deadlineIso, opensIso, new Date("2027-02-01T11:00:00Z").getTime());
+  assert.ok(duringIntake.startsWith("Submission closes in "), `Expected closes wording, got: ${duringIntake}`);
+  assert.ok(duringIntake.endsWith("(31 Mar 2027)"), `Expected explicit close date, got: ${duringIntake}`);
+
+  // After deadline
+  const afterClose = formatDeadlineStatusLine(deadlineIso, opensIso, new Date("2027-04-01T00:00:00+01:00").getTime());
+  assert.equal(afterClose, "Submission window closed");
+
+  // Component keeps countdown on a separate row from the deadline label/date
+  const deadlineSrc = fs.readFileSync(path.join(process.cwd(), "app/components/DeadlineDisplay.tsx"), "utf8");
+  assert.ok(deadlineSrc.includes("deadline-primary"), "Deadline label and date should be grouped separately");
+  assert.ok(deadlineSrc.includes("deadline-status-row"), "Countdown should render in a separate status row");
+});
+
+test("SupportWidget minimise control uses en-GB aria-label and title with zero US spelling", () => {
+  const supportSrc = fs.readFileSync(path.join(process.cwd(), "app/components/SupportWidget.tsx"), "utf8");
+  assert.ok(supportSrc.includes('aria-label="Minimise support desk"'));
+  assert.ok(supportSrc.includes('title="Minimise"'));
+  assert.equal(/minimize/i.test(supportSrc), false, "SupportWidget must not contain US spelling 'Minimize'");
+});
+
+test("All workspace list tables implement <768px stacked mobile cards with full-card submission tap target", () => {
+  const workspaceTableFiles = [
+    "app/workspace/LiveSubmissionsTable.tsx",
+    "app/workspace/LiveAdminPanel.tsx",
+    "app/workspace/ScopusReadinessPanel.tsx",
+    "app/workspace/[role]/submissions/[id]/page.tsx",
+  ];
+
+  for (const relPath of workspaceTableFiles) {
+    const src = fs.readFileSync(path.join(process.cwd(), relPath), "utf8");
+    const tableCount = (src.match(/<table\b/g) || []).length;
+    const desktopOnlyCount = (src.match(/desktop-table-only/g) || []).length;
+    const mobileListCount = (src.match(/mobile-card-list/g) || []).length;
+    assert.ok(tableCount > 0, `${relPath} should contain at least one table`);
+    assert.equal(desktopOnlyCount, tableCount, `${relPath}: every table must have desktop-table-only wrapper`);
+    assert.equal(mobileListCount, tableCount, `${relPath}: every table must have matching mobile-card-list`);
+  }
+
+  const subTableSrc = fs.readFileSync(path.join(process.cwd(), "app/workspace/LiveSubmissionsTable.tsx"), "utf8");
+  assert.ok(subTableSrc.includes('className="mobile-sub-card"'), "Submissions mobile card must be a full-card Link tap target");
+  assert.ok(subTableSrc.includes('className="mobile-sub-title"'), "Submissions mobile card must render clamped title");
+
+  const cssSrc = fs.readFileSync(path.join(process.cwd(), "app/globals.css"), "utf8");
+  assert.ok(cssSrc.includes("@media (max-width: 767.98px)"), "Mobile table-to-card breakpoint must trigger below 768px");
+  assert.ok(cssSrc.includes("-webkit-line-clamp: 3"), "Mobile submission title must clamp to max 3 lines");
+});
+
 
 

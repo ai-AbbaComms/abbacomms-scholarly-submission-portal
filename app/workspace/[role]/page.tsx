@@ -459,6 +459,7 @@ export default async function WorkspacePage({
 
           <DeadlineDisplay
             iso="2027-03-31T23:59:00+01:00"
+            opensIso="2027-01-16T00:00:00+01:00"
             label="AICIC 2027 submission deadline · AJIC intake open year-round"
           />
 

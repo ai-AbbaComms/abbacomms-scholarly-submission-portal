@@ -346,7 +346,7 @@ export default async function SubmissionDetailPage({
                   <h2>Reviewer invitations ({assignments.length})</h2>
                 </div>
               </div>
-              <div className="live-table-wrap">
+              <div className="live-table-wrap desktop-table-only">
                 <table className="live-table">
                   <thead>
                     <tr>
@@ -376,6 +376,28 @@ export default async function SubmissionDetailPage({
                     })}
                   </tbody>
                 </table>
+              </div>
+
+              <div className="mobile-card-list" role="list" aria-label="Reviewer invitations">
+                {assignments.map((a) => {
+                  const hasRev = reviews.some((r) => r.assignment_id === a.id);
+                  const note = a.conflict_note || a.invitation_note;
+                  return (
+                    <article key={a.id} className="mobile-data-card" role="listitem">
+                      <div className="mobile-card-top">
+                        <strong className="mobile-data-title">{reviewerNameMap.get(a.reviewer_id) || "Assigned reviewer"}</strong>
+                        <span className="detail-meta-pill num-cell">R{a.round}</span>
+                      </div>
+                      <div className="mobile-card-foot">
+                        <span className={`status-pill ${hasRev ? "green" : stageTone(a.response)}`}>
+                          {hasRev ? "Review submitted" : a.response}
+                        </span>
+                        <span className="mobile-card-date num-cell">Due {formatWatDateTime(a.due_at)}</span>
+                      </div>
+                      {note && <p className="mobile-data-detail">{note}</p>}
+                    </article>
+                  );
+                })}
               </div>
             </section>
           )}

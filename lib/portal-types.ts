@@ -243,6 +243,35 @@ export function formatShortDate(iso: string | null | undefined): string {
   }).format(date);
 }
 
+function formatDurationSpan(targetMs: number, nowMs: number): string {
+  const diff = targetMs - nowMs;
+  if (diff <= 0) return "";
+  const totalMinutes = Math.floor(diff / 60_000);
+  const days = Math.floor(totalMinutes / (60 * 24));
+  const hours = Math.floor((totalMinutes % (60 * 24)) / 60);
+  if (days > 0) return `${days} day${days === 1 ? "" : "s"}, ${hours} hr${hours === 1 ? "" : "s"}`;
+  const mins = totalMinutes % 60;
+  return `${hours} hr${hours === 1 ? "" : "s"}, ${mins} min`;
+}
+
+export function formatDeadlineStatusLine(
+  iso: string | null | undefined,
+  opensIso?: string | null,
+  nowMs: number = Date.now(),
+): string {
+  if (!iso) return "";
+  const deadlineMs = new Date(iso).getTime();
+  if (Number.isNaN(deadlineMs)) return "";
+  const opensMs = opensIso ? new Date(opensIso).getTime() : NaN;
+  if (!Number.isNaN(opensMs) && nowMs < opensMs) {
+    return `Submission opens in ${formatDurationSpan(opensMs, nowMs)} (${formatShortDate(opensIso)})`;
+  }
+  if (nowMs < deadlineMs) {
+    return `Submission closes in ${formatDurationSpan(deadlineMs, nowMs)} (${formatShortDate(iso)})`;
+  }
+  return "Submission window closed";
+}
+
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;

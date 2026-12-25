@@ -1,18 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { formatUtcDateTime, formatWatDateTime } from "../../lib/portal-types";
-
-function formatCountdown(targetMs: number, nowMs: number): string {
-  const diff = targetMs - nowMs;
-  if (diff <= 0) return "";
-  const totalMinutes = Math.floor(diff / 60_000);
-  const days = Math.floor(totalMinutes / (60 * 24));
-  const hours = Math.floor((totalMinutes % (60 * 24)) / 60);
-  if (days > 0) return `${days} day${days === 1 ? "" : "s"}, ${hours} hr${hours === 1 ? "" : "s"} remaining`;
-  const mins = totalMinutes % 60;
-  return `${hours} hr${hours === 1 ? "" : "s"}, ${mins} min remaining`;
-}
+import { formatDeadlineStatusLine, formatUtcDateTime, formatWatDateTime } from "../../lib/portal-types";
 
 export function DeadlineDisplay({
   iso,
@@ -44,15 +33,7 @@ export function DeadlineDisplay({
     setLocalText(`${formatted} (${tz})`);
 
     const updateCountdown = () => {
-      const now = Date.now();
-      const opensMs = opensIso ? new Date(opensIso).getTime() : NaN;
-      if (!Number.isNaN(opensMs) && now < opensMs) {
-        setCountdownText(`Opens in ${formatCountdown(opensMs, now)}`);
-      } else if (now < deadlineDate.getTime()) {
-        setCountdownText(`Closes in ${formatCountdown(deadlineDate.getTime(), now)}`);
-      } else {
-        setCountdownText("Submission window closed");
-      }
+      setCountdownText(formatDeadlineStatusLine(iso, opensIso, Date.now()));
     };
     updateCountdown();
     const timer = setInterval(updateCountdown, 60_000);
@@ -73,15 +54,19 @@ export function DeadlineDisplay({
 
   return (
     <div className="deadline-box">
-      <div className="deadline-box-top">
+      <div className="deadline-primary">
         <span className="deadline-label">{label}</span>
-        {countdownText && <span className="deadline-countdown">{countdownText}</span>}
+        <strong>{formatWatDateTime(iso)}</strong>
+        <small>
+          Official zone: Africa/Lagos (WAT, UTC+1) · UTC: {formatUtcDateTime(iso)}
+          {localText ? ` · Your local time: ${localText}` : ""}
+        </small>
       </div>
-      <strong>{formatWatDateTime(iso)}</strong>
-      <small>
-        Official zone: Africa/Lagos (WAT, UTC+1) · UTC: {formatUtcDateTime(iso)}
-        {localText ? ` · Your local time: ${localText}` : ""}
-      </small>
+      {countdownText && (
+        <div className="deadline-status-row">
+          <span className="deadline-countdown">{countdownText}</span>
+        </div>
+      )}
     </div>
   );
 }

@@ -708,65 +708,114 @@ export function LiveAdminPanel({
               </select>
             </div>
             {filteredUsers.length ? (
-              <div className="live-table-wrap">
-                <table className="live-table">
-                  <thead>
-                    <tr>
-                      <th>Researcher</th>
-                      <th>Affiliation</th>
-                      <th>Assigned roles</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredUsers.map((u) => (
-                      <tr key={u.user_id}>
-                        <td>
-                          <strong>{u.display_name}</strong>
-                          <small>{u.email}</small>
-                        </td>
-                        <td>{u.affiliation || "—"}</td>
-                        <td>
-                          <div className="role-chip-row">
-                            {u.roles.map((r) => {
-                              const isSuspended = localSuspendedOverrides[r.id] !== undefined ? localSuspendedOverrides[r.id] : Boolean(r.suspended);
-                              return (
-                                <span
-                                  className={`role-chip ${isSuspended ? "suspended" : ""}`}
-                                  key={r.id}
-                                  style={isSuspended ? { opacity: 0.6, background: "#f1f5f9", borderColor: "#cbd5e1" } : undefined}
-                                >
-                                  {r.programme_code} · {r.role}
-                                  {r.track_name ? ` (${r.track_name})` : ""}
-                                  {isSuspended ? " [Suspended]" : ""}
-                                  <button
-                                    type="button"
-                                    title={isSuspended ? "Resume this role" : "Suspend this role"}
-                                    aria-label={isSuspended ? "Resume role" : "Suspend role"}
-                                    disabled={pending}
-                                    onClick={() => handleToggleSuspendRole(r.id, isSuspended)}
-                                    style={{ margin: "0 2px", fontSize: 11 }}
-                                  >
-                                    {isSuspended ? "Resume" : "Suspend"}
-                                  </button>
-                                  <button
-                                    type="button"
-                                    title={`Revoke ${r.role}`}
-                                    aria-label={`Revoke ${r.role}`}
-                                    disabled={pending}
-                                    onClick={() => handleRevoke(r.id)}
-                                  >
-                                    ×
-                                  </button>
-                                </span>
-                              );
-                            })}
-                          </div>
-                        </td>
+              <>
+                <div className="live-table-wrap desktop-table-only">
+                  <table className="live-table">
+                    <thead>
+                      <tr>
+                        <th>Researcher</th>
+                        <th>Affiliation</th>
+                        <th>Assigned roles</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      {filteredUsers.map((u) => (
+                        <tr key={u.user_id}>
+                          <td>
+                            <strong>{u.display_name}</strong>
+                            <small>{u.email}</small>
+                          </td>
+                          <td>{u.affiliation || "—"}</td>
+                          <td>
+                            <div className="role-chip-row">
+                              {u.roles.map((r) => {
+                                const isSuspended = localSuspendedOverrides[r.id] !== undefined ? localSuspendedOverrides[r.id] : Boolean(r.suspended);
+                                return (
+                                  <span
+                                    className={`role-chip ${isSuspended ? "suspended" : ""}`}
+                                    key={r.id}
+                                    style={isSuspended ? { opacity: 0.6, background: "#f1f5f9", borderColor: "#cbd5e1" } : undefined}
+                                  >
+                                    {r.programme_code} · {r.role}
+                                    {r.track_name ? ` (${r.track_name})` : ""}
+                                    {isSuspended ? " [Suspended]" : ""}
+                                    <button
+                                      type="button"
+                                      title={isSuspended ? "Resume this role" : "Suspend this role"}
+                                      aria-label={isSuspended ? "Resume role" : "Suspend role"}
+                                      disabled={pending}
+                                      onClick={() => handleToggleSuspendRole(r.id, isSuspended)}
+                                      style={{ margin: "0 2px", fontSize: 11 }}
+                                    >
+                                      {isSuspended ? "Resume" : "Suspend"}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      title={`Revoke ${r.role}`}
+                                      aria-label={`Revoke ${r.role}`}
+                                      disabled={pending}
+                                      onClick={() => handleRevoke(r.id)}
+                                    >
+                                      ×
+                                    </button>
+                                  </span>
+                                );
+                              })}
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="mobile-card-list" role="list" aria-label="Registered accounts">
+                  {filteredUsers.map((u) => (
+                    <article key={u.user_id} className="mobile-data-card" role="listitem">
+                      <div className="mobile-card-top">
+                        <strong className="mobile-data-title">{u.display_name}</strong>
+                      </div>
+                      <p className="mobile-sub-meta">{u.email}</p>
+                      <p className="mobile-data-detail">Affiliation: {u.affiliation || "—"}</p>
+                      <div className="role-chip-row">
+                        {u.roles.map((r) => {
+                          const isSuspended = localSuspendedOverrides[r.id] !== undefined ? localSuspendedOverrides[r.id] : Boolean(r.suspended);
+                          return (
+                            <span
+                              className={`role-chip ${isSuspended ? "suspended" : ""}`}
+                              key={r.id}
+                              style={isSuspended ? { opacity: 0.6, background: "#f1f5f9", borderColor: "#cbd5e1" } : undefined}
+                            >
+                              {r.programme_code} · {r.role}
+                              {r.track_name ? ` (${r.track_name})` : ""}
+                              {isSuspended ? " [Suspended]" : ""}
+                              <button
+                                type="button"
+                                title={isSuspended ? "Resume this role" : "Suspend this role"}
+                                aria-label={isSuspended ? "Resume role" : "Suspend role"}
+                                disabled={pending}
+                                onClick={() => handleToggleSuspendRole(r.id, isSuspended)}
+                                style={{ margin: "0 2px", fontSize: 11 }}
+                              >
+                                {isSuspended ? "Resume" : "Suspend"}
+                              </button>
+                              <button
+                                type="button"
+                                title={`Revoke ${r.role}`}
+                                aria-label={`Revoke ${r.role}`}
+                                disabled={pending}
+                                onClick={() => handleRevoke(r.id)}
+                              >
+                                ×
+                              </button>
+                            </span>
+                          );
+                        })}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </>
             ) : (
               <div className="live-empty">
                 <strong>No accounts match your query</strong>
@@ -820,7 +869,7 @@ export function LiveAdminPanel({
                 </p>
               </div>
             </div>
-            <div className="live-table-wrap">
+            <div className="live-table-wrap desktop-table-only">
               <table className="live-table">
                 <thead>
                   <tr>
@@ -923,6 +972,92 @@ export function LiveAdminPanel({
                   ))}
                 </tbody>
               </table>
+            </div>
+
+            <div className="mobile-card-list" role="list" aria-label="Configured tracks and focus areas">
+              {[...tracks]
+                .sort((a, b) => a.programme_code.localeCompare(b.programme_code) || Number(b.active) - Number(a.active) || (a.display_order ?? 0) - (b.display_order ?? 0) || a.name.localeCompare(b.name))
+                .map((t) => (
+                  <article key={t.id} className="mobile-data-card" role="listitem">
+                    <div className="mobile-card-top">
+                      <span className={`programme-tag ${t.programme_code.toLowerCase()}`}>{t.programme_code}</span>
+                      <span className={`status-pill ${t.active ? "green" : "red"}`}>{t.active ? "Active" : "Paused (legacy)"}</span>
+                    </div>
+                    {editingTrackId === t.id ? (
+                      <div className="mobile-inline-edit">
+                        <input
+                          type="text"
+                          aria-label={`Rename ${t.name}`}
+                          value={editingTrackName}
+                          onChange={(e) => setEditingTrackName(e.target.value)}
+                          autoFocus
+                        />
+                        <div className="mobile-inline-edit-btns">
+                          <button
+                            type="button"
+                            className="btn-subtle"
+                            disabled={pending || !editingTrackName.trim()}
+                            onClick={() => handleSaveTrackName(t)}
+                          >
+                            Save
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-subtle"
+                            onClick={() => {
+                              setEditingTrackId(null);
+                              setEditingTrackName("");
+                            }}
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <strong className="mobile-data-title">{t.name}</strong>
+                    )}
+                    <div className="mobile-card-actions">
+                      <button
+                        type="button"
+                        className="btn-subtle"
+                        title="Move track up"
+                        aria-label={`Move ${t.name} up`}
+                        disabled={pending}
+                        onClick={() => handleReorderTrack(t, "up")}
+                      >
+                        ↑
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-subtle"
+                        title="Move track down"
+                        aria-label={`Move ${t.name} down`}
+                        disabled={pending}
+                        onClick={() => handleReorderTrack(t, "down")}
+                      >
+                        ↓
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-subtle"
+                        disabled={pending}
+                        onClick={() => {
+                          if (editingTrackId === t.id) {
+                            setEditingTrackId(null);
+                          } else {
+                            setEditingTrackId(t.id);
+                            setEditingTrackName(t.name);
+                          }
+                        }}
+                      >
+                        {editingTrackId === t.id ? "Close" : "Rename"}
+                      </button>
+                      <button type="button" className="btn-subtle" disabled={pending} onClick={() => handleToggleTrack(t)}>
+                        {t.active ? "Pause" : "Activate"}
+                      </button>
+                    </div>
+                  </article>
+                ))}
             </div>
           </section>
         </>
@@ -1134,52 +1269,92 @@ export function LiveAdminPanel({
               </div>
             )}
             {filteredOutbox.length ? (
-              <div className="live-table-wrap">
-                <table className="live-table">
-                  <thead>
-                    <tr>
-                      <th>Programme</th>
-                      <th>Recipient</th>
-                      <th>Template</th>
-                      <th>Status</th>
-                      <th>Delivery / Error detail</th>
-                      <th>Timestamp</th>
-                      <th>Action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredOutbox.map((o) => (
-                      <tr key={o.id}>
-                        <td>{o.programme_code}</td>
-                        <td><code>{maskEmail(o.recipient)}</code></td>
-                        <td><code>{o.template_key}</code></td>
-                        <td><span className={`status-pill ${stageTone(o.status === "sent" ? "Accepted" : o.status)}`}>{o.status}</span></td>
-                        <td>
-                          {o.status === "sent" ? (
-                            <small>Delivered {o.sent_at ? formatWatDateTime(o.sent_at) : ""}</small>
-                          ) : o.failure_code ? (
-                            <small style={{ color: "#991b1b" }}>{redactAuditFailure(o.failure_code)}</small>
-                          ) : (
-                            <small>Awaiting delivery</small>
-                          )}
-                        </td>
-                        <td>{formatWatDateTime(o.created_at)}</td>
-                        <td>
-                          <button
-                            type="button"
-                            className="btn-subtle"
-                            disabled={pending}
-                            onClick={() => handleRetryOutbox(o.id)}
-                            title={o.status === "sent" ? "Resend this notification" : "Retry sending this notification"}
-                          >
-                            {o.status === "sent" ? "Resend" : "Retry"}
-                          </button>
-                        </td>
+              <>
+                <div className="live-table-wrap desktop-table-only">
+                  <table className="live-table">
+                    <thead>
+                      <tr>
+                        <th>Programme</th>
+                        <th>Recipient</th>
+                        <th>Template</th>
+                        <th>Status</th>
+                        <th>Delivery / Error detail</th>
+                        <th>Timestamp</th>
+                        <th>Action</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      {filteredOutbox.map((o) => (
+                        <tr key={o.id}>
+                          <td>{o.programme_code}</td>
+                          <td><code>{maskEmail(o.recipient)}</code></td>
+                          <td><code>{o.template_key}</code></td>
+                          <td><span className={`status-pill ${stageTone(o.status === "sent" ? "Accepted" : o.status)}`}>{o.status}</span></td>
+                          <td>
+                            {o.status === "sent" ? (
+                              <small>Delivered {o.sent_at ? formatWatDateTime(o.sent_at) : ""}</small>
+                            ) : o.failure_code ? (
+                              <small style={{ color: "#991b1b" }}>{redactAuditFailure(o.failure_code)}</small>
+                            ) : (
+                              <small>Awaiting delivery</small>
+                            )}
+                          </td>
+                          <td>{formatWatDateTime(o.created_at)}</td>
+                          <td>
+                            <button
+                              type="button"
+                              className="btn-subtle"
+                              disabled={pending}
+                              onClick={() => handleRetryOutbox(o.id)}
+                              title={o.status === "sent" ? "Resend this notification" : "Retry sending this notification"}
+                            >
+                              {o.status === "sent" ? "Resend" : "Retry"}
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="mobile-card-list" role="list" aria-label="Notification outbox">
+                  {filteredOutbox.map((o) => (
+                    <article key={o.id} className="mobile-data-card" role="listitem">
+                      <div className="mobile-card-top">
+                        <span className={`programme-tag ${o.programme_code.toLowerCase()}`}>{o.programme_code}</span>
+                        <span className={`status-pill ${stageTone(o.status === "sent" ? "Accepted" : o.status)}`}>{o.status}</span>
+                      </div>
+                      <p className="mobile-data-detail">
+                        Template: <code className="mobile-card-code">{o.template_key}</code>
+                      </p>
+                      <p className="mobile-sub-meta">
+                        Recipient: <code className="mobile-card-code">{maskEmail(o.recipient)}</code>
+                      </p>
+                      <p className="mobile-data-detail">
+                        {o.status === "sent" ? (
+                          <>Delivered {o.sent_at ? formatWatDateTime(o.sent_at) : ""}</>
+                        ) : o.failure_code ? (
+                          <span style={{ color: "#991b1b" }}>{redactAuditFailure(o.failure_code)}</span>
+                        ) : (
+                          <>Awaiting delivery</>
+                        )}
+                      </p>
+                      <div className="mobile-card-foot">
+                        <span className="mobile-card-date num-cell">{formatWatDateTime(o.created_at)}</span>
+                        <button
+                          type="button"
+                          className="btn-subtle"
+                          disabled={pending}
+                          onClick={() => handleRetryOutbox(o.id)}
+                          title={o.status === "sent" ? "Resend this notification" : "Retry sending this notification"}
+                        >
+                          {o.status === "sent" ? "Resend" : "Retry"}
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </>
             ) : (
               <div className="live-empty">
                 <strong>No notifications match the filter</strong>
@@ -1205,28 +1380,47 @@ export function LiveAdminPanel({
               />
             </div>
             {filteredAuditEvents.length ? (
-              <div className="live-table-wrap">
-                <table className="live-table">
-                  <thead>
-                    <tr>
-                      <th>Event</th>
-                      <th>Programme</th>
-                      <th>Details</th>
-                      <th>Timestamp</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredAuditEvents.map((ev) => (
-                      <tr key={ev.id}>
-                        <td><code>{ev.action}</code></td>
-                        <td>{ev.programme_code || "—"}</td>
-                        <td><small>{formatAuditEventSummary(ev.action, ev.details)}</small></td>
-                        <td>{formatWatDateTime(ev.created_at)}</td>
+              <>
+                <div className="live-table-wrap desktop-table-only">
+                  <table className="live-table">
+                    <thead>
+                      <tr>
+                        <th>Event</th>
+                        <th>Programme</th>
+                        <th>Details</th>
+                        <th>Timestamp</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      {filteredAuditEvents.map((ev) => (
+                        <tr key={ev.id}>
+                          <td><code>{ev.action}</code></td>
+                          <td>{ev.programme_code || "—"}</td>
+                          <td><small>{formatAuditEventSummary(ev.action, ev.details)}</small></td>
+                          <td>{formatWatDateTime(ev.created_at)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="mobile-card-list" role="list" aria-label="Audit log">
+                  {filteredAuditEvents.map((ev) => (
+                    <article key={ev.id} className="mobile-data-card" role="listitem">
+                      <div className="mobile-card-top">
+                        <code className="mobile-card-code">{ev.action}</code>
+                        {ev.programme_code && (
+                          <span className={`programme-tag ${ev.programme_code.toLowerCase()}`}>{ev.programme_code}</span>
+                        )}
+                      </div>
+                      <p className="mobile-data-detail">{formatAuditEventSummary(ev.action, ev.details)}</p>
+                      <div className="mobile-card-foot">
+                        <span className="mobile-card-date num-cell">{formatWatDateTime(ev.created_at)}</span>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </>
             ) : (
               <div className="live-empty">
                 <strong>No audit events match your search</strong>
