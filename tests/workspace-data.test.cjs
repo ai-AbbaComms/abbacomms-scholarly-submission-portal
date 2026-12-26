@@ -2487,7 +2487,7 @@ test("Approved Auth Redesign (8096087010): real Pexels 8069404 photo + credit, F
   assert.ok(authLayoutSrc.includes("/auth-researchers.webp") && authLayoutSrc.includes("auth-mobile-photo-strip"), "Auth layout must render real photo on desktop and compact strip on mobile");
   assert.ok(authFormSrc.indexOf('id="auth-password"') < authFormSrc.indexOf("auth-forgot-row"), "Forgot password link must appear below the password input");
   assert.equal(chromeSrc.includes('Create account <span aria-hidden="true">→</span>'), false, "Header Create account button must have no arrow");
-  assert.ok(authCssSrc.includes("height:108px") && authCssSrc.includes("@media(prefers-reduced-motion:reduce)"), "Auth CSS must keep compact mobile photo and strict prefers-reduced-motion fallback");
+  assert.ok(authCssSrc.includes("grid-template-columns: 1fr 1fr") && authCssSrc.includes("height: 204px") && authCssSrc.includes("prefers-reduced-motion: reduce"), "Auth CSS must implement 50/50 desktop split, 204px mobile photo header, and strict prefers-reduced-motion fallback");
 });
 
 
