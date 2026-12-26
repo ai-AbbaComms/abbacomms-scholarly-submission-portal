@@ -1888,7 +1888,7 @@ test("Round 9 critical fixes (items 1-11): overlap gate, APC lock, Chair track s
   const privacyLibSrc = fs.readFileSync(path.join(process.cwd(), "lib/privacy.ts"), "utf8");
 
   // Item 1: Screening blocked on unresolved overlap flags + disposition requires >= 10 char explanation
-  assert.ok(actionsSrc.includes('status", "Pending review"'), "recordScreeningAction must check pending similarity_flags");
+  assert.ok(actionsSrc.includes('assertNoPendingSimilarityFlags') && actionsSrc.includes('"Pending review"'), "recordScreeningAction must check pending similarity_flags");
   assert.ok(actionsSrc.includes("cleanNote.length < 10"), "resolveSimilarityFlagAction must require >= 10 char explanation");
   assert.ok(originalitySrc.includes("noteLen >= 10 && isDirty"), "OriginalityPanel must disable disposition submit when pristine or note < 10 chars");
   assert.ok(detailActionsSrc.includes("unresolvedFlagCount"), "StaffWorkflowPanels must receive unresolvedFlagCount and gate screening advance");
@@ -2342,6 +2342,135 @@ test("Official AJIC guidelines alignment (8094321597): Word .doc/.docx formats, 
   assert.ok(chatSrc.includes("Editable Microsoft Word (.doc or .docx)"), "Support assistant must distinguish AJIC editable Word format");
   assert.equal(policyNavSrc.includes('className="back-to-top-btn"'), false, "PolicyNavigator must not render fixed floating bottom-left back-to-top button");
   assert.ok(policyNavSrc.includes("policy-back-top-row"), "PolicyNavigator must render inline back-to-top button");
+});
+
+test("Phase 2 / A15: Duplicate/overlap hard block enforced across screening, chair recommendation, final decision, production & SQL migration + Scopus non-guarantee", async () => {
+  const ts = require("typescript");
+  const portalTypesMod = loadTs("lib/portal-types.ts");
+  const privacyMod = loadTs("lib/privacy.ts");
+
+  let mockFlags = [{ id: "flag-1", status: "Pending review" }];
+  let rpcCalls = [];
+
+  const mockSupabase = {
+    auth: {
+      async getUser() {
+        return { data: { user: { id: "staff-1", email: "editor@example.org" } } };
+      },
+    },
+    from(table) {
+      if (table === "submissions") {
+        return {
+          select() {
+            return {
+              eq() {
+                return {
+                  async maybeSingle() {
+                    return { data: { programme_code: "AICIC", track_id: "track-1" }, error: null };
+                  },
+                };
+              },
+            };
+          },
+        };
+      }
+      if (table === "programme_roles") {
+        const res = Promise.resolve({ data: [{ role: "admin", programme_code: "AICIC", track_id: null, status: "active" }], error: null });
+        const chain = {
+          eq() { return chain; },
+          then(onFulfilled, onRejected) { return res.then(onFulfilled, onRejected); },
+        };
+        return { select() { return chain; } };
+      }
+      if (table === "similarity_flags") {
+        return {
+          select() {
+            return {
+              eq() {
+                return {
+                  in(_col, statuses) {
+                    return Promise.resolve({
+                      data: mockFlags.filter((f) => statuses.includes(f.status)),
+                      error: null,
+                    });
+                  },
+                };
+              },
+            };
+          },
+        };
+      }
+      throw new Error(`Unexpected table query: ${table}`);
+    },
+    async rpc(fn, args) {
+      rpcCalls.push({ fn, args });
+      return { data: "OK", error: null };
+    },
+  };
+
+  const src = fs.readFileSync(path.join(process.cwd(), "lib/workflow-actions.ts"), "utf8");
+  const out = ts.transpileModule(src, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  const mod = { exports: {} };
+  const deps = {
+    "next/cache": { revalidatePath() {} },
+    "./supabase/server": { async createClient() { return mockSupabase; } },
+    "./email": { async dispatchPortalEmail() { return { ok: true }; } },
+    "./privacy": privacyMod,
+    "./portal-types": portalTypesMod,
+  };
+  const fn = new Function("exports", "require", "module", out);
+  fn(mod.exports, (id) => (id in deps ? deps[id] : require(id)), mod);
+
+  // 1. Pending review flag blocks all 4 advancing transitions with 0 RPC calls
+  const s1 = await mod.exports.recordScreeningAction({ submissionId: "sub-1", outcome: "Complete and in scope", note: "Looks fine" });
+  assert.equal(s1.ok, false);
+  assert.ok(s1.error.includes("unresolved overlap flag"));
+
+  const c1 = await mod.exports.recordChairRecommendationAction({ submissionId: "sub-1", recommendation: "Accept", rationale: "Strong methodology and results." });
+  assert.equal(c1.ok, false);
+  assert.ok(c1.error.includes("unresolved overlap flag"));
+
+  const d1 = await mod.exports.recordFinalDecisionAction({
+    submissionId: "sub-1", programme: "AICIC", reference: "AICIC27-9999", title: "Test", decision: "Accept", message: "Accepted for publication.",
+  });
+  assert.equal(d1.ok, false);
+  assert.ok(d1.error.includes("unresolved overlap flag"));
+
+  const p1 = await mod.exports.upsertProductionRecordAction({
+    submissionId: "sub-1", productionStage: "Published", finalFilesVerified: true, metadataVerified: true, duplicateGatePassed: true,
+  });
+  assert.equal(p1.ok, false);
+  assert.ok(p1.error.includes("unresolved overlap flag"));
+
+  assert.equal(rpcCalls.length, 0, "Zero workflow RPCs must execute while overlap flags are Pending review");
+
+  // 2. Rejecting is still allowed even when a duplicate flag is pending
+  const rej = await mod.exports.recordFinalDecisionAction({
+    submissionId: "sub-1", programme: "AICIC", reference: "AICIC27-9999", title: "Test", decision: "Reject", message: "Rejected due to duplicate overlap.",
+  });
+  assert.equal(rej.ok, true);
+  assert.equal(rpcCalls.length, 1);
+
+  // 3. Once flag is resolved (Cleared), advancing screening succeeds
+  mockFlags = [{ id: "flag-1", status: "Cleared" }];
+  const s2 = await mod.exports.recordScreeningAction({ submissionId: "sub-1", outcome: "Complete and in scope", note: "Cleared" });
+  assert.equal(s2.ok, true);
+  assert.equal(rpcCalls.length, 2);
+
+  // 4. SQL migration & Scopus non-guarantee framing verified
+  const migSql = fs.readFileSync(
+    path.join(process.cwd(), "supabase/migrations/202612260001_phase2_overlap_hard_block_and_ajic_categories.sql"),
+    "utf8"
+  );
+  assert.ok(migSql.includes("create or replace function public.record_screening("));
+  assert.ok(migSql.includes("create or replace function public.record_chair_recommendation("));
+  assert.ok(migSql.includes("create or replace function public.record_final_decision("));
+  assert.ok(migSql.includes("Summit and special report"));
+
+  const scopusSrc = fs.readFileSync(path.join(process.cwd(), "app/workspace/ScopusReadinessPanel.tsx"), "utf8");
+  assert.ok(scopusSrc.includes("does not guarantee indexing or acceptance"), "Scopus panel must include explicit non-guarantee notice");
 });
 
 

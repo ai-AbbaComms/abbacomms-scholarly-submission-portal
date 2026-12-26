@@ -466,6 +466,34 @@ async function assertTrackChairScope(
   return { ok: false, error: "Access restricted: Track Chairs can only manage submissions within their assigned AICIC track." };
 }
 
+async function assertNoPendingSimilarityFlags(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  submissionId: string,
+  actionLabel: string,
+): Promise<ActionResult> {
+  const { data: blockingFlags, error: flagErr } = await supabase
+    .from("similarity_flags")
+    .select("id, status")
+    .eq("submission_id", submissionId)
+    .in("status", ["Pending review", "Rejected as duplicate"]);
+
+  if (flagErr) {
+    return { ok: false, error: friendlyWorkflowError(flagErr.message, `Could not verify originality flags before ${actionLabel}.`) };
+  }
+  if (Array.isArray(blockingFlags) && blockingFlags.length > 0) {
+    const pendingCount = blockingFlags.filter((f) => f.status === "Pending review").length;
+    const rejectedCount = blockingFlags.filter((f) => f.status === "Rejected as duplicate").length;
+    const detail = pendingCount > 0
+      ? `${pendingCount} unresolved overlap flag(s) remain pending review`
+      : `${rejectedCount} overlap flag(s) are marked Rejected as duplicate`;
+    return {
+      ok: false,
+      error: `Cannot ${actionLabel} while ${detail}. Record an editorial disposition with explanation first.`,
+    };
+  }
+  return { ok: true };
+}
+
 export async function recordScreeningAction(input: {
   submissionId: string;
   outcome: "Complete and in scope" | "Return for correction" | "Clarify scope with author";
@@ -480,23 +508,10 @@ export async function recordScreeningAction(input: {
     return { ok: false, error: "Feedback to the author (at least 5 characters) is required when returning or clarifying a submission." };
   }
 
-  // Block advancing screening to peer review whenever unresolved overlap flags exist
+  // Block advancing screening to peer review whenever unresolved or duplicate-rejected overlap flags exist
   if (input.outcome === "Complete and in scope") {
-    const { data: pendingFlags, error: flagErr } = await supabase
-      .from("similarity_flags")
-      .select("id")
-      .eq("submission_id", input.submissionId)
-      .eq("status", "Pending review");
-
-    if (flagErr) {
-      return { ok: false, error: friendlyWorkflowError(flagErr.message, "Could not verify originality flags before advancing screening.") };
-    }
-    if (Array.isArray(pendingFlags) && pendingFlags.length > 0) {
-      return {
-        ok: false,
-        error: `Cannot advance screening while ${pendingFlags.length} overlap flag(s) remain unresolved. Record an editorial disposition with explanation first.`,
-      };
-    }
+    const overlapCheck = await assertNoPendingSimilarityFlags(supabase, input.submissionId, "advance screening");
+    if (!overlapCheck.ok) return overlapCheck;
   }
 
   const { data, error } = await supabase.rpc("record_screening", {
@@ -559,6 +574,11 @@ export async function recordChairRecommendationAction(input: {
     return { ok: false, error: "Reasoned rationale (at least 10 characters) is required for a Track Chair recommendation." };
   }
 
+  if (input.recommendation !== "Reject") {
+    const overlapCheck = await assertNoPendingSimilarityFlags(supabase, input.submissionId, "record a non-rejection chair recommendation");
+    if (!overlapCheck.ok) return overlapCheck;
+  }
+
   const { error } = await supabase.rpc("record_chair_recommendation", {
     p_submission_id: input.submissionId,
     p_recommendation: input.recommendation,
@@ -579,6 +599,10 @@ export async function recordFinalDecisionAction(input: {
   message: string;
 }): Promise<ActionResult<string>> {
   const supabase = await createClient();
+  if (input.decision === "Accept") {
+    const overlapCheck = await assertNoPendingSimilarityFlags(supabase, input.submissionId, "accept this submission");
+    if (!overlapCheck.ok) return overlapCheck;
+  }
   const { data, error } = await supabase.rpc("record_final_decision", {
     p_submission_id: input.submissionId,
     p_decision: input.decision,
@@ -1034,6 +1058,10 @@ export async function upsertProductionRecordAction(input: {
   doi?: string;
 }): Promise<ActionResult> {
   const supabase = await createClient();
+  if (input.productionStage === "Ready to publish" || input.productionStage === "Published") {
+    const overlapCheck = await assertNoPendingSimilarityFlags(supabase, input.submissionId, `mark production as ${input.productionStage}`);
+    if (!overlapCheck.ok) return overlapCheck;
+  }
   const { error } = await supabase.rpc("upsert_production_record", {
     p_submission_id: input.submissionId,
     p_production_stage: input.productionStage,

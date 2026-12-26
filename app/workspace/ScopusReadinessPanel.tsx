@@ -107,6 +107,9 @@ export function ScopusReadinessPanel({ metrics }: { metrics: ScopusMetrics | nul
             <p>Live evidence of editorial governance, metadata hygiene, and publication integrity supporting future AJIC Scopus evaluation.</p>
           </div>
         </div>
+        <div className="callout-box" style={{ marginBottom: 18 }}>
+          <strong>Independent Evaluation Notice:</strong> These metrics record actual editorial practice, peer-review integrity, and metadata completeness for AJIC. Scopus independently evaluates journals under its own selection criteria; editorial readiness evidence does not guarantee indexing or acceptance.
+        </div>
 
         <div className="scopus-bars">
           <div className="scopus-bar-row">
