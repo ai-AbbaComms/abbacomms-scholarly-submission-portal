@@ -9,6 +9,22 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
       <div className="auth-split">
         <aside className="auth-aside" aria-label="AbbaComms Scholarly Portal overview">
           <div className="auth-aside-inner">
+            <div className="auth-aside-photo-card">
+              <picture>
+                <source srcSet="/auth-researchers.webp" type="image/webp" />
+                <img
+                  src="/auth-researchers.jpg"
+                  alt="Two researchers collaborating on a laptop in an office"
+                  width={1200}
+                  height={800}
+                  className="auth-aside-photo img-skeleton"
+                />
+              </picture>
+              <div className="auth-aside-photo-caption">
+                <span>AICIC 2027 Conference · AJIC Journal</span>
+              </div>
+            </div>
+
             <div className="auth-aside-copy">
               <div className="auth-aside-kicker">ABBACOMMS SCHOLARLY PORTAL (ASP)</div>
               <div className="auth-gold-rule" aria-hidden="true" />
@@ -46,6 +62,18 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         </aside>
 
         <main id="main-content" tabIndex={-1} className="auth-stage">
+          <div className="auth-mobile-photo-strip" aria-hidden="true">
+            <picture>
+              <source srcSet="/auth-researchers.webp" type="image/webp" />
+              <img
+                src="/auth-researchers.jpg"
+                alt=""
+                width={1200}
+                height={800}
+                className="auth-mobile-photo"
+              />
+            </picture>
+          </div>
           <div className="auth-stage-inner">{children}</div>
           <footer className="auth-stage-footer" aria-label="Portal legal links">
             <Link href="/privacy">Privacy Policy &amp; Confidentiality</Link>

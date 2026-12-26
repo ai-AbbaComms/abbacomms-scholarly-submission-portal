@@ -2050,4 +2050,32 @@ section[id] {
   }
 }
 
+/* Site-wide subtle scholarly micro-interactions (150-240ms) with strict reduced-motion fallback */
+.button,
+.path-card,
+.programme-panel,
+.catalogue-edition-card {
+  transition: transform 180ms cubic-bezier(.22,1,.36,1), box-shadow 200ms ease, border-color 180ms ease, background-color 180ms ease;
+}
+.button:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+.button:active:not(:disabled) {
+  transform: translateY(0);
+}
+.path-card:hover {
+  border-color: #b7cadf;
+  box-shadow: 0 10px 26px rgba(0,39,93,.08);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button,
+  .path-card,
+  .programme-panel,
+  .catalogue-edition-card {
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
 

@@ -523,16 +523,9 @@ export function AuthForm({
 
         {!forgot && (
           <div className="auth-field">
-            <div className="auth-label-row">
-              <label htmlFor="auth-password">
-                {resetting ? "New password" : "Password"} <span className="req-star" aria-hidden="true">*</span>
-              </label>
-              {mode === "sign-in" && (
-                <Link href={`/auth/forgot-password${nextQuery}`} className="auth-forgot-link">
-                  Forgot password?
-                </Link>
-              )}
-            </div>
+            <label htmlFor="auth-password">
+              {resetting ? "New password" : "Password"} <span className="req-star" aria-hidden="true">*</span>
+            </label>
             <div className="auth-input-wrap">
               <input
                 id="auth-password"
@@ -558,6 +551,13 @@ export function AuthForm({
               </button>
             </div>
             {passwordError && <span id="auth-password-err" className="field-inline-error" role="alert">{passwordError}</span>}
+            {mode === "sign-in" && (
+              <div className="auth-forgot-row">
+                <Link href={`/auth/forgot-password${nextQuery}`} className="auth-forgot-link">
+                  Forgot password?
+                </Link>
+              </div>
+            )}
 
             {enforcePolicy && (
               <div className="pw-meter" aria-live="polite">

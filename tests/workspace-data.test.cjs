@@ -2473,6 +2473,23 @@ test("Phase 2 / A15: Duplicate/overlap hard block enforced across screening, cha
   assert.ok(scopusSrc.includes("does not guarantee indexing or acceptance"), "Scopus panel must include explicit non-guarantee notice");
 });
 
+test("Approved Auth Redesign (8096087010): real Pexels 8069404 photo + credit, Forgot below password, Create account without arrow, compact mobile photo, and reduced-motion micro-interactions", () => {
+  const authLayoutSrc = fs.readFileSync(path.join(process.cwd(), "app/auth/layout.tsx"), "utf8");
+  const authFormSrc = fs.readFileSync(path.join(process.cwd(), "app/auth/AuthForm.tsx"), "utf8");
+  const authCssSrc = fs.readFileSync(path.join(process.cwd(), "app/auth/auth.css"), "utf8");
+  const chromeSrc = fs.readFileSync(path.join(process.cwd(), "app/chrome.tsx"), "utf8");
+  const creditsSrc = fs.readFileSync(path.join(process.cwd(), "docs/IMAGE-CREDITS.md"), "utf8");
+
+  assert.ok(fs.existsSync(path.join(process.cwd(), "public/auth-researchers.webp")), "Optimised WebP auth photo must exist");
+  assert.ok(fs.existsSync(path.join(process.cwd(), "public/auth-researchers.jpg")), "Optimised JPEG auth photo must exist");
+  assert.ok(creditsSrc.includes("8069404") && creditsSrc.includes("Pexels License"), "Image credits must record Pexels 8069404 licence and credit");
+
+  assert.ok(authLayoutSrc.includes("/auth-researchers.webp") && authLayoutSrc.includes("auth-mobile-photo-strip"), "Auth layout must render real photo on desktop and compact strip on mobile");
+  assert.ok(authFormSrc.indexOf('id="auth-password"') < authFormSrc.indexOf("auth-forgot-row"), "Forgot password link must appear below the password input");
+  assert.equal(chromeSrc.includes('Create account <span aria-hidden="true">→</span>'), false, "Header Create account button must have no arrow");
+  assert.ok(authCssSrc.includes("height:108px") && authCssSrc.includes("@media(prefers-reduced-motion:reduce)"), "Auth CSS must keep compact mobile photo and strict prefers-reduced-motion fallback");
+});
+
 
 
 

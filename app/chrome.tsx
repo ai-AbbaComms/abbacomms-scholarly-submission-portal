@@ -121,7 +121,7 @@ export function Header({ initialUserEmail }: { initialUserEmail?: string | null 
             <>
               <Link href="/auth/sign-in" onClick={() => setExpanded(false)}>Sign in</Link>
               <Link href="/auth/sign-up" className="workspace-entry" onClick={() => setExpanded(false)}>
-                Create account <span aria-hidden="true">→</span>
+                Create account
               </Link>
             </>
           )}
