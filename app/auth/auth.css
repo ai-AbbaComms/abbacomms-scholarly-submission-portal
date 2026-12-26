@@ -819,7 +819,8 @@
 
   .auth-stage-footer {
     width: calc(100% - 24px);
-    padding-bottom: 56px;
+    padding: 0 64px 28px 4px;
+    justify-content: flex-start;
   }
 }
 
