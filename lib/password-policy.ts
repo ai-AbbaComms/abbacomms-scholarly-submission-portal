@@ -26,7 +26,12 @@ export function evaluatePassword(password: string): PasswordCheck {
   return { minLength, hasUpper, hasLower, hasNumber, hasSymbol, passed, score: finalScore, label };
 }
 
-export function friendlyAuthError(raw: string): { message: string; unconfirmedEmail?: boolean } {
+export function friendlyAuthError(raw: string): {
+  message: string;
+  unconfirmedEmail?: boolean;
+  rateLimited?: boolean;
+  retryAfterSeconds?: number;
+} {
   const lower = raw.toLowerCase();
   if (lower.includes("email not confirmed")) {
     return {
@@ -44,9 +49,18 @@ export function friendlyAuthError(raw: string): { message: string; unconfirmedEm
       message: "An account with this email address already exists. Sign in instead or reset your password.",
     };
   }
-  if (lower.includes("rate limit") || lower.includes("too many requests")) {
+  const secMatch = lower.match(/(?:after|in|wait)\s+(\d{1,3})\s+second/);
+  if (
+    lower.includes("rate limit") ||
+    lower.includes("too many requests") ||
+    lower.includes("only request this after") ||
+    lower.includes("over_email_send_rate_limit")
+  ) {
+    const secs = secMatch ? Math.max(5, Math.min(300, Number(secMatch[1]))) : 60;
     return {
-      message: "Too many attempts. Please wait a minute before trying again.",
+      message: `A link was already sent recently. Check your inbox (and spam/junk folder) or wait ${secs} seconds before requesting another.`,
+      rateLimited: true,
+      retryAfterSeconds: secs,
     };
   }
   if (lower.includes("same password") || lower.includes("different from the old password")) {

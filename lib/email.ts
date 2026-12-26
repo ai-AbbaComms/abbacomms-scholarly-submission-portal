@@ -1,4 +1,5 @@
 import type { ProgrammeCode } from "./portal-types";
+import { resolvePortalSiteUrl } from "./auth-email-templates";
 
 type EmailPayload = {
   to: string;
@@ -37,7 +38,7 @@ function escapeHtml(value: string): string {
 export async function dispatchPortalEmail(payload: EmailPayload): Promise<{ sent: boolean; skipped?: boolean; error?: string }> {
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.EMAIL_FROM || "AbbaComms Scholarly Portal (ASP) <noreply@abbacomms.com>";
-  const origin = (process.env.NEXT_PUBLIC_SITE_URL || "https://scholarly.abbacomms.com").replace(/\/+$/, "");
+  const origin = resolvePortalSiteUrl(process.env.NEXT_PUBLIC_SITE_URL);
 
   if (!apiKey) {
     return { sent: false, skipped: true };
@@ -70,26 +71,24 @@ export async function dispatchPortalEmail(payload: EmailPayload): Promise<{ sent
 <html lang="en">
 <head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width,initial-scale=1.0" /></head>
 <body style="margin:0;padding:0;background-color:#f4f7fa;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#142a45;">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#f4f7fa;padding:28px 14px;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#f4f7fa" style="background-color:#f4f7fa;padding:28px 14px;">
     <tr>
       <td align="center">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:600px;background-color:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #dce5ed;">
-          <tr><td style="height:4px;background-color:#c89b3c;font-size:0;line-height:0;">&nbsp;</td></tr>
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#ffffff" style="max-width:600px;background-color:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #dce5ed;">
+          <tr><td bgcolor="#c89b3c" style="height:4px;background-color:#c89b3c;font-size:0;line-height:0;">&nbsp;</td></tr>
           <tr>
-            <td style="background-color:#00275d;background-image:linear-gradient(135deg,#001b40,#00275d);padding:22px 26px;border-bottom:3px solid #c89b3c;">
-              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+            <td bgcolor="#00275d" style="background-color:#00275d;background-image:linear-gradient(135deg,#001b40,#00275d);padding:22px 24px 20px;border-bottom:3px solid #c89b3c;">
+              <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 12px;">
                 <tr>
-                  <td valign="middle" style="width:112px;padding-right:14px;">
-                    <a href="${escapeHtml(origin)}" target="_blank" style="display:inline-block;background-color:#ffffff;padding:5px 9px;border-radius:8px;text-decoration:none;">
-                      <img src="${escapeHtml(origin)}/abbacomms.jpeg" alt="AbbaComms" width="90" height="30" style="display:block;width:90px;height:30px;object-fit:contain;border:0;" />
+                  <td bgcolor="#ffffff" style="background-color:#ffffff;border:1px solid #dce5ed;border-radius:8px;padding:6px 10px;">
+                    <a href="${escapeHtml(origin)}" target="_blank" style="display:block;text-decoration:none;border:0;">
+                      <img src="${escapeHtml(origin)}/abbacomms.jpeg" alt="AbbaComms" width="120" height="40" border="0" style="display:block;width:120px;height:40px;max-width:120px;background-color:#ffffff;border:0;outline:none;text-decoration:none;" />
                     </a>
-                  </td>
-                  <td valign="middle">
-                    <div style="font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:#e5c26b;font-weight:800;">AbbaComms Scholarly Portal (ASP)</div>
-                    <div style="font-size:19px;font-weight:700;color:#ffffff;margin-top:4px;">${payload.programme === "AICIC" ? "AICIC 2027 Conference" : "AJIC Journal"}</div>
                   </td>
                 </tr>
               </table>
+              <div style="font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:#e5c26b;font-weight:800;">AbbaComms Scholarly Portal (ASP)</div>
+              <div style="font-size:19px;font-weight:700;color:#ffffff;margin-top:4px;">${payload.programme === "AICIC" ? "AICIC 2027 Conference" : "AJIC Journal"}</div>
             </td>
           </tr>
           <tr>

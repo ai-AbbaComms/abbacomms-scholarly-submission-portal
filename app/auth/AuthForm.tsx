@@ -62,6 +62,7 @@ export function AuthForm({
   );
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [resending, setResending] = useState(false);
   const [sentState, setSentState] = useState<"signup" | "reset" | null>(null);
   const [canResend, setCanResend] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
@@ -72,6 +73,24 @@ export function AuthForm({
   const forgot = mode === "forgot-password";
   const resetting = mode === "reset-password";
   const enforcePolicy = signingUp || resetting;
+  const cooldownStorageKey =
+    forgot || sentState === "reset"
+      ? "asp-auth-cooldown-reset"
+      : signingUp || sentState === "signup"
+        ? "asp-auth-cooldown-signup"
+        : null;
+
+  function startCooldown(seconds = 60, explicitKey?: string | null) {
+    const secs = Math.max(1, Math.round(seconds));
+    setResendCooldown(secs);
+    const key = explicitKey !== undefined ? explicitKey : cooldownStorageKey;
+    if (!key) return;
+    try {
+      sessionStorage.setItem(key, String(Date.now() + secs * 1000));
+    } catch {
+      // Ignore storage restrictions
+    }
+  }
 
   const pathwayContext = useMemo(() => describeAuthPathway(nextPath), [nextPath]);
   const hasCustomNext = nextPath !== "/workspace/author";
@@ -112,11 +131,37 @@ export function AuthForm({
       ? "Please confirm that you have read and agree to the Privacy Policy and Publication Ethics."
       : "";
 
+  // Restore any active 60s cooldown if a hurried user refreshes or clicks Back right after requesting a link
   useEffect(() => {
-    if (resendCooldown <= 0) return;
-    const timer = setTimeout(() => setResendCooldown((c) => c - 1), 1000);
+    if (!cooldownStorageKey) return;
+    try {
+      const rawUntil = sessionStorage.getItem(cooldownStorageKey);
+      if (!rawUntil) return;
+      const remaining = Math.ceil((Number(rawUntil) - Date.now()) / 1000);
+      if (remaining > 0 && remaining <= 300) {
+        setResendCooldown(remaining);
+      } else {
+        sessionStorage.removeItem(cooldownStorageKey);
+      }
+    } catch {
+      // Ignore storage restrictions
+    }
+  }, [cooldownStorageKey]);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) {
+      if (cooldownStorageKey) {
+        try {
+          sessionStorage.removeItem(cooldownStorageKey);
+        } catch {
+          // Ignore storage restrictions
+        }
+      }
+      return;
+    }
+    const timer = setTimeout(() => setResendCooldown((c) => Math.max(0, c - 1)), 1000);
     return () => clearTimeout(timer);
-  }, [resendCooldown]);
+  }, [resendCooldown, cooldownStorageKey]);
 
   useEffect(() => {
     if (!resetting) return;
@@ -137,8 +182,9 @@ export function AuthForm({
   }, [resetting]);
 
   async function handleResend() {
-    if (!email.trim() || resendCooldown > 0) return;
+    if (!email.trim() || resending || resendCooldown > 0) return;
     setError("");
+    setResending(true);
     try {
       const supabase = createClient();
       if (sentState === "reset") {
@@ -146,7 +192,8 @@ export function AuthForm({
           redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent("/auth/reset-password")}`,
         });
         if (resetErr) throw resetErr;
-        setMessage(`A new password reset link has been sent to ${email.trim()}. Check spam/junk if it does not arrive within 2 minutes.`);
+        setMessage(`A fresh password reset link has been sent to ${email.trim()}. Check spam/junk if it does not arrive within 2 minutes.`);
+        startCooldown(60, "asp-auth-cooldown-reset");
       } else {
         const { error: resendErr } = await supabase.auth.resend({
           type: "signup",
@@ -157,11 +204,16 @@ export function AuthForm({
         });
         if (resendErr) throw resendErr;
         setMessage(`A fresh confirmation email has been sent to ${email.trim()}.`);
+        startCooldown(60, "asp-auth-cooldown-signup");
       }
-      setResendCooldown(60);
     } catch (caught) {
       const mapped = friendlyAuthError(caught instanceof Error ? caught.message : "");
       setError(mapped.message);
+      if (mapped.rateLimited) {
+        startCooldown(mapped.retryAfterSeconds || 60);
+      }
+    } finally {
+      setResending(false);
     }
   }
 
@@ -241,15 +293,19 @@ export function AuthForm({
           router.refresh();
         } else {
           setSentState("signup");
-          setResendCooldown(60);
+          startCooldown(60, "asp-auth-cooldown-signup");
         }
       } else if (forgot) {
+        if (resendCooldown > 0) {
+          setError(`A reset link was already sent. Please check your inbox (and spam/junk folder) or wait ${resendCooldown} seconds before requesting another.`);
+          return;
+        }
         const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
           redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent("/auth/reset-password")}`,
         });
         if (resetError) throw resetError;
         setSentState("reset");
-        setResendCooldown(60);
+        startCooldown(60, "asp-auth-cooldown-reset");
       } else if (resetting) {
         const { error: updateError } = await supabase.auth.updateUser({ password });
         if (updateError) throw updateError;
@@ -269,6 +325,9 @@ export function AuthForm({
       const mapped = friendlyAuthError(caught instanceof Error ? caught.message : "");
       setError(mapped.message);
       if (mapped.unconfirmedEmail) setCanResend(true);
+      if (mapped.rateLimited) {
+        startCooldown(mapped.retryAfterSeconds || 60);
+      }
     } finally {
       setBusy(false);
     }
@@ -292,7 +351,8 @@ export function AuthForm({
             </>
           ) : (
             <>
-              If an account exists for <strong>{email.trim()}</strong>, we have sent a single-use password reset link.
+              If an account exists for <strong>{email.trim()}</strong>, we have sent a single-use password reset link from{" "}
+              <strong>AbbaComms Scholarly Portal (ASP)</strong>.
             </>
           )}
         </p>
@@ -301,6 +361,11 @@ export function AuthForm({
           <p>
             <strong>Helpful guidance:</strong> Check your <strong>spam or junk folder</strong> if the message does not arrive within 2 minutes. Confirmation and recovery links <strong>expire after 1 hour</strong> and can be used once.
           </p>
+          {resendCooldown > 0 && (
+            <p aria-live="polite" style={{ marginTop: 8 }}>
+              To keep delivery fast and avoid duplicate links, you can request another email in <strong>{resendCooldown}s</strong>.
+            </p>
+          )}
         </div>
 
         {error && <p className="auth-alert error" role="alert">{error}</p>}
@@ -313,10 +378,14 @@ export function AuthForm({
           <button
             type="button"
             className="auth-secondary-btn"
-            disabled={resendCooldown > 0}
+            disabled={resending || resendCooldown > 0}
             onClick={handleResend}
           >
-            {resendCooldown > 0 ? `Resend email in ${resendCooldown}s` : "Resend email"}
+            {resending
+              ? "Sending…"
+              : resendCooldown > 0
+                ? `Resend email in ${resendCooldown}s`
+                : "Resend email"}
           </button>
         </div>
       </section>
@@ -591,6 +660,12 @@ export function AuthForm({
           </div>
         )}
 
+        {forgot && resendCooldown > 0 && !error && (
+          <p className="auth-alert success" role="status" aria-live="polite">
+            A password reset link was recently sent. Please check your inbox (and spam/junk folder), or wait <strong>{resendCooldown}s</strong> before requesting another.
+          </p>
+        )}
+
         {error && <p className="auth-alert error" role="alert">{error}</p>}
         {message && <p className="auth-alert success" role="status">{message}</p>}
 
@@ -600,10 +675,10 @@ export function AuthForm({
             <button
               type="button"
               className="auth-resend-btn"
-              disabled={resendCooldown > 0}
+              disabled={resending || resendCooldown > 0}
               onClick={handleResend}
             >
-              {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : "Resend email"}
+              {resending ? "Sending…" : resendCooldown > 0 ? `Resend in ${resendCooldown}s` : "Resend email"}
             </button>
           </div>
         )}
@@ -611,14 +686,16 @@ export function AuthForm({
         <button
           className="auth-submit"
           type="submit"
-          disabled={busy || (resetting && !recoveryReady)}
+          disabled={busy || (resetting && !recoveryReady) || (forgot && resendCooldown > 0)}
         >
           {busy
             ? "Please wait…"
             : signingUp
               ? "Create account"
               : forgot
-                ? "Send password reset link"
+                ? resendCooldown > 0
+                  ? `Wait ${resendCooldown}s to send another link`
+                  : "Send password reset link"
                 : resetting
                   ? "Update password"
                   : "Sign in"}

@@ -1,9 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import {
   ASP_FROM_HEADER,
-  ASP_SITE_URL,
   mapSupabaseActionToKind,
   renderAuthEmail,
+  resolvePortalSiteUrl,
 } from "../../../../lib/auth-email-templates";
 import { buildPortalCallbackUrl, verifyStandardWebhookSignature } from "../../../../lib/auth-email-hook";
 
@@ -81,7 +81,8 @@ export async function POST(request: NextRequest) {
   const user = payload.user || {};
   const data = payload.email_data || {};
   const actionType = data.email_action_type || "";
-  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || data.site_url || ASP_SITE_URL).replace(/\/+$/, "");
+  // Always resolve against scholarly.abbacomms.com (never Supabase's email_data.site_url which can be *.supabase.co/auth/v1)
+  const siteUrl = resolvePortalSiteUrl(process.env.NEXT_PUBLIC_SITE_URL);
   const from = process.env.EMAIL_FROM || ASP_FROM_HEADER;
 
   try {

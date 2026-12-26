@@ -2010,20 +2010,71 @@ test("Branded auth emails: all 5 HTML + plain-text templates, ASP navy/green/gol
     "Expired webhook timestamp (>300s) must be rejected",
   );
 
-  // Callback URL builder blocks open redirects and sets safe defaults
-  const recoveryUrl = hookMod.buildPortalCallbackUrl("https://scholarly.abbacomms.com", "tok_abc", "recovery", "https://evil.example/steal?next=//evil.com");
+  // Callback URL builder rejects supabase.co/auth/v1 and blocks open redirects
+  assert.equal(tplMod.resolvePortalSiteUrl("https://abcdef.supabase.co/auth/v1"), "https://scholarly.abbacomms.com");
+  assert.equal(tplMod.resolvePortalSiteUrl("https://abcdef.supabase.co"), "https://scholarly.abbacomms.com");
+  assert.equal(tplMod.resolvePortalSiteUrl("https://evil.example"), "https://scholarly.abbacomms.com");
+  assert.equal(tplMod.resolvePortalSiteUrl("https://scholarly.abbacomms.com/auth/v1"), "https://scholarly.abbacomms.com");
+  assert.equal(tplMod.resolvePortalSiteUrl("https://scholarly.abbacomms.com"), "https://scholarly.abbacomms.com");
+
+  const recoveryUrl = hookMod.buildPortalCallbackUrl(
+    "https://abcdef.supabase.co/auth/v1",
+    "tok_abc",
+    "recovery",
+    "https://evil.example/steal?next=//evil.com",
+  );
   assert.ok(recoveryUrl.startsWith("https://scholarly.abbacomms.com/auth/callback?"));
+  assert.equal(recoveryUrl.includes("supabase.co"), false, "Callback URL must never contain supabase.co");
   assert.ok(recoveryUrl.includes("type=recovery"));
   assert.ok(recoveryUrl.includes("next=%2Fauth%2Freset-password"));
 
-  // /auth/callback supports both token_hash (verifyOtp) and code (exchangeCodeForSession)
+  // renderAuthEmail sanitizes poisoned supabase.co/auth/v1 siteUrl for logo & footer links
+  const poisonedRender = tplMod.renderAuthEmail("reset-password", {
+    actionUrl: recoveryUrl,
+    siteUrl: "https://abcdef.supabase.co/auth/v1",
+  });
+  assert.equal(/supabase\.co/i.test(poisonedRender.html), false, "Rendered HTML must never leak supabase.co");
+  assert.equal(/supabase\.co/i.test(poisonedRender.text), false, "Rendered plain text must never leak supabase.co");
+  assert.ok(poisonedRender.html.includes('bgcolor="#ffffff"'), "Logo badge must declare bgcolor=#ffffff for Gmail dark mode");
+  assert.ok(poisonedRender.html.includes('width="120" height="40"'), "Logo image must declare exact 3:1 dimensions (120x40)");
+  assert.ok(poisonedRender.html.includes("https://scholarly.abbacomms.com/policies"), "Policies link must point to scholarly.abbacomms.com");
+  assert.ok(poisonedRender.html.includes("https://scholarly.abbacomms.com/privacy"), "Privacy link must point to scholarly.abbacomms.com");
+  assert.ok(poisonedRender.html.includes("https://scholarly.abbacomms.com/catalogue"), "Catalogue link must point to scholarly.abbacomms.com");
+
+  // Static dashboard templates hardcode scholarly.abbacomms.com (never {{ .SiteURL }})
+  for (const kind of kinds) {
+    const htmlFile = fs.readFileSync(path.join(process.cwd(), `supabase/email-templates/${kind}.html`), "utf8");
+    assert.equal(htmlFile.includes("{{ .SiteURL }}"), false, `${kind}.html must hardcode https://scholarly.abbacomms.com instead of {{ .SiteURL }}`);
+    assert.ok(htmlFile.includes("https://scholarly.abbacomms.com/auth/callback?token_hash={{ .TokenHash }}"), `${kind}.html must target scholarly.abbacomms.com/auth/callback`);
+  }
+
+  // Send-email hook route never falls back to untrusted data.site_url
+  const sendHookSrc = fs.readFileSync(path.join(process.cwd(), "app/api/auth/send-email/route.ts"), "utf8");
+  assert.ok(sendHookSrc.includes("resolvePortalSiteUrl(process.env.NEXT_PUBLIC_SITE_URL)"), "send-email hook must resolve portal site URL safely");
+  assert.equal(sendHookSrc.includes("data.site_url ||"), false, "send-email hook must never use data.site_url as portal base");
+
+  // /auth/callback supports both token_hash (verifyOtp) and code (exchangeCodeForSession) and binds cookies to redirect response
   const callbackSrc = fs.readFileSync(path.join(process.cwd(), "app/auth/callback/route.ts"), "utf8");
   assert.ok(callbackSrc.includes("verifyOtp(") && callbackSrc.includes("exchangeCodeForSession("), "/auth/callback must support both token_hash and PKCE code");
+  assert.ok(callbackSrc.includes("redirectSuccess.cookies.set("), "/auth/callback must attach session cookies directly onto redirect response");
 
-  // lib/email.ts uses updated ASP sender header and operator branding
+  // lib/email.ts uses resolvePortalSiteUrl, ASP sender header, and official operator branding
   const emailLibSrc = fs.readFileSync(path.join(process.cwd(), "lib/email.ts"), "utf8");
+  assert.ok(emailLibSrc.includes("resolvePortalSiteUrl("), "lib/email.ts must sanitize origin via resolvePortalSiteUrl");
   assert.ok(emailLibSrc.includes("AbbaComms Scholarly Portal (ASP) <noreply@abbacomms.com>"), "lib/email.ts must use ASP sender name");
   assert.ok(emailLibSrc.includes("Abba Communications &amp; Innovation Limited"), "lib/email.ts must credit official operator");
+
+  // Reset rate-limit UX: exact retry seconds parsed & 60s persistent cooldown disables repeat clicks
+  const pwPolicyMod = loadTsModule("lib/password-policy.ts");
+  const rateErr = pwPolicyMod.friendlyAuthError("For security purposes, you can only request this after 47 seconds.");
+  assert.equal(rateErr.rateLimited, true, "friendlyAuthError must flag Supabase security cooldown as rateLimited");
+  assert.equal(rateErr.retryAfterSeconds, 47, "friendlyAuthError must parse exact remaining seconds");
+  assert.ok(rateErr.message.includes("47 seconds"), "friendlyAuthError message must clearly show retry seconds");
+
+  const authFormSrc = fs.readFileSync(path.join(process.cwd(), "app/auth/AuthForm.tsx"), "utf8");
+  assert.ok(authFormSrc.includes("asp-auth-cooldown-reset"), "AuthForm must persist 60s reset cooldown across reloads");
+  assert.ok(authFormSrc.includes("(forgot && resendCooldown > 0)"), "AuthForm must disable forgot-password submit button during cooldown");
+  assert.ok(authFormSrc.includes("disabled={resending || resendCooldown > 0}"), "AuthForm must prevent duplicate in-flight resend clicks");
 
   // Owner setup guide exists and contains zero secrets
   const setupSrc = fs.readFileSync(path.join(process.cwd(), "supabase/email-templates/SETUP.md"), "utf8");

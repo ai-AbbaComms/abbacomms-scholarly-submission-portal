@@ -7,7 +7,7 @@ SIGN IN TO YOUR WORKSPACE
 Use the secure one-time link below to sign in to your AbbaComms Scholarly Portal (ASP) account.
 
 Sign In to ASP:
-{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=magiclink&next=%2Faccount
+https://scholarly.abbacomms.com/auth/callback?token_hash={{ .TokenHash }}&type=magiclink&next=%2Faccount
 
 Link expiry: For your security, this sign-in link expires in 1 hour and can only be used once.
 

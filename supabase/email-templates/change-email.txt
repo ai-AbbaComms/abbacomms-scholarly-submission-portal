@@ -7,7 +7,7 @@ CONFIRM YOUR NEW EMAIL ADDRESS
 We received a request to update the email address on your AbbaComms Scholarly Portal (ASP) account to {{ .NewEmail }}. Use the link below to confirm this change.
 
 Confirm Email Change:
-{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=email_change&next=%2Faccount
+https://scholarly.abbacomms.com/auth/callback?token_hash={{ .TokenHash }}&type=email_change&next=%2Faccount
 
 Link expiry: For your security, this confirmation link expires in 1 hour and can only be used once.
 

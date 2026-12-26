@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { ASP_SITE_URL, type AuthEmailKind } from "./auth-email-templates";
+import { ASP_SITE_URL, resolvePortalSiteUrl, type AuthEmailKind } from "./auth-email-templates";
 
 /**
  * Verifies Standard Webhooks HMAC-SHA256 signatures sent by Supabase Auth Send Email Hook.
@@ -40,12 +40,12 @@ export function verifyStandardWebhookSignature(
 }
 
 export function buildPortalCallbackUrl(
-  siteUrl: string,
+  siteUrl: string | null | undefined,
   tokenHash: string,
   actionType: string,
   redirectTo?: string,
 ): string {
-  const base = (siteUrl || ASP_SITE_URL).replace(/\/+$/, "");
+  const base = resolvePortalSiteUrl(siteUrl);
   const callback = new URL("/auth/callback", base);
   callback.searchParams.set("token_hash", tokenHash);
   callback.searchParams.set("type", actionType);
@@ -85,19 +85,19 @@ export const SUPABASE_DASHBOARD_TEMPLATE_MAP: Record<
   { actionUrl: string; newEmail?: string }
 > = {
   "confirm-signup": {
-    actionUrl: "{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=signup&next=%2Fworkspace%2Fauthor",
+    actionUrl: `${ASP_SITE_URL}/auth/callback?token_hash={{ .TokenHash }}&type=signup&next=%2Fworkspace%2Fauthor`,
   },
   "reset-password": {
-    actionUrl: "{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=recovery&next=%2Fauth%2Freset-password",
+    actionUrl: `${ASP_SITE_URL}/auth/callback?token_hash={{ .TokenHash }}&type=recovery&next=%2Fauth%2Freset-password`,
   },
   "magic-link": {
-    actionUrl: "{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=magiclink&next=%2Faccount",
+    actionUrl: `${ASP_SITE_URL}/auth/callback?token_hash={{ .TokenHash }}&type=magiclink&next=%2Faccount`,
   },
   "invite-user": {
-    actionUrl: "{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=invite&next=%2Fauth%2Freset-password",
+    actionUrl: `${ASP_SITE_URL}/auth/callback?token_hash={{ .TokenHash }}&type=invite&next=%2Fauth%2Freset-password`,
   },
   "change-email": {
-    actionUrl: "{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=email_change&next=%2Faccount",
+    actionUrl: `${ASP_SITE_URL}/auth/callback?token_hash={{ .TokenHash }}&type=email_change&next=%2Faccount`,
     newEmail: "{{ .NewEmail }}",
   },
 };

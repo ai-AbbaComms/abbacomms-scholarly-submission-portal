@@ -28,6 +28,36 @@ export const ASP_SITE_URL = "https://scholarly.abbacomms.com";
 export const ASP_LOGO_URL = `${ASP_SITE_URL}/abbacomms.jpeg`;
 export const ASP_OPERATOR_NAME = "Abba Communications & Innovation Limited";
 
+/**
+ * Strictly resolves the public portal base origin for emails.
+ * Never allows Supabase auth hosts (*.supabase.co / *.supabase.in / /auth/v1)
+ * or non-abbacomms origins to leak into email links or logo URLs.
+ */
+export function resolvePortalSiteUrl(candidate?: string | null): string {
+  const raw = (candidate || "").trim();
+  if (!raw) return ASP_SITE_URL;
+  try {
+    const parsed = new URL(raw);
+    const host = parsed.hostname.toLowerCase();
+    const path = parsed.pathname.toLowerCase();
+    if (
+      parsed.protocol !== "https:" ||
+      host.includes("supabase.co") ||
+      host.includes("supabase.in") ||
+      host.includes("supabase.net") ||
+      path.includes("/auth/v1")
+    ) {
+      return ASP_SITE_URL;
+    }
+    if (host === "scholarly.abbacomms.com" || host === "abbacomms.com" || host.endsWith(".abbacomms.com")) {
+      return parsed.origin;
+    }
+    return ASP_SITE_URL;
+  } catch {
+    return ASP_SITE_URL;
+  }
+}
+
 interface AuthEmailSpec {
   subject: string;
   preheader: string;
@@ -140,7 +170,7 @@ const AUTH_EMAIL_SPECS: Record<AuthEmailKind, AuthEmailSpec> = {
 export function renderAuthEmail(kind: AuthEmailKind, vars: AuthEmailVars): RenderedAuthEmail {
   const spec = AUTH_EMAIL_SPECS[kind];
   const raw = Boolean(vars.rawTemplateTokens);
-  const siteUrl = (vars.siteUrl || ASP_SITE_URL).replace(/\/+$/, "");
+  const siteUrl = resolvePortalSiteUrl(vars.siteUrl);
   const logoUrl = `${siteUrl}/abbacomms.jpeg`;
   const actionUrlHtml = safeValue(vars.actionUrl, raw);
   const emailHtml = safeValue(vars.email, raw);
@@ -158,38 +188,36 @@ export function renderAuthEmail(kind: AuthEmailKind, vars: AuthEmailVars): Rende
 </head>
 <body style="margin:0;padding:0;background-color:#f4f7fa;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#142a45;-webkit-font-smoothing:antialiased;">
   <div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">${escapeHtml(spec.preheader)}</div>
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#f4f7fa;padding:32px 14px;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#f4f7fa" style="background-color:#f4f7fa;padding:32px 14px;">
     <tr>
       <td align="center">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:600px;background-color:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #dce5ed;">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#ffffff" style="max-width:600px;background-color:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #dce5ed;">
           <!-- Gold top bar -->
           <tr>
-            <td style="height:4px;background-color:#c89b3c;font-size:0;line-height:0;">&nbsp;</td>
+            <td bgcolor="#c89b3c" style="height:4px;background-color:#c89b3c;font-size:0;line-height:0;">&nbsp;</td>
           </tr>
 
-          <!-- Navy Brand Header with Logo -->
+          <!-- Navy Brand Header with High-Contrast White Logo Badge (Gmail mobile dark-mode safe) -->
           <tr>
-            <td style="background-color:#00275d;background-image:linear-gradient(135deg,#001b40,#00275d);padding:24px 28px;border-bottom:3px solid #c89b3c;">
-              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+            <td bgcolor="#00275d" style="background-color:#00275d;background-image:linear-gradient(135deg,#001b40,#00275d);padding:24px 24px 22px;border-bottom:3px solid #c89b3c;">
+              <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 14px;">
                 <tr>
-                  <td valign="middle" style="width:116px;padding-right:16px;">
-                    <a href="${escapeHtml(siteUrl)}" target="_blank" style="display:inline-block;background-color:#ffffff;padding:6px 10px;border-radius:8px;text-decoration:none;">
-                      <img src="${escapeHtml(logoUrl)}" alt="AbbaComms" width="96" height="32" style="display:block;width:96px;height:32px;object-fit:contain;border:0;" />
+                  <td bgcolor="#ffffff" style="background-color:#ffffff;border:1px solid #dce5ed;border-radius:8px;padding:6px 10px;">
+                    <a href="${escapeHtml(siteUrl)}" target="_blank" style="display:block;text-decoration:none;border:0;">
+                      <img src="${escapeHtml(logoUrl)}" alt="AbbaComms" width="120" height="40" border="0" style="display:block;width:120px;height:40px;max-width:120px;background-color:#ffffff;border:0;outline:none;text-decoration:none;" />
                     </a>
-                  </td>
-                  <td valign="middle">
-                    <div style="font-size:11px;font-weight:800;letter-spacing:1.4px;text-transform:uppercase;color:#e5c26b;margin:0 0 4px;">
-                      ${escapeHtml(spec.eyebrow)}
-                    </div>
-                    <div style="font-size:19px;font-weight:700;color:#ffffff;line-height:1.25;margin:0;">
-                      AbbaComms Scholarly Portal (ASP)
-                    </div>
-                    <div style="font-size:12px;color:#cbd8e8;margin:3px 0 0;">
-                      Connecting Research. Advancing Knowledge.
-                    </div>
                   </td>
                 </tr>
               </table>
+              <div style="font-size:11px;font-weight:800;letter-spacing:1.4px;text-transform:uppercase;color:#e5c26b;margin:0 0 4px;">
+                ${escapeHtml(spec.eyebrow)}
+              </div>
+              <div style="font-size:20px;font-weight:700;color:#ffffff;line-height:1.25;margin:0;">
+                AbbaComms Scholarly Portal (ASP)
+              </div>
+              <div style="font-size:12.5px;color:#cbd8e8;margin:4px 0 0;">
+                Connecting Research. Advancing Knowledge.
+              </div>
             </td>
           </tr>
 

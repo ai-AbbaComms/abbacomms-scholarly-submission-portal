@@ -7,7 +7,7 @@ CONFIRM YOUR EMAIL ADDRESS
 Thank you for registering on the AbbaComms Scholarly Portal (ASP) for the AICIC 2027 Conference and the AbbaComms Journal of Innovation & Communication (AJIC). Use the link below to confirm your email address and activate your workspace.
 
 Confirm Email Address:
-{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=signup&next=%2Fworkspace%2Fauthor
+https://scholarly.abbacomms.com/auth/callback?token_hash={{ .TokenHash }}&type=signup&next=%2Fworkspace%2Fauthor
 
 Link expiry: For your security, this verification link expires in 1 hour and can only be used once.
 
