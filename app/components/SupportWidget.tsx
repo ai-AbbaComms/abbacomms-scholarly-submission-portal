@@ -314,21 +314,12 @@ export function SupportWidget() {
                 <strong>AbbaComms Support Desk</strong>
                 <small>
                   {tab === "chat"
-                    ? "Automated Assistant · Human Desk via Ticket"
-                    : "Human Editorial & Technical Desk · Replies within 2 working days (WAT)"}
+                    ? "Automated Assistant · Human Desk Mon–Fri, 09:00–17:00 WAT"
+                    : "Human Editorial & Technical Desk · Mon–Fri, 09:00–17:00 WAT (replies within 2 working days)"}
                 </small>
               </div>
             </div>
             <div className="support-header-actions">
-              <button
-                type="button"
-                className="support-close"
-                aria-label="Minimise support desk"
-                title="Minimise"
-                onClick={closeDrawer}
-              >
-                −
-              </button>
               <button
                 ref={closeBtnRef}
                 type="button"
@@ -450,7 +441,7 @@ export function SupportWidget() {
               ) : (
                 <form className="support-ticket-form" onSubmit={handleTicketSubmit} noValidate>
                   <p className="support-human-intro">
-                    Reach our human Editorial &amp; Technical Desk for waiver requests, submission issues, or editorial enquiries. <strong>Typical reply: within 2 working days (WAT).</strong>
+                    Reach our human Editorial &amp; Technical Desk for waiver requests, submission issues, or editorial enquiries. <strong>Desk hours: Mon–Fri, 09:00–17:00 WAT · Typical reply: within 2 working days.</strong>
                   </p>
                   <div className="support-field-row">
                     <label>

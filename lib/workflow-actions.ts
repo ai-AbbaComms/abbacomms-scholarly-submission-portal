@@ -14,6 +14,7 @@ import {
   monthNameFromNumber,
   normalizeAicicCategory,
   normalizeEditionKindAndSpecial,
+  resolveProgrammeIntakeMode,
 } from "./portal-types";
 
 export type ActionResult<T = undefined> = { ok: true; data?: T; message?: string } | { ok: false; error: string };
@@ -130,19 +131,19 @@ export async function createSubmissionAction(input: {
 
   // 1. Intake gating (fail closed: query error or missing row blocks submission)
   // Tolerate missing opens_at column before migration 007 runs so AJIC rolling intake is never blocked by code 42703
-  let progSetting: { opens_at?: string | null; deadline_at?: string | null } | null = null;
+  let progSetting: { opens_at?: string | null; deadline_at?: string | null; review_policy?: ReviewPolicyConfig | null } | null = null;
   const { data: fullSetting, error: settingErr } = await (supabase as any)
     .from("programme_settings")
-    .select("opens_at, deadline_at")
+    .select("opens_at, deadline_at, review_policy")
     .eq("programme_code", input.programme)
     .maybeSingle();
 
   if (settingErr) {
-    // If opens_at column does not exist yet (pre-migration 007), fall back to selecting deadline_at alone
+    // If opens_at column does not exist yet (pre-migration 007), fall back to selecting deadline_at & review_policy
     if (settingErr.code === "42703" || settingErr.message?.includes("opens_at")) {
       const { data: legacySetting, error: legacyErr } = await (supabase as any)
         .from("programme_settings")
-        .select("deadline_at")
+        .select("deadline_at, review_policy")
         .eq("programme_code", input.programme)
         .maybeSingle();
       if (legacyErr || !legacySetting) {
@@ -155,6 +156,7 @@ export async function createSubmissionAction(input: {
       progSetting = {
         opens_at: input.programme === "AICIC" ? "2027-01-16T00:00:00+01:00" : null,
         deadline_at: legacySetting.deadline_at,
+        review_policy: legacySetting.review_policy || null,
       };
     } else {
       return {
@@ -175,6 +177,14 @@ export async function createSubmissionAction(input: {
     return {
       ok: false,
       error: `Unable to verify intake status for ${input.programme}; manuscript intake is currently closed.`,
+    };
+  }
+
+  const intakeMode = resolveProgrammeIntakeMode(input.programme, progSetting.review_policy);
+  if (intakeMode === "closed_draft") {
+    return {
+      ok: false,
+      error: `Formal manuscript submissions for ${input.programme} are currently closed ahead of launch. You may prepare and save your draft in your workspace.`,
     };
   }
 

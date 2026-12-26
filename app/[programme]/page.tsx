@@ -6,8 +6,10 @@ import { createClient } from "../../lib/supabase/server";
 import { DeadlineDisplay } from "../components/DeadlineDisplay";
 import { SupportTriggerButton } from "../components/SupportTriggerButton";
 import {
+  AICIC_OFFICIAL_OPENS_AT_ISO,
   formatEditionPublicationLabel,
-  formatWatDateTime,
+  formatLongWatDateTime,
+  isProgrammeIntakeOpen,
   OFFICIAL_AICIC_TRACKS,
   OFFICIAL_AJIC_SECTIONS,
   type ProgrammeCode,
@@ -144,25 +146,7 @@ export default async function ProgrammePage({ params }: { params: Promise<{ prog
   const categories = rawCategories.length ? rawCategories : [...item.fallbackCategories];
   const policy = info?.review_policy;
   const liveDeadlineAt = info ? info.deadline_at : (item.code === "AICIC" ? "2027-03-31T23:59:00+01:00" : null);
-  const aicicOpenNow = Date.now() >= new Date(AICIC_OPENS_AT_ISO).getTime();
-
-  const formatLongWatDateTime = (iso: string) => {
-    const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return formatWatDateTime(iso);
-    const datePart = new Intl.DateTimeFormat("en-GB", {
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-      timeZone: "Africa/Lagos",
-    }).format(d);
-    const timePart = new Intl.DateTimeFormat("en-GB", {
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-      timeZone: "Africa/Lagos",
-    }).format(d);
-    return `${datePart}, ${timePart} WAT (UTC+1)`;
-  };
+  const intakeOpenNow = isProgrammeIntakeOpen(item.code, info?.review_policy, liveDeadlineAt);
 
   const schedule = AICIC_SCHEDULE.map((m) =>
     m.label === "Submission deadline"
@@ -174,6 +158,11 @@ export default async function ProgrammePage({ params }: { params: Promise<{ prog
     <>
       <Header initialUserEmail={userEmail} />
       <main id="main-content" tabIndex={-1} className="section programme-page">
+        <nav className="page-breadcrumb" aria-label="Breadcrumb">
+          <Link href="/">Home</Link>
+          <span aria-hidden="true">/</span>
+          <span aria-current="page">{item.code === "AICIC" ? "AICIC 2027 Conference" : "AJIC Journal"}</span>
+        </nav>
         <div className="programme-hero-grid">
           <div className="programme-hero-main">
             <div className="programme-logo-row">
@@ -181,7 +170,7 @@ export default async function ProgrammePage({ params }: { params: Promise<{ prog
                 <picture>
                   <source srcSet={item.logoWebp} type="image/webp" />
                   <img
-                    className={`programme-logo img-skeleton${item.code === "AJIC" ? " ajic" : ""}`}
+                    className="programme-logo img-skeleton"
                     src={item.logoSrc}
                     alt={item.logoAlt}
                     width={item.logoWidth}
@@ -194,11 +183,20 @@ export default async function ProgrammePage({ params }: { params: Promise<{ prog
             <h1>{item.title}</h1>
             <p className="lead">{item.description}</p>
 
-            {item.code === "AICIC" && !aicicOpenNow && (
+            {item.code === "AICIC" && !intakeOpenNow && (
               <div className="callout-box intake-notice-amber">
-                <strong>AICIC 2027 Intake Opens 16 January 2027</strong>
+                <strong>AICIC 2027 Submissions Closed — Opens 16 January 2027</strong>
                 <p>
-                  Formal manuscript submission opens on <strong>16 January 2027 (00:00 WAT)</strong> and closes <strong>31 March 2027, 23:59 WAT</strong>. You can prepare and save your draft in your workspace now using <strong>Prepare AICIC 2027 draft</strong>.
+                  Formal manuscript submission for the AbbaComms International Conference on Innovation and Communication (AICIC 2027) opens on <strong>16 January 2027 (00:00 WAT)</strong> and closes <strong>31 March 2027, 23:59 WAT</strong>. Prepare and save your draft now using <strong>Prepare AICIC Draft</strong>.
+                </p>
+              </div>
+            )}
+
+            {item.code === "AJIC" && !intakeOpenNow && (
+              <div className="callout-box intake-notice-amber">
+                <strong>AJIC Call for Papers — Draft Preparation Open Ahead of Portal Launch</strong>
+                <p>
+                  The AbbaComms Journal of Innovation and Communication (AJIC) Call for Papers for the <strong>April Issue &amp; October Issue</strong> is live below. Online submission intake is currently in pre-launch verification — prepare and save your draft now using <strong>Prepare AJIC Draft</strong>.
                 </p>
               </div>
             )}
@@ -206,8 +204,8 @@ export default async function ProgrammePage({ params }: { params: Promise<{ prog
             <div className="programme-cta-bar">
               <Link className="button primary" href={`/workspace/author?section=new&programme=${item.code}`}>
                 {item.code === "AICIC"
-                  ? (aicicOpenNow ? "Submit to AICIC 2027" : "Prepare AICIC 2027 draft")
-                  : "Submit to AJIC"}{" "}
+                  ? (intakeOpenNow ? "Submit to AICIC 2027" : "Prepare AICIC Draft")
+                  : (intakeOpenNow ? "Submit to AJIC" : "Prepare AJIC Draft")}{" "}
                 <span aria-hidden="true">→</span>
               </Link>
               <a className="button outline" href={item.externalUrl} target="_blank" rel="noreferrer">
@@ -392,9 +390,9 @@ export default async function ProgrammePage({ params }: { params: Promise<{ prog
               </p>
             )}
             <h3>Accepted Categories</h3>
-            <div className="programme-pill-row">
-              {categories.map((c) => <span className="badge" key={c}>{c}</span>)}
-            </div>
+            <ul className="programme-category-list">
+              {categories.map((c) => <li key={c}>{c}</li>)}
+            </ul>
           </section>
 
           <section className="programme-panel">

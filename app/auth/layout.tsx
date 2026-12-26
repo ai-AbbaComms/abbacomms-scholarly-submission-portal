@@ -14,8 +14,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
               <div className="auth-gold-rule" aria-hidden="true" />
               <h2>Independent peer review for AICIC 2027 &amp; AJIC.</h2>
               <p>
-                One secure researcher account for conference paper submissions, journal manuscripts,
-                peer-review assignments, and committee decisions.
+                One secure researcher account for the AbbaComms International Conference on Innovation and Communication (AICIC 2027) and the AbbaComms Journal of Innovation and Communication (AJIC).
               </p>
               <p className="auth-aside-promise">Born in Africa. Built for the World.</p>
             </div>

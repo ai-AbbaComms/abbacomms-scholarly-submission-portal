@@ -65,6 +65,13 @@ export function Header({ initialUserEmail }: { initialUserEmail?: string | null 
 
   return (
     <header className="site-header">
+      {expanded && (
+        <div
+          className="header-menu-backdrop"
+          aria-hidden="true"
+          onClick={() => setExpanded(false)}
+        />
+      )}
       <div className="header-inner">
         <Link href="/" className="wordmark" aria-label="AbbaComms Scholarly Portal (ASP) home" onClick={() => setExpanded(false)}>
           <picture>
@@ -135,10 +142,10 @@ export function Footer() {
       <div className="footer-main">
         <div className="footer-brand-col">
           <Link href="/" className="footer-logo-wrap" aria-label="AbbaComms Scholarly Portal (ASP)">
-            <span className="footer-logo-pill">
+            <span className="footer-logo-mark">
               <picture>
                 <source srcSet="/abbacomms.webp" type="image/webp" />
-                <img src="/abbacomms.jpeg" alt="AbbaComms" width={84} height={28} loading="lazy" />
+                <img src="/abbacomms.jpeg" alt="AbbaComms" width={72} height={24} loading="lazy" />
               </picture>
             </span>
           </Link>

@@ -18,7 +18,9 @@ import {
   formatWatDateTime,
   OFFICIAL_AICIC_TRACKS,
   OFFICIAL_AJIC_SECTIONS,
+  resolveProgrammeIntakeMode,
   stageTone,
+  type IntakeLaunchMode,
   type PortalRole,
   type PortalUserRecord,
   type ProgrammeCode,
@@ -343,6 +345,11 @@ export function LiveAdminPanel({
       .filter(Boolean);
     const target = Math.max(1, Math.min(5, Number(fd.get("target")) || 2));
     const anonymity = String(fd.get("anonymity") || "Double-anonymous");
+    const rawIntakeMode = String(fd.get("intake_mode") || "");
+    const intakeMode: IntakeLaunchMode =
+      rawIntakeMode === "open" || rawIntakeMode === "scheduled" || rawIntakeMode === "closed_draft"
+        ? rawIntakeMode
+        : resolveProgrammeIntakeMode(prog, existing?.review_policy);
     const feeRequired = prog === "AJIC" ? fd.get("fee_required") === "on" : false;
 
     // Gather notification templates beyond decision letter
@@ -367,6 +374,7 @@ export function LiveAdminPanel({
           thirdReview: prog === "AICIC" ? "chair-requested" : "editor-requested",
           anonymity,
           criteria: criteria.length ? criteria : ["Originality", "Relevance", "Methodology", "Clarity", "Contribution"],
+          intake_mode: intakeMode,
         },
         notificationTemplates,
       });
@@ -1248,7 +1256,7 @@ export function LiveAdminPanel({
                   </div>
                 </div>
                 <form
-                  key={`${prog}-${current?.deadline_at || "rolling"}-${Array.isArray(current?.categories) ? current.categories.join("|") : ""}`}
+                  key={`${prog}-${current?.deadline_at || "rolling"}-${resolveProgrammeIntakeMode(prog, current?.review_policy)}-${Array.isArray(current?.categories) ? current.categories.join("|") : ""}`}
                   className="portal-form"
                   onChange={() => {
                     if (!dirtySettings[prog]) {
@@ -1257,6 +1265,19 @@ export function LiveAdminPanel({
                   }}
                   onSubmit={(e) => handleSaveSettings(e, prog, current)}
                 >
+                  <label className="form-field">
+                    <span>{prog} Launch &amp; Intake Status (independent programme control)</span>
+                    <select
+                      name="intake_mode"
+                      defaultValue={resolveProgrammeIntakeMode(prog, current?.review_policy)}
+                    >
+                      <option value="closed_draft">Closed — Draft preparation only (Pre-launch)</option>
+                      {prog === "AICIC" && (
+                        <option value="scheduled">Scheduled opening — 16 January 2027 (00:00 WAT)</option>
+                      )}
+                      <option value="open">Open — Live manuscript submissions enabled</option>
+                    </select>
+                  </label>
                   <label className="form-field">
                     <span>Submission deadline in WAT (leave empty for rolling intake)</span>
                     <input type="datetime-local" name="deadline_at" defaultValue={watValue} />

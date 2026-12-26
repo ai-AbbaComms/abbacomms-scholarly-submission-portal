@@ -141,3 +141,11 @@
 .auth-eye-btn{min-width:44px;min-height:44px}
 .auth-forgot-link{min-height:44px}
 
+/* Audit 11: Flat scholarly auth card, tighter sign-up spacing, deduplicated desktop legal footer */
+.auth-card{box-shadow:0 1px 3px rgba(0,39,93,.06);border:1px solid #d8e4ef;background:#ffffff}
+.auth-card form{gap:12px}
+.auth-field{gap:5px}
+@media(min-width:960px){
+  .auth-stage-footer{display:none}
+}
+

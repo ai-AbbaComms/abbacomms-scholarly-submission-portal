@@ -33,12 +33,46 @@ export type SubmissionStage =
 
 export type AcademicDecision = "Accept" | "Minor revision" | "Major revision" | "Reject";
 
+export type IntakeLaunchMode = "closed_draft" | "scheduled" | "open";
+
 export type ReviewPolicyConfig = {
   target: number;
   thirdReview: string;
   anonymity: string;
   criteria: string[];
+  intake_mode?: IntakeLaunchMode;
 };
+
+export const AICIC_OFFICIAL_OPENS_AT_ISO = "2027-01-16T00:00:00+01:00";
+
+export function resolveProgrammeIntakeMode(
+  programme: ProgrammeCode,
+  policy?: ReviewPolicyConfig | null,
+): IntakeLaunchMode {
+  const mode = policy?.intake_mode;
+  if (mode === "open" || mode === "scheduled" || mode === "closed_draft") return mode;
+  // Pre-launch safe default per Prof. Abba: both programmes stay closed (draft preparation only) until launched
+  return programme === "AICIC" ? "scheduled" : "closed_draft";
+}
+
+export function isProgrammeIntakeOpen(
+  programme: ProgrammeCode,
+  policy?: ReviewPolicyConfig | null,
+  deadlineAt?: string | null,
+  nowMs: number = Date.now(),
+): boolean {
+  const mode = resolveProgrammeIntakeMode(programme, policy);
+  if (mode === "closed_draft") return false;
+  if (mode === "scheduled" && programme === "AICIC") {
+    const opensMs = new Date(AICIC_OFFICIAL_OPENS_AT_ISO).getTime();
+    if (nowMs < opensMs) return false;
+  }
+  if (deadlineAt) {
+    const deadlineMs = new Date(deadlineAt).getTime();
+    if (!Number.isNaN(deadlineMs) && nowMs > deadlineMs) return false;
+  }
+  return true;
+}
 
 export type PublicProgrammeInfo = {
   code: ProgrammeCode;
@@ -231,6 +265,56 @@ export function formatUtcDateTime(iso: string | null | undefined): string {
   }).format(date)} UTC`;
 }
 
+export function formatLongWatDateTime(iso: string | null | undefined): string {
+  if (!iso) return "Not set";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "Not set";
+  const datePart = new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "Africa/Lagos",
+  }).format(date);
+  const timePart = new Intl.DateTimeFormat("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    timeZone: "Africa/Lagos",
+  }).format(date);
+  return `${datePart}, ${timePart} WAT (UTC+1)`;
+}
+
+export function formatLongUtcDateTime(iso: string | null | undefined): string {
+  if (!iso) return "Not set";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "Not set";
+  const datePart = new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(date);
+  const timePart = new Intl.DateTimeFormat("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    timeZone: "UTC",
+  }).format(date);
+  return `${datePart}, ${timePart} UTC`;
+}
+
+export function formatLongDate(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "—";
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "Africa/Lagos",
+  }).format(date);
+}
+
 export function formatShortDate(iso: string | null | undefined): string {
   if (!iso) return "—";
   const date = new Date(iso);
@@ -264,10 +348,10 @@ export function formatDeadlineStatusLine(
   if (Number.isNaN(deadlineMs)) return "";
   const opensMs = opensIso ? new Date(opensIso).getTime() : NaN;
   if (!Number.isNaN(opensMs) && nowMs < opensMs) {
-    return `Submission opens in ${formatDurationSpan(opensMs, nowMs)} (${formatShortDate(opensIso)})`;
+    return `Submission opens in ${formatDurationSpan(opensMs, nowMs)} (${formatLongDate(opensIso)})`;
   }
   if (nowMs < deadlineMs) {
-    return `Submission closes in ${formatDurationSpan(deadlineMs, nowMs)} (${formatShortDate(iso)})`;
+    return `Submission closes in ${formatDurationSpan(deadlineMs, nowMs)} (${formatLongDate(iso)})`;
   }
   return "Submission window closed";
 }

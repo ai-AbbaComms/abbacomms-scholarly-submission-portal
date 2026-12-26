@@ -112,7 +112,7 @@ export function AuthForm({
       : "";
   const orcidError =
     signingUp && (touched.orcid || submitted) && trimmedOrcid.length > 0 && !orcidValid
-      ? "Invalid ORCID iD or check digit. Use 0000-0002-1825-0097 format or leave blank."
+      ? "Invalid ORCID iD or check digit. Use 16-digit format (0000-0000-0000-000X) or leave blank."
       : "";
   const passwordError =
     !forgot && (touched.password || submitted)
@@ -243,7 +243,7 @@ export function AuthForm({
       return;
     }
     if (signingUp && trimmedOrcid.length > 0 && !isValidOrcid(trimmedOrcid)) {
-      setError("Please enter a valid 16-digit ORCID iD (e.g. 0000-0002-1825-0097) or leave the optional ORCID field blank.");
+      setError("Please enter a valid 16-digit ORCID iD (format 0000-0000-0000-000X) or leave the optional ORCID field blank.");
       focusInvalidField("auth-orcid");
       return;
     }
@@ -502,7 +502,7 @@ export function AuthForm({
               type="text"
               inputMode="text"
               maxLength={25}
-              placeholder="0000-0002-1825-0097"
+              placeholder="0000-0000-0000-0000"
               value={orcid}
               aria-invalid={Boolean(orcidError)}
               aria-describedby="auth-orcid-help"

@@ -142,7 +142,7 @@ export function ProfileEditor({
             <span>Self-reported ORCID iD — unverified fallback only (optional)</span>
             <input
               maxLength={40}
-              placeholder="0000-0002-1825-0097"
+              placeholder="0000-0000-0000-0000"
               value={orcid}
               onChange={(e) => setOrcid(e.target.value)}
             />

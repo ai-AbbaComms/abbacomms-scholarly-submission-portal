@@ -8,12 +8,15 @@ const AICIC_OPENS_AT_MS = new Date("2027-01-16T00:00:00+01:00").getTime();
 export function HeroSubmitCta({
   isSignedIn,
   aicicOpenNow,
+  ajicOpenNow,
 }: {
   isSignedIn: boolean;
   aicicOpenNow?: boolean;
+  ajicOpenNow?: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const [isAicicOpen, setIsAicicOpen] = useState(Boolean(aicicOpenNow));
+  const isAicicOpen = Boolean(aicicOpenNow);
+  const isAjicOpen = Boolean(ajicOpenNow);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
@@ -22,10 +25,6 @@ export function HeroSubmitCta({
     setOpen(false);
     requestAnimationFrame(() => triggerRef.current?.focus());
   }
-
-  useEffect(() => {
-    setIsAicicOpen(Date.now() >= AICIC_OPENS_AT_MS);
-  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -63,13 +62,14 @@ export function HeroSubmitCta({
         <button
           ref={triggerRef}
           type="button"
-          className="button primary"
+          className="button primary hero-chooser-trigger"
           aria-expanded={open}
           aria-haspopup="dialog"
           aria-controls="hero-pathway-chooser"
           onClick={() => setOpen((prev) => !prev)}
         >
-          Submit Your Paper <span aria-hidden="true">{open ? "▴" : "▾"}</span>
+          <span>Submit Your Paper</span>
+          <span className="trigger-caret" aria-hidden="true">{open ? "▴" : "▾"}</span>
         </button>
 
         {isSignedIn ? (
@@ -122,12 +122,12 @@ export function HeroSubmitCta({
               <div className="hero-pathway-card">
                 <div className="hero-pathway-card-top">
                   <strong>AICIC 2027 Conference</strong>
-                  <span className="chooser-pill">
-                    {isAicicOpen ? "Intake open" : "Drafts open · Intake 16 Jan 2027"}
+                  <span className="status-pill gold">
+                    {isAicicOpen ? "Intake open" : "Drafts open · 16 January 2027"}
                   </span>
                 </div>
                 <p>
-                  14–15 Aug 2027 (virtual) · Deadline 31 Mar 2027 23:59 WAT. Registration fees will be announced (fee amount currently held pending approval; closes 30 Jun 2027).
+                  14–15 August 2027 (Fully Virtual) · Deadline 31 March 2027, 23:59 WAT. Registration fees will be announced (registration closes 30 June 2027).
                 </p>
                 <div className="hero-pathway-card-actions">
                   <Link
@@ -135,7 +135,7 @@ export function HeroSubmitCta({
                     href="/workspace/author?section=new&programme=AICIC"
                     onClick={() => setOpen(false)}
                   >
-                    {isAicicOpen ? "Submit to AICIC 2027 →" : "Prepare AICIC draft →"}
+                    {isAicicOpen ? "Submit to AICIC 2027 →" : "Prepare AICIC Draft →"}
                   </Link>
                   <Link className="chooser-verify-link" href="/aicic" onClick={() => setOpen(false)}>
                     Review tracks &amp; dates first
@@ -146,10 +146,12 @@ export function HeroSubmitCta({
               <div className="hero-pathway-card">
                 <div className="hero-pathway-card-top">
                   <strong>AJIC Journal</strong>
-                  <span className="chooser-pill gold">Rolling intake</span>
+                  <span className={`status-pill ${isAjicOpen ? "green" : "gold"}`}>
+                    {isAjicOpen ? "Rolling intake" : "Call for Papers · Drafts open"}
+                  </span>
                 </div>
                 <p>
-                  April &amp; October issues · Open-access CC BY 4.0. APC USD 150 applies after acceptance only (request waivers before submitting).
+                  April Issue &amp; October Issue · Open-access CC BY 4.0. APC USD 150 applies after acceptance only (request waivers before submitting).
                 </p>
                 <div className="hero-pathway-card-actions">
                   <Link
@@ -157,10 +159,10 @@ export function HeroSubmitCta({
                     href="/workspace/author?section=new&programme=AJIC"
                     onClick={() => setOpen(false)}
                   >
-                    Submit to AJIC →
+                    {isAjicOpen ? "Submit to AJIC →" : "Prepare AJIC Draft →"}
                   </Link>
                   <Link className="chooser-verify-link" href="/ajic" onClick={() => setOpen(false)}>
-                    Review focus areas &amp; fees first
+                    Review Call for Papers &amp; fees first
                   </Link>
                 </div>
               </div>

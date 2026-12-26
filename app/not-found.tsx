@@ -8,11 +8,10 @@ export const metadata: Metadata = {
 };
 
 const DESTINATIONS = [
-  { href: "/", label: "Portal Home", desc: "Overview of AICIC 2027 and AJIC submission pathways" },
   { href: "/aicic", label: "AICIC 2027 Conference", desc: "Call for Papers, official tracks, and schedule" },
   { href: "/ajic", label: "AJIC Journal", desc: "Seven focus areas, open-access facts, and guidelines" },
+  { href: "/catalogue", label: "Published Catalogue", desc: "Official published issues and proceedings records" },
   { href: "/policies", label: "Publication Ethics & Policies", desc: "Peer review, fee waivers, and licensing standards" },
-  { href: "/workspace/author", label: "Researcher Workspace", desc: "Sign in to manage drafts, submissions, or reviews" },
 ] as const;
 
 export default function NotFound() {
@@ -26,6 +25,9 @@ export default function NotFound() {
           <p>
             The page, manuscript record, or workspace route you requested does not exist, may have moved, or requires you to sign in first.
           </p>
+          <div className="status-actions" style={{ marginBottom: 20 }}>
+            <Link href="/" className="button primary">Return to Portal Home</Link>
+          </div>
           <div className="status-destinations" aria-label="Suggested portal destinations">
             {DESTINATIONS.map((dest) => (
               <Link key={dest.href} href={dest.href} className="status-dest-link">
@@ -33,10 +35,6 @@ export default function NotFound() {
                 <span>{dest.desc}</span>
               </Link>
             ))}
-          </div>
-          <div className="status-actions">
-            <Link href="/" className="button primary">Return to Portal Home</Link>
-            <Link href="/auth/sign-in" className="button outline">Sign In</Link>
           </div>
         </div>
       </main>

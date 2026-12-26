@@ -77,10 +77,15 @@ export default async function PrivacyPage() {
     <>
       <Header initialUserEmail={userEmail} />
       <main id="main-content" tabIndex={-1} className="section policies-page">
+        <nav className="page-breadcrumb" aria-label="Breadcrumb">
+          <Link href="/">Home</Link>
+          <span aria-hidden="true">/</span>
+          <span aria-current="page">Privacy Policy &amp; Confidentiality</span>
+        </nav>
         <div className="overline">PRIVACY POLICY &amp; CONFIDENTIALITY</div>
         <h1>Privacy Policy &amp; Manuscript Confidentiality</h1>
         <p className="lead">
-          How Abba Communications &amp; Innovation Limited protects researcher personal data, confidential manuscripts, and double-anonymous peer-review records across AICIC 2027 and AJIC.
+          How Abba Communications &amp; Innovation Limited protects researcher personal data, confidential manuscripts, and double-anonymous peer-review records across the AbbaComms International Conference on Innovation and Communication (AICIC 2027) and the AbbaComms Journal of Innovation and Communication (AJIC).
         </p>
         <p className="policy-dates-meta">
           <strong>Effective date:</strong> 24 December 2026 · <strong>Last reviewed:</strong> 25 December 2026 (WAT, Africa/Lagos) · <strong>Data Controller:</strong> Abba Communications &amp; Innovation Limited

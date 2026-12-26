@@ -97,10 +97,15 @@ export default async function PoliciesPage() {
     <>
       <Header initialUserEmail={userEmail} />
       <main id="main-content" tabIndex={-1} className="section policies-page">
+        <nav className="page-breadcrumb" aria-label="Breadcrumb">
+          <Link href="/">Home</Link>
+          <span aria-hidden="true">/</span>
+          <span aria-current="page">Publication Ethics &amp; Policies</span>
+        </nav>
         <div className="overline">GOVERNANCE &amp; TRANSPARENCY</div>
         <h1>Publication Ethics &amp; Policies</h1>
         <p className="lead">
-          These policies govern all drafts, submissions, peer reviews, editorial decisions, and published records across the AICIC 2027 Conference and the AbbaComms Journal of Innovation &amp; Communication (AJIC).
+          These policies govern all drafts, submissions, peer reviews, editorial decisions, and published records across the AbbaComms International Conference on Innovation and Communication (AICIC 2027) and the AbbaComms Journal of Innovation and Communication (AJIC).
         </p>
         <p className="policy-dates-meta">
           <strong>Effective date:</strong> 24 December 2026 · <strong>Last reviewed:</strong> 25 December 2026 (WAT, Africa/Lagos) · <strong>Operator:</strong> Abba Communications &amp; Innovation Limited

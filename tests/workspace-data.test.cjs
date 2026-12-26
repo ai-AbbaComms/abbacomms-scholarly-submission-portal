@@ -1585,12 +1585,12 @@ test("formatDeadlineStatusLine makes open/close target explicit and DeadlineDisp
 
   // Before opening (25 Dec 2026 17:00 UTC = 18:00 WAT)
   const beforeOpens = formatDeadlineStatusLine(deadlineIso, opensIso, new Date("2026-12-25T17:00:00Z").getTime());
-  assert.equal(beforeOpens, "Submission opens in 21 days, 6 hrs (16 Jan 2027)");
+  assert.equal(beforeOpens, "Submission opens in 21 days, 6 hrs (16 January 2027)");
 
   // During intake (1 Feb 2027 12:00 WAT)
   const duringIntake = formatDeadlineStatusLine(deadlineIso, opensIso, new Date("2027-02-01T11:00:00Z").getTime());
   assert.ok(duringIntake.startsWith("Submission closes in "), `Expected closes wording, got: ${duringIntake}`);
-  assert.ok(duringIntake.endsWith("(31 Mar 2027)"), `Expected explicit close date, got: ${duringIntake}`);
+  assert.ok(duringIntake.endsWith("(31 March 2027)"), `Expected explicit close date, got: ${duringIntake}`);
 
   // After deadline
   const afterClose = formatDeadlineStatusLine(deadlineIso, opensIso, new Date("2027-04-01T00:00:00+01:00").getTime());
@@ -1602,10 +1602,10 @@ test("formatDeadlineStatusLine makes open/close target explicit and DeadlineDisp
   assert.ok(deadlineSrc.includes("deadline-status-row"), "Countdown should render in a separate status row");
 });
 
-test("SupportWidget minimise control uses en-GB aria-label and title with zero US spelling", () => {
+test("SupportWidget uses a single Close control with zero US Minimize spelling", () => {
   const supportSrc = fs.readFileSync(path.join(process.cwd(), "app/components/SupportWidget.tsx"), "utf8");
-  assert.ok(supportSrc.includes('aria-label="Minimise support desk"'));
-  assert.ok(supportSrc.includes('title="Minimise"'));
+  assert.ok(supportSrc.includes('aria-label="Close support desk"'));
+  assert.equal(supportSrc.includes('aria-label="Minimise support desk"'), false, "Redundant Minimise button should be removed");
   assert.equal(/minimize/i.test(supportSrc), false, "SupportWidget must not contain US spelling 'Minimize'");
 });
 
@@ -1788,11 +1788,11 @@ test("A14 WCAG 2.2 AA: contrast >= 4.5:1, skip-link target, focus-not-obscured, 
   assert.ok(cssSrc.includes("prefers-reduced-motion: reduce"), "Reduced motion media query must be present");
   assert.ok(cssSrc.includes("forced-colors: active"), "Forced colors focus ring must be present");
   assert.ok(cssSrc.includes("background: #007a2b"), "Hero primary green button contrast fill must be present");
-  assert.ok(cssSrc.includes(".footer-bottom {\n  padding-bottom: 88px;"), "Footer must reserve bottom clearance for Support FAB");
+  assert.ok(/\.footer-bottom\s*\{\s*padding-bottom:\s*88px;/.test(cssSrc), "Footer must reserve bottom clearance for Support FAB");
 
-  // SupportWidget: focus restoration, Escape, ARIA tablist/tabpanel/log, en-GB Minimise label, aria-describedby errors
+  // SupportWidget: focus restoration, Escape, ARIA tablist/tabpanel/log, single Close label, aria-describedby errors
   const supportSrc = fs.readFileSync(path.join(process.cwd(), "app/components/SupportWidget.tsx"), "utf8");
-  assert.ok(supportSrc.includes('aria-label="Minimise support desk"'), "Support desk minimise button must use en-GB Minimise");
+  assert.ok(supportSrc.includes('aria-label="Close support desk"'), "Support desk close button must have clear aria-label");
   assert.ok(supportSrc.includes('role="tablist"'), "Support tabs must declare role=tablist");
   assert.ok(supportSrc.includes('role="tabpanel"'), "Support panels must declare role=tabpanel");
   assert.ok(supportSrc.includes('role="log" aria-live="polite"'), "Support chat messages must declare live log region");
@@ -1891,10 +1891,10 @@ test("Round 9 critical fixes (items 1-11): overlap gate, APC lock, Chair track s
   assert.ok(editionsSrc.includes("disabled={pending || !publishReady}"), "Publish Edition button must be disabled until publishReady");
   assert.ok(editionsSrc.includes("0 portal-bound manuscripts"), "Published edition with 0 items must show clear explanation");
 
-  // Item 6: LiveSubmissionWizard draft-only before 16 Jan 2027 & disabled submit when incomplete
-  assert.ok(wizardSrc.includes('const AICIC_OPENS_AT_ISO = "2027-01-16T00:00:00+01:00"'), "Wizard must check AICIC 16 Jan 2027 opening timestamp");
-  assert.ok(wizardSrc.includes("disabled={aicicDraftOnly || !isFormComplete}"), "Wizard Review button must be disabled in draft-only mode or when incomplete");
-  assert.ok(wizardSrc.includes("disabled={pending || aicicDraftOnly || !file || !originality}"), "Wizard final submit must guard against draft-only and missing file/ethics");
+  // Item 6: LiveSubmissionWizard draft-only pre-launch for both AICIC & AJIC & disabled submit when incomplete
+  assert.ok(wizardSrc.includes("isProgrammeIntakeOpen"), "Wizard must check programme intake open state");
+  assert.ok(wizardSrc.includes("disabled={programmeDraftOnly || !isFormComplete}"), "Wizard Review button must be disabled in draft-only mode or when incomplete");
+  assert.ok(wizardSrc.includes("disabled={pending || programmeDraftOnly || !file || !originality}"), "Wizard final submit must guard against draft-only and missing file/ethics");
 
   // Item 7: Workspace nav pending feedback + bad-section notice
   assert.ok(appShellSrc.includes("pendingHref") && appShellSrc.includes("is-pending"), "AppShell must show pending feedback on nav transitions");
@@ -1977,8 +1977,8 @@ test("Branded auth emails: all 5 HTML + plain-text templates, ASP navy/green/gol
     assert.ok(rendered.html.includes(dashVars.actionUrl) && rendered.text.includes(dashVars.actionUrl), `${kind} must include action URL in HTML & plain text`);
 
     // Static files under supabase/email-templates must exist and stay in sync
-    const htmlFile = fs.readFileSync(path.join(process.cwd(), `supabase/email-templates/${kind}.html`), "utf8");
-    const txtFile = fs.readFileSync(path.join(process.cwd(), `supabase/email-templates/${kind}.txt`), "utf8");
+    const htmlFile = fs.readFileSync(path.join(process.cwd(), `supabase/email-templates/${kind}.html`), "utf8").replace(/\r\n/g, "\n");
+    const txtFile = fs.readFileSync(path.join(process.cwd(), `supabase/email-templates/${kind}.txt`), "utf8").replace(/\r\n/g, "\n");
     assert.equal(htmlFile, rendered.html, `supabase/email-templates/${kind}.html must match generator output`);
     assert.equal(txtFile.trim(), rendered.text.trim(), `supabase/email-templates/${kind}.txt must match generator output`);
   }
@@ -2110,9 +2110,9 @@ test("UI Tour 10 refinements: catalogue URL state, floating clearance, unified A
   assert.ok(authLayoutSrc.includes('className="auth-aside-legal"') && authLayoutSrc.includes('className="auth-stage-footer"'), "Auth layout must render legal links on both desktop aside and stage footer");
   assert.ok(authLayoutSrc.includes('href="/privacy"') && authLayoutSrc.includes('href="/policies"'), "Auth footer must link to /privacy and /policies");
 
-  // 6. Concise placeholders & suppress redundant WebKit search cancel icon
-  assert.ok(policiesSrc.includes('searchPlaceholder="Filter policies (e.g. waiver, AI, ISBN)…"'), "Policies search placeholder must be concise");
-  assert.ok(privacySrc.includes('searchPlaceholder="Filter privacy (e.g. ORCID, AI, data)…"'), "Privacy search placeholder must be concise");
+  // 6. Clean numbered Contents navigator on Policies/Privacy + concise Catalogue search placeholder
+  assert.ok(policiesSrc.includes("<PolicyNavigator"), "Policies page must render PolicyNavigator");
+  assert.ok(privacySrc.includes("<PolicyNavigator"), "Privacy page must render PolicyNavigator");
   assert.ok(catalogueViewSrc.includes('placeholder="Search title, author, ISSN, or ISBN…"'), "Catalogue search placeholder must be concise");
   assert.ok(cssSrc.includes("::-webkit-search-cancel-button"), "CSS must suppress redundant native search cancel icon alongside custom Clear button");
 });
@@ -2139,6 +2139,53 @@ test("Sanusi design refinements (26 Dec): editorial Born in Africa treatment (no
   assert.ok(cssSrc.includes(".guide-step-pill{font-size:11px;font-weight:800;letter-spacing:1.1px;text-transform:uppercase;color:#6f5212;background:transparent;border:0;border-bottom:1.5px solid #c89b3c;padding:0 0 3px;border-radius:0}"), "Workflow step labels must use scholarly hairline rule, not rounded pill");
   assert.equal(authCssSrc.includes("radial-gradient(rgba(255,255,255,.07)"), false, "Auth aside must not use SaaS dot-grid texture");
   assert.equal(supportSrc.includes("support-fab-dot"), false, "Support FAB must not render fake green online status dot");
+});
+
+test("Audit 11 P0-P3 & Prof. Abba pre-launch controls: sitemap/robots, pre-launch draft-only intake, full-month dates, ORCID neutral placeholder, equal logo boxes, and clean UI polish", () => {
+  const portalTypes = loadTs("lib/portal-types.ts");
+  const { resolveProgrammeIntakeMode, isProgrammeIntakeOpen, formatLongWatDateTime, formatLongDate } = portalTypes;
+
+  // 1. Pre-launch closed_draft / scheduled defaults & independent toggles
+  const preLaunchNow = new Date("2026-12-26T12:00:00Z").getTime();
+  assert.equal(resolveProgrammeIntakeMode("AICIC", null), "scheduled");
+  assert.equal(resolveProgrammeIntakeMode("AJIC", null), "closed_draft");
+  assert.equal(isProgrammeIntakeOpen("AICIC", null, "2027-01-16T00:00:00+01:00", preLaunchNow), false);
+  assert.equal(isProgrammeIntakeOpen("AJIC", null, null, preLaunchNow), false);
+  assert.equal(isProgrammeIntakeOpen("AJIC", { intake_mode: "open" }, null, preLaunchNow), true);
+  assert.equal(isProgrammeIntakeOpen("AICIC", { intake_mode: "closed_draft" }, "2027-01-16T00:00:00+01:00", new Date("2027-02-01T12:00:00Z").getTime()), false);
+
+  // 2. Full-month en-GB date helpers (no abbreviated Jan/Mar/Aug)
+  assert.equal(formatLongDate("2027-01-16T00:00:00+01:00"), "16 January 2027");
+  assert.equal(formatLongWatDateTime("2027-03-31T23:59:00+01:00"), "31 March 2027, 23:59 WAT (UTC+1)");
+
+  // 3. SEO crawlability: sitemap.ts & robots.ts exist and protect private routes
+  const sitemapSrc = fs.readFileSync(path.join(process.cwd(), "app/sitemap.ts"), "utf8");
+  const robotsSrc = fs.readFileSync(path.join(process.cwd(), "app/robots.ts"), "utf8");
+  assert.ok(sitemapSrc.includes("https://scholarly.abbacomms.com") && sitemapSrc.includes("/aicic") && sitemapSrc.includes("/ajic"));
+  assert.ok(robotsSrc.includes("/workspace/") && robotsSrc.includes("/api/") && robotsSrc.includes("sitemap.xml"));
+
+  // 4. Neutral ORCID placeholder (no real Josia Carberry ID)
+  const authFormSrc = fs.readFileSync(path.join(process.cwd(), "app/auth/AuthForm.tsx"), "utf8");
+  const profileSrc = fs.readFileSync(path.join(process.cwd(), "app/account/ProfileEditor.tsx"), "utf8");
+  assert.equal(authFormSrc.includes("0000-0002-1825-0097"), false, "AuthForm must not use real ORCID example ID");
+  assert.equal(profileSrc.includes("0000-0002-1825-0097"), false, "ProfileEditor must not use real ORCID example ID");
+  assert.ok(authFormSrc.includes("0000-0000-0000-0000") && profileSrc.includes("0000-0000-0000-0000"));
+
+  // 5. Support desk: single Close control, desk hours shown, safe dvh height
+  const supportSrc = fs.readFileSync(path.join(process.cwd(), "app/components/SupportWidget.tsx"), "utf8");
+  assert.equal((supportSrc.match(/className="support-close"/g) || []).length, 1, "SupportWidget must have exactly one header close button");
+  assert.ok(supportSrc.includes("09:00–17:00 WAT"), "SupportWidget must display desk hours");
+
+  // 6. Catalogue search hidden below 10 records, 404 single Home CTA, equal logo containers, Admin intake_mode control
+  const catalogueViewSrc = fs.readFileSync(path.join(process.cwd(), "app/components/PublicCatalogueView.tsx"), "utf8");
+  const notFoundSrc = fs.readFileSync(path.join(process.cwd(), "app/not-found.tsx"), "utf8");
+  const adminPanelSrc = fs.readFileSync(path.join(process.cwd(), "app/workspace/LiveAdminPanel.tsx"), "utf8");
+  const cssSrc = fs.readFileSync(path.join(process.cwd(), "app/globals.css"), "utf8");
+  assert.ok(catalogueViewSrc.includes("totalCatalogueRecords >= 10 || query.trim().length > 0"), "Catalogue search must hide when < 10 records and query is empty");
+  assert.ok(notFoundSrc.includes("Return to Portal Home") && !notFoundSrc.includes("Return to portal home"), "404 page must have a single primary Home CTA");
+  assert.ok(adminPanelSrc.includes("Launch &amp; Intake Status") && adminPanelSrc.includes("intake_mode"), "Admin Deadlines & Policy must expose per-programme intake_mode control");
+  assert.ok(cssSrc.includes("max-height:calc(100dvh - 32px)"), "Support drawer must fit cleanly within 100dvh viewports");
+  assert.ok(cssSrc.includes(".page-breadcrumb") && cssSrc.includes(".header-menu-backdrop"), "Breadcrumbs and mobile menu backdrop must be styled");
 });
 
 

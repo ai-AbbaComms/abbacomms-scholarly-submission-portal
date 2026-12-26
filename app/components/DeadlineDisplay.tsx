@@ -1,7 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { formatDeadlineStatusLine, formatUtcDateTime, formatWatDateTime } from "../../lib/portal-types";
+import {
+  formatDeadlineStatusLine,
+  formatLongUtcDateTime,
+  formatLongWatDateTime,
+} from "../../lib/portal-types";
 
 export function DeadlineDisplay({
   iso,
@@ -24,7 +28,7 @@ export function DeadlineDisplay({
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
     const formatted = new Intl.DateTimeFormat("en-GB", {
       day: "numeric",
-      month: "short",
+      month: "long",
       year: "numeric",
       hour: "2-digit",
       minute: "2-digit",
@@ -56,9 +60,9 @@ export function DeadlineDisplay({
     <div className="deadline-box">
       <div className="deadline-primary">
         <span className="deadline-label">{label}</span>
-        <strong>{formatWatDateTime(iso)}</strong>
+        <strong>{formatLongWatDateTime(iso)}</strong>
         <small>
-          Official zone: Africa/Lagos (WAT, UTC+1) · UTC: {formatUtcDateTime(iso)}
+          Official zone: Africa/Lagos (WAT, UTC+1) · UTC: {formatLongUtcDateTime(iso)}
           {localText ? ` · Your local time: ${localText}` : ""}
         </small>
       </div>

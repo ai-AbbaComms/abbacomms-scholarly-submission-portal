@@ -3,7 +3,11 @@ import Link from "next/link";
 import { Header, Footer } from "./chrome";
 import { HeroSubmitCta } from "./components/HeroSubmitCta";
 import { createClient } from "../lib/supabase/server";
-import { formatWatDateTime, type PublicProgrammeInfo } from "../lib/portal-types";
+import {
+  formatLongWatDateTime,
+  isProgrammeIntakeOpen,
+  type PublicProgrammeInfo,
+} from "../lib/portal-types";
 
 export const dynamic = "force-dynamic";
 
@@ -46,7 +50,8 @@ export default async function Home() {
     fetchProgrammeSummary("AJIC"),
   ]);
 
-  const aicicOpenNow = Date.now() >= new Date(AICIC_OPENS_AT_ISO).getTime();
+  const aicicOpenNow = isProgrammeIntakeOpen("AICIC", aicic?.review_policy, aicic?.deadline_at);
+  const ajicOpenNow = isProgrammeIntakeOpen("AJIC", ajic?.review_policy, ajic?.deadline_at);
 
   return (
     <>
@@ -58,8 +63,14 @@ export default async function Home() {
               <div className="kicker"><span /> ABBACOMMS SCHOLARLY PORTAL (ASP)</div>
               <h1>Research deserves<br className="desktop-break" /> a clear path.</h1>
               <div className="hero-tagline">Connecting Research. Advancing Knowledge.</div>
-              <p>Submit conference papers to AICIC 2027 or original manuscripts to AJIC, and follow every stage of independent peer review from one secure workspace.</p>
-              <HeroSubmitCta isSignedIn={Boolean(userEmail)} aicicOpenNow={aicicOpenNow} />
+              <p>
+                Prepare and submit conference papers to the AbbaComms International Conference on Innovation and Communication (AICIC 2027) or manuscripts to the AbbaComms Journal of Innovation and Communication (AJIC), and follow double-anonymous peer review from one secure workspace.
+              </p>
+              <HeroSubmitCta
+                isSignedIn={Boolean(userEmail)}
+                aicicOpenNow={aicicOpenNow}
+                ajicOpenNow={ajicOpenNow}
+              />
               <div className="hero-caption">
                 <span className="caption-line" /> Born in Africa. Built for the World. <b>·</b> AICIC 2027 <b>·</b> AJIC Journal
               </div>
@@ -85,11 +96,11 @@ export default async function Home() {
           <div className="trust-strip-inner">
             <div>
               <strong>AICIC 2027</strong>
-              <span>14–15 Aug 2027 · Fully Virtual · {aicic?.deadline_at ? `Deadline ${formatWatDateTime(aicic.deadline_at)}` : "Opens 16 Jan 2027"}</span>
+              <span>14–15 August 2027 · Fully Virtual · {aicic?.deadline_at ? `Deadline ${formatLongWatDateTime(aicic.deadline_at)}` : "Opens 16 January 2027"}</span>
             </div>
             <div>
               <strong>AJIC Journal</strong>
-              <span>April Issue &amp; October Issue · Print ISSN <span className="nowrap-id">3115&#8209;6274</span></span>
+              <span>Call for Papers · April Issue &amp; October Issue · Print ISSN <span className="nowrap-id">3115&#8209;6274</span></span>
             </div>
             <div>
               <strong>Double-Anonymous</strong>
@@ -111,8 +122,8 @@ export default async function Home() {
           <div className="path-grid">
             <article className="path-card conference">
               <div className="card-top">
-                <span className="badge">Conference</span>
-                <span className="card-index">01 · AICIC 2027</span>
+                <span className="card-kicker">Conference · 01</span>
+                <span className="status-pill gold">{aicicOpenNow ? "Intake open" : "Drafts open"}</span>
               </div>
               <div className="path-art">
                 <picture>
@@ -120,7 +131,7 @@ export default async function Home() {
                   <img
                     className="path-logo img-skeleton"
                     src="/aicic-2027.jpeg"
-                    alt="AICIC 2027 — AbbaComms International Conference on Innovation & Communication"
+                    alt="AICIC 2027 — AbbaComms International Conference on Innovation and Communication"
                     width={1600}
                     height={524}
                     loading="lazy"
@@ -134,7 +145,7 @@ export default async function Home() {
               <dl className="path-facts">
                 <div>
                   <dt>Intake</dt>
-                  <dd>Opens 16 Jan 2027 · Deadline {aicic?.deadline_at ? formatWatDateTime(aicic.deadline_at) : "31 Mar 2027, 23:59 WAT (UTC+1)"}</dd>
+                  <dd>Opens 16 January 2027 · Deadline {aicic?.deadline_at ? formatLongWatDateTime(aicic.deadline_at) : "31 March 2027, 23:59 WAT (UTC+1)"}</dd>
                 </div>
                 <div>
                   <dt>Proceedings ISBNs</dt>
@@ -147,7 +158,7 @@ export default async function Home() {
               </dl>
               <div className="path-actions">
                 <Link className="button primary" href="/workspace/author?section=new&programme=AICIC">
-                  {aicicOpenNow ? "Submit to AICIC" : "Prepare AICIC draft"} <span aria-hidden="true">→</span>
+                  {aicicOpenNow ? "Submit to AICIC" : "Prepare AICIC Draft"} <span aria-hidden="true">→</span>
                 </Link>
                 <Link className="button outline" href="/aicic">Guidelines &amp; tracks</Link>
               </div>
@@ -155,16 +166,16 @@ export default async function Home() {
 
             <article className="path-card journal">
               <div className="card-top">
-                <span className="badge gold">Journal</span>
-                <span className="card-index">02 · AJIC</span>
+                <span className="card-kicker">Journal · 02</span>
+                <span className={`status-pill ${ajicOpenNow ? "green" : "gold"}`}>{ajicOpenNow ? "Intake open" : "Call for Papers · Drafts open"}</span>
               </div>
               <div className="path-art">
                 <picture>
                   <source srcSet="/ajic-logo-white.webp" type="image/webp" />
                   <img
-                    className="path-logo ajic img-skeleton"
+                    className="path-logo img-skeleton"
                     src="/ajic-logo-white.png"
-                    alt="AJIC — AbbaComms Journal of Innovation & Communication"
+                    alt="AJIC — AbbaComms Journal of Innovation and Communication"
                     width={1396}
                     height={751}
                     loading="lazy"
@@ -173,7 +184,7 @@ export default async function Home() {
               </div>
               <h3>AJIC Journal</h3>
               <p>
-                Peer-reviewed, open-access journal published twice annually (April Issue &amp; October Issue) across {ajic?.tracks?.length ?? 7} official focus areas with double-anonymous peer review.
+                Peer-reviewed, open-access journal with an active Call for Papers for its April Issue &amp; October Issue across {ajic?.tracks?.length ?? 7} official focus areas with double-anonymous peer review.
               </p>
               <dl className="path-facts">
                 <div>
@@ -190,8 +201,10 @@ export default async function Home() {
                 </div>
               </dl>
               <div className="path-actions">
-                <Link className="button primary" href="/workspace/author?section=new&programme=AJIC">Submit to AJIC <span aria-hidden="true">→</span></Link>
-                <Link className="button outline" href="/ajic">Journal overview &amp; policy</Link>
+                <Link className="button primary" href="/workspace/author?section=new&programme=AJIC">
+                  {ajicOpenNow ? "Submit to AJIC" : "Prepare AJIC Draft"} <span aria-hidden="true">→</span>
+                </Link>
+                <Link className="button outline" href="/ajic">Call for Papers &amp; policy</Link>
               </div>
             </article>
           </div>

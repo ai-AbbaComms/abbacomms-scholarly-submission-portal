@@ -97,6 +97,8 @@ export function PublicCatalogueView({
 
   const ajicCount = editions.filter((e) => e.programme_code === "AJIC").length;
   const aicicCount = editions.filter((e) => e.programme_code === "AICIC").length;
+  const totalCatalogueRecords = editions.reduce((sum, ed) => sum + 1 + ed.items.length, 0);
+  const showSearchBar = totalCatalogueRecords >= 10 || query.trim().length > 0;
 
   return (
     <div className="catalogue-explorer">
@@ -131,21 +133,23 @@ export function PublicCatalogueView({
           </button>
         </div>
 
-        <div className="catalogue-search-row">
-          <input
-            type="search"
-            className="policy-search-input"
-            aria-label="Search published editions, articles, authors, or keywords"
-            placeholder="Search title, author, ISSN, or ISBN…"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-          {query && (
-            <button type="button" className="button outline policy-clear-btn" onClick={() => setQuery("")}>
-              Clear
-            </button>
-          )}
-        </div>
+        {showSearchBar && (
+          <div className="catalogue-search-row">
+            <input
+              type="search"
+              className="policy-search-input"
+              aria-label="Search published editions, articles, authors, or keywords"
+              placeholder="Search title, author, ISSN, or ISBN…"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            {query && (
+              <button type="button" className="button outline policy-clear-btn" onClick={() => setQuery("")}>
+                Clear
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {filtered.length ? (
@@ -154,10 +158,7 @@ export function PublicCatalogueView({
             <article key={edition.id} className="catalogue-edition-card">
               <header className="catalogue-edition-head">
                 <div className="catalogue-edition-badges">
-                  <span className={`programme-tag ${edition.programme_code.toLowerCase()}`}>
-                    {edition.programme_code}
-                  </span>
-                  <span className="detail-meta-pill">{editionKindLabel(edition.kind)}</span>
+                  <span className="catalogue-kind-tag">{edition.programme_code} · {editionKindLabel(edition.kind)}</span>
                   <span className="status-pill green">Published</span>
                 </div>
                 <h2>{edition.title}</h2>
@@ -270,8 +271,7 @@ export function PublicCatalogueView({
                 ) : (
                   <div className="catalogue-empty-items">
                     <p>
-                      <strong>Official published edition record ({formatEditionPublicationLabel(edition)}).</strong>{" "}
-                      Individual article records for this edition will appear here once bound and published in the portal archive.
+                      Individual article records for this edition will appear here once bound and verified in the portal archive.
                     </p>
                     <div className="catalogue-empty-links">
                       {edition.programme_code === "AJIC" ? (
