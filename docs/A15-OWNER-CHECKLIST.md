@@ -49,15 +49,20 @@
 
 ---
 
-## Part C — Resend Domain DKIM & Email Verification
+## Part C — Resend Domain & Email Retest Verification
 
-1. **Check Resend Domains dashboard** (`resend.com/domains`) for `abbacomms.com`:
-   - If DKIM (`resend._domainkey`) still shows **Pending** or **Failed**, open Cloudflare DNS for `abbacomms.com`.
-   - Delete **only** the duplicate placeholder TXT record (`[PASTE FULL p=MIGfMA... VALUE FROM RESEND]`) while keeping the real DKIM TXT record intact.
-   - Return to Resend and click **Verify DNS Records** until status shows **Verified**. *(Do not post any DKIM key value on GitHub.)*
-2. **Verify `EMAIL_FROM` in Vercel** is set to `AbbaComms Scholarly Portal <noreply@abbacomms.com>`.
-3. **Retest Auth & Receipt Emails:**
-   - Trigger a fresh **Forgot Password** email → confirm sender is `AbbaComms Scholarly Portal`, branded ASP template renders cleanly, zero Supabase branding, and reset link completes.
-   - Test remaining auth flows (Sign-up confirmation / Change email if applicable).
-   - Open **Admin → Reports & Audit** → click **Retry** on one failed/queued `submission_received` outbox row → confirm status updates to **`sent`** and receipt arrives in inbox.
-- **Evidence to capture:** Confirmation that Resend shows `Verified`, password-reset & auth emails delivered cleanly from `noreply@abbacomms.com`, and outbox row transitions to `sent` (no email addresses or secrets posted publicly).
+1. **Check current Resend domain status (`resend.com/domains`) for `abbacomms.com`:**
+   - Resend was already reported **Verified** and the Supabase Send Email hook is live.
+   - **Do NOT delete any Cloudflare DNS record** unless you first re-check Resend and confirm DKIM actually shows **Pending** or **Failed** with a placeholder TXT record still present beside the valid key. *(Do not post any DKIM value or secret on GitHub.)*
+2. **Confirm `EMAIL_FROM` in Vercel** is set to the exact value:  
+   `AbbaComms Scholarly Portal (ASP) <noreply@abbacomms.com>` (already updated & redeployed).
+3. **Post-Rate-Limit Email & Receipt Retests:**
+   - Trigger a fresh **Forgot Password** email → confirm sender is `AbbaComms Scholarly Portal (ASP) <noreply@abbacomms.com>`, branded ASP template renders cleanly with zero Supabase branding, and the callback reset link completes.
+   - Test remaining auth flows (Sign-up confirmation / Change email where applicable).
+   - Open **Admin → Reports & Audit** → click **Retry** on failed/queued `submission_received` outbox rows → confirm status updates to **`sent`** and receipt arrives in inbox.
+- **Evidence to capture:** Confirmation of Resend `Verified` status, password-reset sender/link retest, remaining auth flow results, and outbox rows transitioning to `sent` (no email addresses, DKIM values, or secrets posted publicly).
+
+---
+
+## Part D — Quick Phone Check (Closes Auth Conditional Pass)
+- Open `https://scholarly.abbacomms.com/auth/sign-in` on your phone and confirm both researcher faces are clearly visible in the top photo header, the overlapping Sign-In card has generous space, and the Support button does not cover the footer links.
