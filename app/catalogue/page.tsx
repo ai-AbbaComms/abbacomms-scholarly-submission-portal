@@ -53,7 +53,7 @@ export default async function CataloguePage({
   return (
     <>
       <Header initialUserEmail={userEmail} />
-      <main id="main-content" tabIndex={-1} className="section programme-page">
+      <main id="main-content" tabIndex={-1} className="section programme-page catalogue-page">
         <nav className="page-breadcrumb" aria-label="Breadcrumb">
           <Link href="/">Home</Link>
           <span aria-hidden="true">/</span>
