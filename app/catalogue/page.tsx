@@ -72,7 +72,7 @@ export default async function CataloguePage({
         />
 
         <p className="note" style={{ marginTop: 28 }}>
-          Looking to submit a manuscript? Review{" "}
+          Preparing a manuscript draft? Review{" "}
           <Link href="/ajic" className="inline-text-link">AJIC Journal guidelines</Link>,{" "}
           <Link href="/aicic" className="inline-text-link">AICIC 2027 Conference dates</Link>, or{" "}
           <Link href="/policies" className="inline-text-link">Publication Ethics &amp; Policies</Link>.
