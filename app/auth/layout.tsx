@@ -47,7 +47,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         </div>
       </aside>
 
-      <main className="auth-stage">
+      <main id="main-content" tabIndex={-1} className="auth-stage">
         <div className="auth-mobile-brand">
           <Link href="/">
             <picture>

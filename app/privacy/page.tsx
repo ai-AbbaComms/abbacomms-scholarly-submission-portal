@@ -76,7 +76,7 @@ export default async function PrivacyPage() {
   return (
     <>
       <Header initialUserEmail={userEmail} />
-      <main className="section policies-page">
+      <main id="main-content" tabIndex={-1} className="section policies-page">
         <Link className="back-link" href="/">← Back to AbbaComms Scholarly Portal (ASP)</Link>
         <div className="overline">PRIVACY POLICY &amp; CONFIDENTIALITY</div>
         <h1>Privacy Policy &amp; Manuscript Confidentiality</h1>

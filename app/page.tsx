@@ -51,7 +51,7 @@ export default async function Home() {
   return (
     <>
       <Header initialUserEmail={userEmail} />
-      <main>
+      <main id="main-content" tabIndex={-1}>
         <section className="hero">
           <div className="hero-inner">
             <div className="hero-copy">

@@ -165,6 +165,15 @@ export function AuthForm({
     }
   }
 
+  function focusInvalidField(fieldId: string) {
+    requestAnimationFrame(() => {
+      const el = document.getElementById(fieldId);
+      if (el instanceof HTMLElement) {
+        el.focus();
+      }
+    });
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSubmitted(true);
@@ -173,32 +182,39 @@ export function AuthForm({
 
     if (signingUp && name.trim().length < 2) {
       setError("Please enter your full name.");
+      focusInvalidField("auth-name");
       return;
     }
     if (!resetting && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       setError("Please enter a valid email address.");
+      focusInvalidField("auth-email");
       return;
     }
     if (signingUp && trimmedOrcid.length > 0 && !isValidOrcid(trimmedOrcid)) {
       setError("Please enter a valid 16-digit ORCID iD (e.g. 0000-0002-1825-0097) or leave the optional ORCID field blank.");
+      focusInvalidField("auth-orcid");
       return;
     }
     if (!forgot && password.length === 0) {
       setError("Please enter your password.");
+      focusInvalidField("auth-password");
       return;
     }
     if (enforcePolicy) {
       if (!pwCheck.passed) {
         setError("Password must be at least 8 characters and include uppercase, lowercase, a number, and a symbol.");
+        focusInvalidField("auth-password");
         return;
       }
       if (password !== confirmPassword) {
         setError("Passwords do not match. Please re-enter your confirmation password.");
+        focusInvalidField("auth-confirm");
         return;
       }
     }
     if (signingUp && !privacyConsent) {
       setError("Please confirm that you have read and agree to the Privacy Policy & Manuscript Confidentiality notice.");
+      focusInvalidField("auth-privacy-consent");
       return;
     }
 

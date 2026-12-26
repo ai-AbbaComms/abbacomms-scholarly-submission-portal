@@ -268,7 +268,7 @@ export function AppShell({
           {headerAction && <div className="app-topbar-action">{headerAction}</div>}
         </header>
 
-        <main className="app-content">
+        <main id="main-content" tabIndex={-1} className="app-content">
           {children}
           <footer className="app-content-footer">
             <span>AbbaComms Scholarly Portal (ASP) · AICIC 2027 Conference &amp; AJIC Journal</span>

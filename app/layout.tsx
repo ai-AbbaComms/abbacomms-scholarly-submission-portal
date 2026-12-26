@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { SkipLink } from "./components/SkipLink";
 import { SupportWidget } from "./components/SupportWidget";
 
 export const metadata: Metadata = {
@@ -31,10 +32,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="en-GB">
       <body>
-        <a href="#main-content" className="skip-link">
-          Skip to main content
-        </a>
-        <div id="main-content" tabIndex={-1}>{children}</div>
+        <SkipLink />
+        {children}
         <SupportWidget />
       </body>
     </html>

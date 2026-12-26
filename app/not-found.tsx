@@ -19,7 +19,7 @@ export default function NotFound() {
   return (
     <>
       <Header />
-      <main className="status-page">
+      <main id="main-content" tabIndex={-1} className="status-page">
         <div className="status-card status-card-wide">
           <span className="status-code">Error 404</span>
           <h1>Page not found</h1>

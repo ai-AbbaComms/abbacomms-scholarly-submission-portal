@@ -155,7 +155,7 @@ export default async function ProgrammePage({ params }: { params: Promise<{ prog
   return (
     <>
       <Header initialUserEmail={userEmail} />
-      <main className="section programme-page">
+      <main id="main-content" tabIndex={-1} className="section programme-page">
         <div className="programme-hero-grid">
           <div className="programme-hero-main">
             <div className="programme-logo-row">

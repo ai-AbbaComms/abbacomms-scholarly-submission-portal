@@ -1752,10 +1752,33 @@ test("A14 WCAG 2.2 AA: contrast >= 4.5:1, skip-link target, focus-not-obscured, 
   assert.ok(contrastRatio("#6b4c0e", "#fdf6e3") >= 4.5, "Gold status badge text must meet >= 4.5:1 contrast");
   assert.ok(contrastRatio("#b91c1c", "#ffffff") >= 4.5, "Inline error text must meet >= 4.5:1 contrast");
 
-  // SC 2.4.1 Bypass Blocks: skip link target must be programmatically focusable
+  // SC 2.4.1 Bypass Blocks: SkipLink focuses <main id="main-content" tabIndex={-1}> across all routes (never wrapping Header)
   const layoutSrc = fs.readFileSync(path.join(process.cwd(), "app/layout.tsx"), "utf8");
-  assert.ok(layoutSrc.includes('href="#main-content"'), "Root layout must include skip link");
-  assert.ok(layoutSrc.includes('id="main-content" tabIndex={-1}'), "Main content landmark wrapper must have tabIndex={-1}");
+  assert.ok(layoutSrc.includes("<SkipLink />"), "Root layout must render SkipLink");
+  assert.equal(layoutSrc.includes('id="main-content"'), false, "Root layout must not wrap Header in #main-content");
+  const skipLinkSrc = fs.readFileSync(path.join(process.cwd(), "app/components/SkipLink.tsx"), "utf8");
+  assert.ok(skipLinkSrc.includes('href="#main-content"'), "SkipLink must target #main-content");
+  assert.ok(skipLinkSrc.includes("target.focus("), "SkipLink must programmatically move focus to main landmark");
+
+  const mainLandmarkFiles = [
+    "app/page.tsx",
+    "app/[programme]/page.tsx",
+    "app/catalogue/page.tsx",
+    "app/policies/page.tsx",
+    "app/privacy/page.tsx",
+    "app/auth/layout.tsx",
+    "app/components/AppShell.tsx",
+    "app/workspace/[role]/submissions/[id]/receipt/page.tsx",
+    "app/not-found.tsx",
+    "app/error.tsx",
+  ];
+  for (const rel of mainLandmarkFiles) {
+    const src = fs.readFileSync(path.join(process.cwd(), rel), "utf8");
+    assert.ok(
+      src.includes('<main id="main-content" tabIndex={-1}'),
+      `${rel} must place id="main-content" tabIndex={-1} directly on <main>`,
+    );
+  }
 
   // SC 2.4.7 & 2.4.11 Focus Visible & Focus Not Obscured + SC 2.5.8 Target Size + Reduced Motion
   const cssSrc = fs.readFileSync(path.join(process.cwd(), "app/globals.css"), "utf8");
@@ -1765,6 +1788,7 @@ test("A14 WCAG 2.2 AA: contrast >= 4.5:1, skip-link target, focus-not-obscured, 
   assert.ok(cssSrc.includes("prefers-reduced-motion: reduce"), "Reduced motion media query must be present");
   assert.ok(cssSrc.includes("forced-colors: active"), "Forced colors focus ring must be present");
   assert.ok(cssSrc.includes("background: #007a2b"), "Hero primary green button contrast fill must be present");
+  assert.ok(cssSrc.includes(".footer-bottom {\n  padding-bottom: 88px;"), "Footer must reserve bottom clearance for Support FAB");
 
   // SupportWidget: focus restoration, Escape, ARIA tablist/tabpanel/log, en-GB Minimise label, aria-describedby errors
   const supportSrc = fs.readFileSync(path.join(process.cwd(), "app/components/SupportWidget.tsx"), "utf8");
@@ -1779,10 +1803,11 @@ test("A14 WCAG 2.2 AA: contrast >= 4.5:1, skip-link target, focus-not-obscured, 
   assert.ok(ctaSrc.includes('role="dialog"') && ctaSrc.includes('aria-modal="true"'), "Pathway chooser must be an accessible modal dialog");
   assert.ok(ctaSrc.includes('e.key === "Tab"'), "Pathway chooser modal must trap Tab focus");
 
-  // AuthForm: accessible authentication (no paste blocking, valid aria-describedby for confirm & consent)
+  // AuthForm: accessible authentication (no paste blocking, valid aria-describedby, focus first invalid field)
   const authSrc = fs.readFileSync(path.join(process.cwd(), "app/auth/AuthForm.tsx"), "utf8");
   assert.equal(authSrc.includes("onPaste"), false, "AuthForm must never block password pasting (SC 3.3.8)");
   assert.ok(authSrc.includes('id="auth-consent-err"'), "Sign-up consent error must have an aria-describedby target");
+  assert.ok(authSrc.includes('focusInvalidField("auth-email")'), "AuthForm must focus first invalid field on failed submit");
 
   // SC 2.4.2 Page Titled: every App Router page.tsx exports metadata or generateMetadata
   const requiredMetadataPages = [

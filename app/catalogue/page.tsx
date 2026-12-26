@@ -52,7 +52,7 @@ export default async function CataloguePage({
   return (
     <>
       <Header initialUserEmail={userEmail} />
-      <main className="section programme-page">
+      <main id="main-content" tabIndex={-1} className="section programme-page">
         <div className="overline">Published Scholarly Archive</div>
         <h1>Published Issues &amp; Proceedings Catalogue</h1>
         <p className="lead">

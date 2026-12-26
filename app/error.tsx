@@ -7,7 +7,7 @@ export default function GlobalError({ reset }: { error: Error & { digest?: strin
   return (
     <>
       <Header />
-      <main className="status-page">
+      <main id="main-content" tabIndex={-1} className="status-page">
         <div className="status-card">
           <span className="status-code">Notice</span>
           <h1>Something went wrong</h1>

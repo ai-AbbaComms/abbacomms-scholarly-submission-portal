@@ -57,7 +57,7 @@ export default async function SubmissionReceiptPage({
     | undefined;
 
   return (
-    <main className="receipt-page">
+    <main id="main-content" tabIndex={-1} className="receipt-page">
       <div className="receipt-toolbar no-print">
         <Link href={`/workspace/${role}/submissions/${id}`} className="button outline">
           ← Back to submission

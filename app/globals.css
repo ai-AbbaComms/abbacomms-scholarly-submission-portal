@@ -1701,4 +1701,22 @@ summary:focus-visible,
   }
 }
 
+/* Skip-link target focus indicator & floating Support FAB footer clearance */
+main#main-content:focus-visible {
+  outline: 3px solid #c89b3c;
+  outline-offset: -3px;
+}
+main#main-content:focus:not(:focus-visible) {
+  outline: none;
+}
+.footer-bottom {
+  padding-bottom: 88px;
+}
+.app-content-footer {
+  padding-bottom: 88px;
+}
+.auth-stage {
+  padding-bottom: 92px;
+}
+
 
