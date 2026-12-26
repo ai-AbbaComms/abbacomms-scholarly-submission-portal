@@ -42,7 +42,11 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
 
           <div className="auth-aside-footer">
             <span>© {new Intl.DateTimeFormat("en-GB", { year: "numeric", timeZone: "Africa/Lagos" }).format(new Date())} Abba Communications &amp; Innovation Limited</span>
-            <span>AICIC 2027 · AJIC Journal</span>
+            <nav className="auth-aside-legal" aria-label="Legal and ethics policies">
+              <Link href="/privacy">Privacy Policy</Link>
+              <span aria-hidden="true">·</span>
+              <Link href="/policies">Ethics &amp; Policies</Link>
+            </nav>
           </div>
         </div>
       </aside>
@@ -58,6 +62,11 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           </Link>
         </div>
         <div className="auth-stage-inner">{children}</div>
+        <footer className="auth-stage-footer" aria-label="Portal legal links">
+          <Link href="/privacy">Privacy Policy &amp; Confidentiality</Link>
+          <span aria-hidden="true">·</span>
+          <Link href="/policies">Publication Ethics &amp; Policies</Link>
+        </footer>
       </main>
     </div>
   );

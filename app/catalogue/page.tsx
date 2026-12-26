@@ -22,12 +22,13 @@ export const metadata: Metadata = {
 export default async function CataloguePage({
   searchParams,
 }: {
-  searchParams: Promise<{ programme?: string }>;
+  searchParams: Promise<{ programme?: string; q?: string }>;
 }) {
   const params = await searchParams;
   const rawProg = (params.programme || "").toUpperCase();
   const initialProgramme: "ALL" | ProgrammeCode =
     rawProg === "AJIC" || rawProg === "AICIC" ? rawProg : "ALL";
+  const initialQuery = (params.q || "").trim().slice(0, 120);
 
   let userEmail: string | null = null;
   let editions: PublicCatalogueEdition[] = [];
@@ -59,7 +60,11 @@ export default async function CataloguePage({
           Official published editions of the AbbaComms Journal of Innovation &amp; Communication (AJIC) and the AbbaComms International Conference on Innovation &amp; Communication (AICIC). Only formally published editions and published records appear in this catalogue.
         </p>
 
-        <PublicCatalogueView editions={editions} initialProgramme={initialProgramme} />
+        <PublicCatalogueView
+          editions={editions}
+          initialProgramme={initialProgramme}
+          initialQuery={initialQuery}
+        />
 
         <p className="note" style={{ marginTop: 28 }}>
           Looking to submit a manuscript? Review{" "}

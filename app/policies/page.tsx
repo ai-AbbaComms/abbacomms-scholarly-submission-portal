@@ -109,7 +109,7 @@ export default async function PoliciesPage() {
         <PolicyNavigator
           sections={POLICIES}
           navLabel="Policy sections"
-          searchPlaceholder="Filter policies (e.g. waiver, peer review, AI, ISBN, CC BY)…"
+          searchPlaceholder="Filter policies (e.g. waiver, AI, ISBN)…"
         />
 
         <section className="policy-cta-box">

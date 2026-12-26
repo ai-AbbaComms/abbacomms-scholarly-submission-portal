@@ -89,7 +89,7 @@ export default async function PrivacyPage() {
         <PolicyNavigator
           sections={PRIVACY_SECTIONS}
           navLabel="Privacy policy sections"
-          searchPlaceholder="Filter privacy sections (e.g. ORCID, confidentiality, retention, AI)…"
+          searchPlaceholder="Filter privacy (e.g. ORCID, AI, data)…"
         />
 
         <section className="policy-cta-box">

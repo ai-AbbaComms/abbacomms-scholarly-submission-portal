@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   editionKindLabel,
   formatEditionPublicationLabel,
@@ -16,12 +16,48 @@ function nonBreakingId(value: string): string {
 export function PublicCatalogueView({
   editions,
   initialProgramme = "ALL",
+  initialQuery = "",
 }: {
   editions: PublicCatalogueEdition[];
   initialProgramme?: "ALL" | ProgrammeCode;
+  initialQuery?: string;
 }) {
   const [programme, setProgramme] = useState<"ALL" | ProgrammeCode>(initialProgramme);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
+
+  // Sync catalogue filter state with URL (?programme=...&q=...) for shareable links & refresh persistence
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    if (programme === "ALL") {
+      url.searchParams.delete("programme");
+    } else {
+      url.searchParams.set("programme", programme);
+    }
+    const cleanQ = query.trim();
+    if (!cleanQ) {
+      url.searchParams.delete("q");
+    } else {
+      url.searchParams.set("q", cleanQ);
+    }
+    const nextRelative = `${url.pathname}${url.search}${url.hash}`;
+    const currentRelative = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (nextRelative !== currentRelative) {
+      window.history.replaceState(window.history.state, "", nextRelative);
+    }
+  }, [programme, query]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onPopState = () => {
+      const sp = new URLSearchParams(window.location.search);
+      const rawProg = (sp.get("programme") || "").toUpperCase();
+      setProgramme(rawProg === "AJIC" || rawProg === "AICIC" ? rawProg : "ALL");
+      setQuery((sp.get("q") || "").trim().slice(0, 120));
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -100,7 +136,7 @@ export function PublicCatalogueView({
             type="search"
             className="policy-search-input"
             aria-label="Search published editions, articles, authors, or keywords"
-            placeholder="Search issue title, article, author, keyword, ISSN, or ISBN…"
+            placeholder="Search title, author, ISSN, or ISBN…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -185,47 +221,50 @@ export function PublicCatalogueView({
                       Published articles ({items.length})
                     </h3>
                     <ol className="catalogue-article-list">
-                      {items.map((item) => (
-                        <li key={`${edition.id}-${item.item_order}`} className="catalogue-article-item">
-                          <div className="catalogue-article-top">
-                            {item.article_number && (
-                              <span className="detail-meta-pill num-cell">{item.article_number}</span>
+                      {items.map((item) => {
+                        const itemKey = `${edition.id}-${item.item_order}`;
+                        return (
+                          <li key={itemKey} className="catalogue-article-item">
+                            <div className="catalogue-article-top">
+                              {item.article_number && (
+                                <span className="detail-meta-pill num-cell">{item.article_number}</span>
+                              )}
+                              {item.page_range && (
+                                <span className="catalogue-article-pages num-cell">pp. {item.page_range}</span>
+                              )}
+                              {item.doi && (
+                                <a
+                                  href={`https://doi.org/${encodeURIComponent(item.doi)}`}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="inline-text-link catalogue-article-doi"
+                                >
+                                  DOI: {item.doi} ↗
+                                </a>
+                              )}
+                            </div>
+                            <h4>{item.title}</h4>
+                            {Array.isArray(item.authors) && item.authors.length > 0 && (
+                              <p className="catalogue-article-authors">
+                                {item.authors
+                                  .map((a) => (a.affiliation ? `${a.display_name} (${a.affiliation})` : a.display_name))
+                                  .join(" · ")}
+                              </p>
                             )}
-                            {item.page_range && (
-                              <span className="catalogue-article-pages num-cell">pp. {item.page_range}</span>
+                            {item.keywords && (
+                              <p className="catalogue-article-keywords">
+                                <strong>Keywords:</strong> {item.keywords}
+                              </p>
                             )}
-                            {item.doi && (
-                              <a
-                                href={`https://doi.org/${encodeURIComponent(item.doi)}`}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="inline-text-link catalogue-article-doi"
-                              >
-                                DOI: {item.doi} ↗
-                              </a>
+                            {item.abstract && (
+                              <details className="catalogue-abstract-details">
+                                <summary>Read abstract</summary>
+                                <p>{item.abstract}</p>
+                              </details>
                             )}
-                          </div>
-                          <h4>{item.title}</h4>
-                          {Array.isArray(item.authors) && item.authors.length > 0 && (
-                            <p className="catalogue-article-authors">
-                              {item.authors
-                                .map((a) => (a.affiliation ? `${a.display_name} (${a.affiliation})` : a.display_name))
-                                .join(" · ")}
-                            </p>
-                          )}
-                          {item.keywords && (
-                            <p className="catalogue-article-keywords">
-                              <strong>Keywords:</strong> {item.keywords}
-                            </p>
-                          )}
-                          {item.abstract && (
-                            <details className="catalogue-abstract-details">
-                              <summary>Read abstract</summary>
-                              <p>{item.abstract}</p>
-                            </details>
-                          )}
-                        </li>
-                      ))}
+                          </li>
+                        );
+                      })}
                     </ol>
                   </>
                 ) : (

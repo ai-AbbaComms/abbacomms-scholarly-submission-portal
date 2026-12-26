@@ -573,7 +573,7 @@ h3{color:var(--navy)}
 .policy-toc a:hover{border-color:#00275d;background:#eef4fb}
 .policy-toc a span{color:#8a6518;font-weight:800}
 .policy-sections{display:grid;gap:16px}
-.policy-card{padding:22px 24px;border:1px solid #dce5ed;border-radius:14px;background:white;box-shadow:0 4px 14px #00275d06;scroll-margin-top:24px}
+.policy-card{padding:22px 24px;border:1px solid #dce5ed;border-radius:14px;background:white;box-shadow:0 4px 14px #00275d06;scroll-margin-top:96px}
 .policy-card-head{display:flex;align-items:center;gap:12px;margin-bottom:10px}
 .policy-num{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:8px;background:#00275d;color:white;font-size:12px;font-weight:800;flex:none}
 .policy-card h2{margin:0;font-size:20px;letter-spacing:-.4px;color:var(--navy)}
@@ -1818,6 +1818,31 @@ main#main-content:focus:not(:focus-visible) {
 .btn-subtle:disabled {
   opacity: 0.52;
   cursor: not-allowed;
+}
+
+/* UI Tour 10: suppress redundant native search clear icon & guarantee floating support/back-top safe clearance */
+.policy-search-input::-webkit-search-cancel-button,
+.table-toolbar input[type="search"]::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.support-root {
+  bottom: max(20px, env(safe-area-inset-bottom));
+}
+
+.back-to-top-btn {
+  bottom: max(20px, env(safe-area-inset-bottom));
+  max-width: calc(100vw - 108px);
+}
+
+.policies-page,
+.programme-page {
+  padding-bottom: max(96px, calc(84px + env(safe-area-inset-bottom)));
+}
+
+.footer-bottom {
+  padding-bottom: max(92px, calc(84px + env(safe-area-inset-bottom)));
 }
 
 

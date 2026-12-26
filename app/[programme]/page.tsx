@@ -146,9 +146,27 @@ export default async function ProgrammePage({ params }: { params: Promise<{ prog
   const liveDeadlineAt = info ? info.deadline_at : (item.code === "AICIC" ? "2027-03-31T23:59:00+01:00" : null);
   const aicicOpenNow = Date.now() >= new Date(AICIC_OPENS_AT_ISO).getTime();
 
+  const formatLongWatDateTime = (iso: string) => {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return formatWatDateTime(iso);
+    const datePart = new Intl.DateTimeFormat("en-GB", {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+      timeZone: "Africa/Lagos",
+    }).format(d);
+    const timePart = new Intl.DateTimeFormat("en-GB", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+      timeZone: "Africa/Lagos",
+    }).format(d);
+    return `${datePart}, ${timePart} WAT (UTC+1)`;
+  };
+
   const schedule = AICIC_SCHEDULE.map((m) =>
     m.label === "Submission deadline"
-      ? { ...m, date: liveDeadlineAt ? formatWatDateTime(liveDeadlineAt) : "Rolling intake" }
+      ? { ...m, date: liveDeadlineAt ? formatLongWatDateTime(liveDeadlineAt) : "Rolling intake" }
       : m
   );
 
@@ -180,7 +198,7 @@ export default async function ProgrammePage({ params }: { params: Promise<{ prog
               <div className="callout-box intake-notice-amber">
                 <strong>AICIC 2027 Intake Opens 16 January 2027</strong>
                 <p>
-                  Formal manuscript submission opens on <strong>16 January 2027 (00:00 WAT)</strong> and closes <strong>31 March 2027, 23:59 WAT</strong>. You can prepare and save your draft in your workspace now using <strong>Prepare draft</strong>.
+                  Formal manuscript submission opens on <strong>16 January 2027 (00:00 WAT)</strong> and closes <strong>31 March 2027, 23:59 WAT</strong>. You can prepare and save your draft in your workspace now using <strong>Prepare AICIC 2027 draft</strong>.
                 </p>
               </div>
             )}
@@ -210,7 +228,7 @@ export default async function ProgrammePage({ params }: { params: Promise<{ prog
             </div>
           </div>
 
-          {item.code === "AJIC" && (
+          {item.code === "AJIC" ? (
             <aside className="programme-trust-card" aria-label="AJIC Publisher, Editorial Office and Archive overview">
               <div className="overline">JOURNAL MASTHEAD &amp; TRUST</div>
               <dl className="trust-mini-dl">
@@ -246,6 +264,40 @@ export default async function ProgrammePage({ params }: { params: Promise<{ prog
                   tab="ticket"
                   category="General Inquiry"
                   subject="AJIC Editorial Office Enquiry"
+                />
+              </div>
+            </aside>
+          ) : (
+            <aside className="programme-trust-card" aria-label="AICIC 2027 Conference Masthead and Key Facts">
+              <div className="overline">CONFERENCE MASTHEAD &amp; TRUST</div>
+              <dl className="trust-mini-dl">
+                <div>
+                  <dt>Organiser</dt>
+                  <dd>Abba Communications &amp; Innovation Limited (Nigeria)</dd>
+                </div>
+                <div>
+                  <dt>Conference Dates &amp; Format</dt>
+                  <dd>14–15 August 2027 · Fully Virtual</dd>
+                </div>
+                <div>
+                  <dt>Proceedings ISBNs</dt>
+                  <dd>Digital <span className="nowrap-id">978&#8209;978&#8209;64444&#8209;7&#8209;5</span> · Print <span className="nowrap-id">978&#8209;978&#8209;64444&#8209;8&#8209;2</span></dd>
+                </div>
+                <div>
+                  <dt>Registration Fees</dt>
+                  <dd>
+                    Registration fees will be announced.{" "}
+                    <a href="#key-facts" className="inline-text-link">View full schedule ↓</a>
+                  </dd>
+                </div>
+              </dl>
+              <div className="trust-card-actions">
+                <SupportTriggerButton
+                  label="Contact AICIC Conference Desk"
+                  className="button outline"
+                  tab="ticket"
+                  category="General Inquiry"
+                  subject="AICIC 2027 Conference Enquiry"
                 />
               </div>
             </aside>

@@ -2081,6 +2081,42 @@ test("Branded auth emails: all 5 HTML + plain-text templates, ASP navy/green/gol
   assert.ok(setupSrc.includes("smtp.resend.com") && setupSrc.includes("noreply@abbacomms.com") && setupSrc.includes("AbbaComms Scholarly Portal (ASP)"));
 });
 
+test("UI Tour 10 refinements: catalogue URL state, floating clearance, unified AICIC/AJIC hero & en-GB dates, policy scroll-margin, auth legal links, placeholders & search-cancel", () => {
+  const cataloguePageSrc = fs.readFileSync(path.join(process.cwd(), "app/catalogue/page.tsx"), "utf8");
+  const catalogueViewSrc = fs.readFileSync(path.join(process.cwd(), "app/components/PublicCatalogueView.tsx"), "utf8");
+  const progPageSrc = fs.readFileSync(path.join(process.cwd(), "app/[programme]/page.tsx"), "utf8");
+  const authLayoutSrc = fs.readFileSync(path.join(process.cwd(), "app/auth/layout.tsx"), "utf8");
+  const policiesSrc = fs.readFileSync(path.join(process.cwd(), "app/policies/page.tsx"), "utf8");
+  const privacySrc = fs.readFileSync(path.join(process.cwd(), "app/privacy/page.tsx"), "utf8");
+  const cssSrc = fs.readFileSync(path.join(process.cwd(), "app/globals.css"), "utf8");
+
+  // 1. Catalogue URL state (?programme=&q= synced via replaceState + popstate)
+  assert.ok(cataloguePageSrc.includes("initialQuery={initialQuery}"), "/catalogue must pass initialQuery from ?q= searchParam");
+  assert.ok(catalogueViewSrc.includes("window.history.replaceState") && catalogueViewSrc.includes('addEventListener("popstate"'), "PublicCatalogueView must sync filters with URL and popstate");
+
+  // 2. Floating support / back-top safe clearance down to 320px
+  assert.ok(cssSrc.includes("max-width: calc(100vw - 108px)"), "Back-to-top button must reserve safe clearance from Support FAB");
+  assert.ok(cssSrc.includes("padding-bottom: max(96px, calc(84px + env(safe-area-inset-bottom)))"), "Pages must reserve safe bottom clearance for floating buttons");
+
+  // 3. Unified AICIC / AJIC hero pattern & full-month en-GB date format (zero fee invention)
+  assert.ok(progPageSrc.includes("CONFERENCE MASTHEAD &amp; TRUST") && progPageSrc.includes("JOURNAL MASTHEAD &amp; TRUST"), "Both AICIC and AJIC must render matching masthead trust cards");
+  assert.ok(progPageSrc.includes("Registration fees will be announced."), "AICIC masthead must keep official held fee wording");
+  assert.ok(progPageSrc.includes("formatLongWatDateTime"), "AICIC schedule must use consistent full-month en-GB date format");
+
+  // 4. Policy anchor scroll-margin-top: 96px (no 24px override)
+  assert.ok(cssSrc.includes(".policy-card{padding:22px 24px;border:1px solid #dce5ed;border-radius:14px;background:white;box-shadow:0 4px 14px #00275d06;scroll-margin-top:96px}"), ".policy-card must use scroll-margin-top: 96px");
+
+  // 5. Auth footer privacy & ethics links (desktop aside + mobile stage)
+  assert.ok(authLayoutSrc.includes('className="auth-aside-legal"') && authLayoutSrc.includes('className="auth-stage-footer"'), "Auth layout must render legal links on both desktop aside and stage footer");
+  assert.ok(authLayoutSrc.includes('href="/privacy"') && authLayoutSrc.includes('href="/policies"'), "Auth footer must link to /privacy and /policies");
+
+  // 6. Concise placeholders & suppress redundant WebKit search cancel icon
+  assert.ok(policiesSrc.includes('searchPlaceholder="Filter policies (e.g. waiver, AI, ISBN)…"'), "Policies search placeholder must be concise");
+  assert.ok(privacySrc.includes('searchPlaceholder="Filter privacy (e.g. ORCID, AI, data)…"'), "Privacy search placeholder must be concise");
+  assert.ok(catalogueViewSrc.includes('placeholder="Search title, author, ISSN, or ISBN…"'), "Catalogue search placeholder must be concise");
+  assert.ok(cssSrc.includes("::-webkit-search-cancel-button"), "CSS must suppress redundant native search cancel icon alongside custom Clear button");
+});
+
 
 
 

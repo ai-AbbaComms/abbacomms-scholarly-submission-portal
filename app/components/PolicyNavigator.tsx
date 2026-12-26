@@ -15,7 +15,7 @@ export type PolicySectionItem = {
 export function PolicyNavigator({
   sections,
   navLabel,
-  searchPlaceholder = "Search sections (e.g. waiver, ORCID, peer review, AI)…",
+  searchPlaceholder = "Filter sections (e.g. waiver, ORCID, AI)…",
 }: {
   sections: readonly PolicySectionItem[];
   navLabel: string;

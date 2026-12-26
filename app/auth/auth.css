@@ -118,6 +118,12 @@
 .auth-context-banner strong{font-size:14px;color:var(--navy)}
 .auth-context-banner small{font-size:12.5px;color:#3f556b;line-height:1.45}
 .auth-context-storage a{color:#00275d;font-weight:700;text-decoration:underline}
+.auth-aside-legal{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
+.auth-aside-legal a{color:#e2edf8;text-decoration:underline;text-underline-offset:2px}
+.auth-aside-legal a:hover{color:#ffffff}
+.auth-stage-footer{width:min(100%,460px);margin-top:18px;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;font-size:12.5px;color:#475569}
+.auth-stage-footer a{color:#00275d;font-weight:600;text-decoration:underline;text-underline-offset:2px}
+.auth-stage-footer a:hover{color:#046c4e}
 .auth-optional{font-weight:500;color:#475569;font-size:12px}
 .auth-field-hint{font-size:12px;color:#475569;line-height:1.45}
 .field-inline-error{display:block;font-size:12px;font-weight:650;color:#b91c1c;line-height:1.4}
