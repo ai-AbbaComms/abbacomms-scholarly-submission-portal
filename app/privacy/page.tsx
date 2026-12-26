@@ -88,7 +88,7 @@ export default async function PrivacyPage() {
           How Abba Communications &amp; Innovation Limited protects researcher personal data, confidential manuscripts, and double-anonymous peer-review records across the AbbaComms International Conference on Innovation and Communication (AICIC 2027) and the AbbaComms Journal of Innovation and Communication (AJIC).
         </p>
         <p className="policy-dates-meta">
-          <strong>Effective date:</strong> 24 December 2026 · <strong>Last reviewed:</strong> 25 December 2026 (WAT, Africa/Lagos) · <strong>Data Controller:</strong> Abba Communications &amp; Innovation Limited
+          <strong>Policy Version:</strong> 1.0 · <strong>Effective date:</strong> 24 December 2026 · <strong>Last reviewed:</strong> 26 December 2026 (West Africa Time, WAT · Africa/Lagos) · <strong>Data Controller:</strong> Abba Communications &amp; Innovation Limited
         </p>
 
         <PolicyNavigator

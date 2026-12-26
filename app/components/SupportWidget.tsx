@@ -18,10 +18,10 @@ type UserTicket = {
 };
 
 const QUICK_PROMPTS = [
-  "How do I submit to AICIC 2027?",
+  "How do I prepare an AICIC 2027 draft?",
   "What file formats are accepted?",
-  "How does peer review work?",
-  "What are the fees and waivers?",
+  "How does double-anonymous review work?",
+  "How do AJIC fees and waivers work?",
 ];
 
 const CATEGORIES = [
@@ -90,7 +90,7 @@ export function SupportWidget() {
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       role: "assistant",
-      text: "Hello! This is the automated AbbaComms Portal Assistant. Ask about AICIC 2027, AJIC submissions, peer review, or fee waivers — or switch to Submit Ticket to reach our human Editorial & Technical Desk (typical reply: within 2 working days, WAT).",
+      text: "Hello! This is the automated AbbaComms Portal Assistant. Ask about AICIC 2027 or AJIC draft preparation, guidelines, peer review, or fee waivers — or switch to Submit Ticket to reach our human Editorial & Technical Desk (typical reply: within 2 working days, West Africa Time / WAT).",
     },
   ]);
   const [input, setInput] = useState("");
@@ -100,6 +100,7 @@ export function SupportWidget() {
   const [email, setEmail] = useState("");
   const [category, setCategory] = useState<(typeof CATEGORIES)[number]>("Submission Issue");
   const [subject, setSubject] = useState("");
+  const [submissionRef, setSubmissionRef] = useState("");
   const [message, setMessage] = useState("");
   const [attachChat, setAttachChat] = useState(true);
   const [ticketBusy, setTicketBusy] = useState(false);
@@ -110,6 +111,7 @@ export function SupportWidget() {
   const [myTickets, setMyTickets] = useState<UserTicket[]>([]);
   const [loadedUser, setLoadedUser] = useState(false);
 
+  const chatListRef = useRef<HTMLDivElement>(null);
   const chatEndRef = useRef<HTMLDivElement>(null);
   const fabRef = useRef<HTMLButtonElement>(null);
   const lastTriggerRef = useRef<HTMLElement | null>(null);
@@ -164,9 +166,14 @@ export function SupportWidget() {
   }, [open]);
 
   useEffect(() => {
-    if (open && tab === "chat") {
-      chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (!open || tab !== "chat") return;
+    if (messages.length <= 1 && !thinking) {
+      requestAnimationFrame(() => {
+        if (chatListRef.current) chatListRef.current.scrollTop = 0;
+      });
+      return;
     }
+    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, thinking, open, tab]);
 
   useEffect(() => {
@@ -270,7 +277,9 @@ export function SupportWidget() {
           email: email.trim(),
           category,
           subject: subject.trim(),
-          message: message.trim(),
+          message: submissionRef.trim()
+            ? `[Submission Reference: ${submissionRef.trim()}]\n\n${message.trim()}`
+            : message.trim(),
           pageUrl: pathname,
           chatContext: attachChat && messages.length > 1 ? messages.slice(-8) : [],
         }),
@@ -282,6 +291,7 @@ export function SupportWidget() {
       }
       setTicketReceipt(data.reference);
       setSubject("");
+      setSubmissionRef("");
       setMessage("");
       setTicketSubmitted(false);
       setTouched({});
@@ -384,7 +394,7 @@ export function SupportWidget() {
                   Need a human reply? Open ticket →
                 </button>
               </div>
-              <div className="support-messages" role="log" aria-live="polite" aria-relevant="additions text">
+              <div ref={chatListRef} className="support-messages" role="log" aria-live="polite" aria-relevant="additions text">
                 {messages.map((m, i) => (
                   <div key={i} className={`support-bubble ${m.role}`}>
                     <FormattedMessage text={m.text} />
@@ -482,6 +492,19 @@ export function SupportWidget() {
                     <select value={category} onChange={(e) => setCategory(e.target.value as (typeof CATEGORIES)[number])}>
                       {CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>)}
                     </select>
+                  </label>
+                  {(category === "Payment & Billing" || /waiver/i.test(subject)) && (
+                    <div className="support-privacy-note" role="note">
+                      <strong>AJIC Pre-Submission Fee Waiver Checklist:</strong> Please include (1) institutional affiliation &amp; country, (2) intended AJIC article type, (3) brief rationale for waiver/reduction, and (4) confirmation that this request is made <strong>before</strong> submitting your manuscript.
+                    </div>
+                  )}
+                  <label>
+                    <span>Submission reference <small className="auth-optional">(optional — leave blank for pre-submission enquiries)</small></span>
+                    <input
+                      value={submissionRef}
+                      onChange={(e) => setSubmissionRef(e.target.value)}
+                      placeholder="e.g. AICIC27-0001 or AJIC-0001 (optional)"
+                    />
                   </label>
                   <label>
                     <span>Subject <span className="req-star" aria-hidden="true">*</span><span className="sr-only"> (required)</span></span>

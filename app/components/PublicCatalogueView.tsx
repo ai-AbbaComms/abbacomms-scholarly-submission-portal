@@ -271,7 +271,7 @@ export function PublicCatalogueView({
                 ) : (
                   <div className="catalogue-empty-items">
                     <p>
-                      Individual article records for this edition will appear here once bound and verified in the portal archive.
+                      Individual article records for this edition are currently being indexed into the portal catalogue. Please consult the official AJIC website for published issue details.
                     </p>
                     <div className="catalogue-empty-links">
                       {edition.programme_code === "AJIC" ? (

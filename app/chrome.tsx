@@ -161,9 +161,9 @@ export function Footer() {
           <h4>Pathways</h4>
           <ul>
             <li><Link href="/aicic">AICIC 2027 Conference</Link></li>
-            <li><Link href="/ajic">AJIC Journal</Link></li>
+            <li><Link href="/ajic">AJIC Call for Papers &amp; Journal</Link></li>
             <li><Link href="/catalogue">Published Catalogue</Link></li>
-            <li><Link href="/workspace/author?section=new">Prepare a Draft</Link></li>
+            <li><Link href="/workspace/author?section=new">Prepare a Draft (Account)</Link></li>
             <li><Link href="/policies#charges-waivers">Fee Waivers &amp; APC Policy</Link></li>
           </ul>
         </div>

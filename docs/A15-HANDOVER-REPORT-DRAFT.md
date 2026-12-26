@@ -52,3 +52,4 @@
 - **`aicic.` / `ajic.` subdomains** — not created or promoted
 - **Live DOI minting / registration** — held (preparation only)
 - **Official public intake launch** — both programmes remain in pre-launch draft-only mode until Admin enables them
+- **External Google Form submission link retirement** — flagged for Prof. Abba's decision on when to retire/redirect any existing Google Form link on `abbacomms.com` to ASP upon official launch

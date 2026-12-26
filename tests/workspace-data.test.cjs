@@ -2223,7 +2223,7 @@ test("Audit 11 P0-P3 & Prof. Abba pre-launch controls: sitemap/robots, pre-launc
   assert.ok(heroCtaSrc.includes("Submissions are currently closed for both programmes"), "Pathway chooser dialog must state submissions are closed when both programmes are closed");
   assert.ok(homeSrc.includes("Submissions are currently closed for both programmes (draft-only mode)"), "Home hero copy must explicitly state submissions are currently closed");
   assert.ok(progSrc.includes('intakeOpenNow ? "Submit a Manuscript →" : "Prepare AJIC Draft →"'), "AJIC lower link must use Prepare AJIC Draft when closed");
-  assert.ok(chromeSrc.includes(">Prepare a Draft<"), "Footer pathways link must use Prepare a Draft wording");
+  assert.ok(chromeSrc.includes(">Prepare a Draft (Account)<"), "Footer pathways link must use honest Prepare a Draft (Account) wording");
 });
 
 test("Server-side createSubmissionAction enforces pre-launch intake gating for both AICIC (scheduled) and AJIC (closed_draft) with zero DB writes", async () => {

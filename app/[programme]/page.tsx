@@ -230,6 +230,11 @@ export default async function ProgrammePage({ params }: { params: Promise<{ prog
                 Publication Ethics &amp; Policies
               </Link>
             </div>
+            {!userEmail && !intakeOpenNow && (
+              <p className="note" style={{ marginTop: 10 }}>
+                Selecting <strong>{item.code === "AICIC" ? "Prepare AICIC Draft" : "Prepare AJIC Draft"}</strong> takes you to Sign In / Create Account so your private draft is saved securely in your Author workspace.
+              </p>
+            )}
           </div>
 
           {item.code === "AJIC" ? (
@@ -357,7 +362,7 @@ export default async function ProgrammePage({ params }: { params: Promise<{ prog
                 <tbody>
                   <tr>
                     <th scope="row">Publication schedule</th>
-                    <td>Twice annually · April Issue &amp; October Issue (rolling year-round intake)</td>
+                    <td>Twice annually · April Issue &amp; October Issue ({intakeOpenNow ? "rolling year-round intake" : "rolling intake once portal launch opens"})</td>
                   </tr>
                   <tr>
                     <th scope="row">ISSNs</th>

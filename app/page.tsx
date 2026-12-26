@@ -107,11 +107,11 @@ export default async function Home() {
             </div>
             <div>
               <strong>Double-Anonymous</strong>
-              <span>Independent Peer Review &amp; COI Checks</span>
+              <span>Independent Peer Review &amp; Conflict of Interest (COI) Checks</span>
             </div>
             <div>
               <strong>COPE-Aligned</strong>
-              <span>Cross-Programme Originality Screening</span>
+              <span>Committee on Publication Ethics Standards &amp; Originality Screening</span>
             </div>
           </div>
         </section>
@@ -196,11 +196,11 @@ export default async function Home() {
                 </div>
                 <div>
                   <dt>Licence</dt>
-                  <dd>CC BY 4.0 (authors retain copyright)</dd>
+                  <dd>Creative Commons Attribution 4.0 (CC BY 4.0) — authors retain copyright</dd>
                 </div>
                 <div>
-                  <dt>APC &amp; Waivers</dt>
-                  <dd>APC USD 150 (after acceptance only) · <Link href="/policies#charges-waivers" className="inline-text-link">Waiver policy</Link></dd>
+                  <dt>Article Processing Charge (APC) &amp; Waivers</dt>
+                  <dd>USD 150 (after acceptance only) · <Link href="/policies#charges-waivers" className="inline-text-link">Waiver policy</Link></dd>
                 </div>
               </dl>
               <div className="path-actions">
@@ -232,7 +232,7 @@ export default async function Home() {
                   num: "01",
                   tag: "Intake",
                   title: "Prepare draft & receive a reference",
-                  desc: "Choose AICIC 2027 or AJIC, select your track and category, upload your PDF or DOCX manuscript, and receive an official reference number upon submission.",
+                  desc: "Choose AICIC 2027 or AJIC, select your track and category, upload your anonymised manuscript (editable Word .doc/.docx for AJIC; PDF, DOC, or DOCX for AICIC 2027), and receive an official reference number once intake opens.",
                   icon: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M12 18v-6M9 15h6",
                 },
                 {
