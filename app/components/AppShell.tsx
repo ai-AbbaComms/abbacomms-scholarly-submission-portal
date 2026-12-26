@@ -113,8 +113,13 @@ export function AppShell({
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [pendingHref, setPendingHref] = useState<string | null>(null);
   const menuBtnRef = useRef<HTMLButtonElement>(null);
   const closeSidebarRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    setPendingHref(null);
+  }, [activeRole, activeSection]);
 
   function closeMobileNav() {
     setMobileOpen(false);
@@ -187,9 +192,12 @@ export function AppShell({
               id="workspace-role-select"
               className="app-role-select"
               value={selectedRole}
+              disabled={pendingHref === "role-switch"}
               onChange={(e) => {
+                const target = `/workspace/${e.target.value}`;
+                setPendingHref("role-switch");
                 setMobileOpen(false);
-                router.push(`/workspace/${e.target.value}`);
+                router.push(target);
               }}
             >
               {availableRoles.map((r) => (
@@ -205,16 +213,21 @@ export function AppShell({
           <div className="app-nav-heading">{ROLE_NAMES[selectedRole].toUpperCase()}</div>
           {navItems.map((item) => {
             const isCurrent = activeRole !== "account" && activeSection === item.key;
+            const isPending = pendingHref === item.href && !isCurrent;
             return (
               <Link
                 key={item.key}
                 href={item.href}
-                className={`app-nav-item ${isCurrent ? "active" : ""}`}
+                className={`app-nav-item ${isCurrent ? "active" : ""} ${isPending ? "is-pending" : ""}`}
                 aria-current={isCurrent ? "page" : undefined}
-                onClick={() => setMobileOpen(false)}
+                aria-busy={isPending || undefined}
+                onClick={() => {
+                  if (!isCurrent) setPendingHref(item.href);
+                  setMobileOpen(false);
+                }}
               >
                 <NavIcon name={item.icon} />
-                <span>{item.label}</span>
+                <span>{item.label}{isPending ? " …" : ""}</span>
               </Link>
             );
           })}
@@ -224,12 +237,16 @@ export function AppShell({
           <div className="app-nav-heading">ACCOUNT</div>
           <Link
             href="/account"
-            className={`app-nav-item ${activeRole === "account" ? "active" : ""}`}
+            className={`app-nav-item ${activeRole === "account" ? "active" : ""} ${pendingHref === "/account" && activeRole !== "account" ? "is-pending" : ""}`}
             aria-current={activeRole === "account" ? "page" : undefined}
-            onClick={() => setMobileOpen(false)}
+            aria-busy={pendingHref === "/account" && activeRole !== "account" ? true : undefined}
+            onClick={() => {
+              if (activeRole !== "account") setPendingHref("/account");
+              setMobileOpen(false);
+            }}
           >
             <NavIcon name="user" />
-            <span>Profile &amp; ORCID</span>
+            <span>Profile &amp; ORCID{pendingHref === "/account" && activeRole !== "account" ? " …" : ""}</span>
           </Link>
         </nav>
 

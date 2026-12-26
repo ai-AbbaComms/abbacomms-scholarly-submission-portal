@@ -49,6 +49,25 @@ export function OriginalityPanel({
   const [notice, setNotice] = useState<{ type: "ok" | "error"; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
 
+  const [drafts, setDrafts] = useState<Record<string, { status: SimilarityFlagRow["status"]; note: string }>>(() => {
+    const initial: Record<string, { status: SimilarityFlagRow["status"]; note: string }> = {};
+    for (const f of flags) {
+      initial[f.id] = { status: f.status, note: f.editorial_note || "" };
+    }
+    return initial;
+  });
+
+  function getDraft(flag: SimilarityFlagRow) {
+    return drafts[flag.id] || { status: flag.status, note: flag.editorial_note || "" };
+  }
+
+  function updateDraft(flag: SimilarityFlagRow, patch: Partial<{ status: SimilarityFlagRow["status"]; note: string }>) {
+    setDrafts((prev) => ({
+      ...prev,
+      [flag.id]: { ...getDraft(flag), ...patch },
+    }));
+  }
+
   function handleRerun() {
     setNotice(null);
     startTransition(async () => {
@@ -62,18 +81,21 @@ export function OriginalityPanel({
     });
   }
 
-  function handleResolve(e: FormEvent<HTMLFormElement>, flagId: string) {
+  function handleResolve(e: FormEvent<HTMLFormElement>, flag: SimilarityFlagRow) {
     e.preventDefault();
     setNotice(null);
-    const fd = new FormData(e.currentTarget);
-    const status = String(fd.get("status") || "Cleared") as SimilarityFlagRow["status"];
-    const editorialNote = String(fd.get("editorial_note") || "");
+    const draft = getDraft(flag);
+    const cleanNote = draft.note.trim();
+    if (cleanNote.length < 10) {
+      setNotice({ type: "error", text: "Please provide an editorial explanation (at least 10 characters) before recording a disposition." });
+      return;
+    }
     startTransition(async () => {
       const res = await resolveSimilarityFlagAction({
-        flagId,
+        flagId: flag.id,
         submissionId,
-        status,
-        editorialNote,
+        status: draft.status,
+        editorialNote: cleanNote,
       });
       setNotice(res.ok ? { type: "ok", text: res.message || "Disposition recorded." } : { type: "error", text: res.error });
       if (res.ok) router.refresh();
@@ -136,69 +158,88 @@ export function OriginalityPanel({
           {pendingFlags > 0 && (
             <div className="live-alert" role="status">
               <strong>{pendingFlags} overlap flag(s) awaiting editorial assessment</strong>
-              <span>Similarity flags trigger human editorial assessment; final decisions remain with authorised editors.</span>
+              <span>Screening cannot advance to peer review until every pending overlap flag has a recorded editorial disposition and explanation.</span>
             </div>
           )}
 
-          {flags.map((flag) => (
-            <article key={flag.id} className="similarity-flag-card">
-              <div className="similarity-flag-head">
-                <div>
-                  <span className={`status-pill ${flag.status === "Cleared" || flag.status === "Extension verified" ? "green" : flag.status === "Rejected as duplicate" ? "red" : "gold"}`}>
-                    {flag.status}
-                  </span>
-                  <span className="detail-meta-pill">{MATCH_LABELS[flag.match_type]}</span>
-                  <span className="detail-meta-pill">{Number(flag.similarity_score).toFixed(0)}% match</span>
+          {flags.map((flag) => {
+            const draft = getDraft(flag);
+            const noteLen = draft.note.trim().length;
+            const isDirty = draft.status !== flag.status || draft.note.trim() !== (flag.editorial_note || "").trim();
+            const canSubmit = !pending && noteLen >= 10 && isDirty;
+            return (
+              <article key={flag.id} className="similarity-flag-card">
+                <div className="similarity-flag-head">
+                  <div>
+                    <span className={`status-pill ${flag.status === "Cleared" || flag.status === "Extension verified" ? "green" : flag.status === "Rejected as duplicate" ? "red" : "gold"}`}>
+                      {flag.status}
+                    </span>
+                    <span className="detail-meta-pill">{MATCH_LABELS[flag.match_type]}</span>
+                    <span className="detail-meta-pill">{Number(flag.similarity_score).toFixed(0)}% match</span>
+                  </div>
+                  {flag.matched_submission_id && (
+                    <Link
+                      href={`/workspace/${role}/submissions/${flag.matched_submission_id}`}
+                      className="account-text-link"
+                    >
+                      Inspect matched record →
+                    </Link>
+                  )}
                 </div>
-                {flag.matched_submission_id && (
-                  <Link
-                    href={`/workspace/${role}/submissions/${flag.matched_submission_id}`}
-                    className="account-text-link"
-                  >
-                    Inspect matched record →
-                  </Link>
+
+                <p style={{ margin: "6px 0 0", fontSize: 13.5 }}>{flag.details}</p>
+
+                {flag.editorial_note && (
+                  <p className="muted-note">
+                    <strong>Editorial decision note:</strong> {flag.editorial_note}
+                    {flag.reviewed_at ? ` · ${formatWatDateTime(flag.reviewed_at)}` : ""}
+                  </p>
                 )}
-              </div>
 
-              <p style={{ margin: "6px 0 0", fontSize: 13.5 }}>{flag.details}</p>
-
-              {flag.editorial_note && (
-                <p className="muted-note">
-                  <strong>Editorial decision note:</strong> {flag.editorial_note}
-                  {flag.reviewed_at ? ` · ${formatWatDateTime(flag.reviewed_at)}` : ""}
-                </p>
-              )}
-
-              <form className="portal-form" style={{ marginTop: 10 }} onSubmit={(e) => handleResolve(e, flag.id)}>
-                <div className="form-grid-2">
-                  <label className="form-field">
-                    <span>Editorial disposition</span>
-                    <select name="status" defaultValue={flag.status}>
-                      <option value="Pending review">Pending review</option>
-                      <option value="Cleared">Cleared (distinct scholarship)</option>
-                      <option value="Extension verified">Extension verified (valid AICIC → AJIC extension)</option>
-                      <option value="Rejected as duplicate">Rejected as duplicate / overlapping publication</option>
-                    </select>
-                  </label>
-                  <label className="form-field">
-                    <span>Editorial explanation (recorded in audit trail)</span>
-                    <input
-                      name="editorial_note"
-                      required
-                      minLength={5}
-                      defaultValue={flag.editorial_note || ""}
-                      placeholder="Explain editorial assessment of this overlap…"
-                    />
-                  </label>
-                </div>
-                <div className="form-actions">
-                  <button type="submit" className="button primary" disabled={pending}>
-                    Record disposition
-                  </button>
-                </div>
-              </form>
-            </article>
-          ))}
+                <form className="portal-form" style={{ marginTop: 10 }} onSubmit={(e) => handleResolve(e, flag)}>
+                  <div className="form-grid-2">
+                    <label className="form-field">
+                      <span>Editorial disposition</span>
+                      <select
+                        name="status"
+                        value={draft.status}
+                        onChange={(e) => updateDraft(flag, { status: e.target.value as SimilarityFlagRow["status"] })}
+                      >
+                        <option value="Pending review">Pending review</option>
+                        <option value="Cleared">Cleared (distinct scholarship)</option>
+                        <option value="Extension verified">Extension verified (valid AICIC → AJIC extension)</option>
+                        <option value="Rejected as duplicate">Rejected as duplicate / overlapping publication</option>
+                      </select>
+                    </label>
+                    <label className="form-field">
+                      <span>Editorial explanation (required, min 10 chars — recorded in audit trail)</span>
+                      <input
+                        name="editorial_note"
+                        required
+                        minLength={10}
+                        value={draft.note}
+                        onChange={(e) => updateDraft(flag, { note: e.target.value })}
+                        placeholder="Explain editorial assessment of this overlap (min 10 characters)…"
+                      />
+                    </label>
+                  </div>
+                  <div className="form-actions">
+                    <button
+                      type="submit"
+                      className="button primary"
+                      disabled={!canSubmit}
+                      title={!isDirty ? "Modify disposition or explanation to save" : noteLen < 10 ? "Explanation must be at least 10 characters" : undefined}
+                    >
+                      Record disposition
+                    </button>
+                    {noteLen > 0 && noteLen < 10 && (
+                      <small className="muted-note">{10 - noteLen} more character(s) required.</small>
+                    )}
+                  </div>
+                </form>
+              </article>
+            );
+          })}
         </div>
       )}
     </section>

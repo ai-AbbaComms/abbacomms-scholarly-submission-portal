@@ -1719,4 +1719,105 @@ main#main-content:focus:not(:focus-visible) {
   padding-bottom: 92px;
 }
 
+/* Round 9: filter counts, pagination, audit details, pending nav, bad-section notice & disabled buttons */
+.table-filter-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  font-size: 13px;
+  color: #334155;
+}
+
+.bad-section-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 0 0 18px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: #fffbeb;
+  border: 1px solid #f59e0b;
+  color: #92400e;
+  font-size: 13.5px;
+}
+
+.app-nav-item.is-pending {
+  opacity: 0.78;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.audit-details-expand {
+  margin-top: 6px;
+}
+
+.audit-details-expand summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--navy);
+  user-select: none;
+}
+
+.audit-details-dl {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.audit-details-dl > div {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.audit-details-dl dt {
+  font-weight: 700;
+  color: #334155;
+}
+
+.audit-details-dl dd {
+  margin: 0;
+  color: #0f172a;
+  overflow-wrap: anywhere;
+}
+
+.audit-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #e2e8f0;
+  font-size: 13px;
+  color: #475569;
+}
+
+.audit-pagination-btns {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.button:disabled,
+.btn-subtle:disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
+}
+
 

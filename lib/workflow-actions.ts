@@ -406,18 +406,91 @@ export async function submitReviewAction(input: {
   return { ok: true, data: data as { review_id: string; stage: string }, message: "Structured review submitted." };
 }
 
+async function assertTrackChairScope(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  submissionId: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "Authentication required." };
+
+  const [{ data: sub }, { data: rolesData }] = await Promise.all([
+    supabase.from("submissions").select("programme_code, track_id").eq("id", submissionId).maybeSingle(),
+    supabase
+      .from("programme_roles")
+      .select("programme_code, role, track_id, suspended_at")
+      .eq("user_id", user.id),
+  ]);
+
+  if (!sub) return { ok: false, error: "Submission not found or access denied." };
+  const activeRoles = ((rolesData || []) as {
+    programme_code: ProgrammeCode;
+    role: PortalRole;
+    track_id: string | null;
+    suspended_at?: string | null;
+  }[]).filter((r) => !r.suspended_at);
+
+  // Programme-wide authorised staff for this submission's programme
+  if (activeRoles.some((r) => r.role === "admin" && r.programme_code === sub.programme_code)) {
+    return { ok: true };
+  }
+  if (sub.programme_code === "AJIC" && activeRoles.some((r) => r.role === "editor" && r.programme_code === "AJIC")) {
+    return { ok: true };
+  }
+  if (sub.programme_code === "AICIC" && activeRoles.some((r) => r.role === "committee" && r.programme_code === "AICIC")) {
+    return { ok: true };
+  }
+
+  // Track Chairs are strictly scoped to their assigned AICIC track(s)
+  const chairTrackIds = activeRoles
+    .filter((r) => r.role === "chair" && r.programme_code === "AICIC" && Boolean(r.track_id))
+    .map((r) => r.track_id as string);
+
+  if (sub.programme_code === "AICIC" && chairTrackIds.includes(sub.track_id)) {
+    return { ok: true };
+  }
+
+  return { ok: false, error: "Access restricted: Track Chairs can only manage submissions within their assigned AICIC track." };
+}
+
 export async function recordScreeningAction(input: {
   submissionId: string;
   outcome: "Complete and in scope" | "Return for correction" | "Clarify scope with author";
   note: string;
 }): Promise<ActionResult<string>> {
   const supabase = await createClient();
+  const scopeCheck = await assertTrackChairScope(supabase, input.submissionId);
+  if (!scopeCheck.ok) return scopeCheck;
+
+  const cleanNote = (input.note || "").trim();
+  if (input.outcome !== "Complete and in scope" && cleanNote.length < 5) {
+    return { ok: false, error: "Feedback to the author (at least 5 characters) is required when returning or clarifying a submission." };
+  }
+
+  // Block advancing screening to peer review whenever unresolved overlap flags exist
+  if (input.outcome === "Complete and in scope") {
+    const { data: pendingFlags, error: flagErr } = await supabase
+      .from("similarity_flags")
+      .select("id")
+      .eq("submission_id", input.submissionId)
+      .eq("status", "Pending review");
+
+    if (flagErr) {
+      return { ok: false, error: friendlyWorkflowError(flagErr.message, "Could not verify originality flags before advancing screening.") };
+    }
+    if (Array.isArray(pendingFlags) && pendingFlags.length > 0) {
+      return {
+        ok: false,
+        error: `Cannot advance screening while ${pendingFlags.length} overlap flag(s) remain unresolved. Record an editorial disposition with explanation first.`,
+      };
+    }
+  }
+
   const { data, error } = await supabase.rpc("record_screening", {
     p_submission_id: input.submissionId,
     p_outcome: input.outcome,
-    p_note: input.note,
+    p_note: cleanNote,
   });
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: friendlyWorkflowError(error.message, "Could not record screening outcome.") };
   revalidatePortal(input.submissionId);
   return { ok: true, data: String(data), message: `Screening recorded: ${input.outcome}.` };
 }
@@ -433,13 +506,16 @@ export async function inviteReviewerAction(input: {
   dueAt?: string;
 }): Promise<ActionResult<string>> {
   const supabase = await createClient();
+  const scopeCheck = await assertTrackChairScope(supabase, input.submissionId);
+  if (!scopeCheck.ok) return scopeCheck;
+
   const { data, error } = await supabase.rpc("invite_reviewer", {
     p_submission_id: input.submissionId,
     p_reviewer_id: input.reviewerId,
     p_note: input.note || null,
     p_due_at: input.dueAt || null,
   });
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: friendlyWorkflowError(error.message, "Could not invite reviewer.") };
 
   if (input.reviewerEmail) {
     await dispatchPortalEmail({
@@ -461,12 +537,20 @@ export async function recordChairRecommendationAction(input: {
   rationale: string;
 }): Promise<ActionResult> {
   const supabase = await createClient();
+  const scopeCheck = await assertTrackChairScope(supabase, input.submissionId);
+  if (!scopeCheck.ok) return scopeCheck;
+
+  const cleanRationale = (input.rationale || "").trim();
+  if (cleanRationale.length < 10) {
+    return { ok: false, error: "Reasoned rationale (at least 10 characters) is required for a Track Chair recommendation." };
+  }
+
   const { error } = await supabase.rpc("record_chair_recommendation", {
     p_submission_id: input.submissionId,
     p_recommendation: input.recommendation,
-    p_rationale: input.rationale,
+    p_rationale: cleanRationale,
   });
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: friendlyWorkflowError(error.message, "Could not record recommendation.") };
   revalidatePortal(input.submissionId);
   return { ok: true, message: "Track Chair recommendation recorded for committee review." };
 }
@@ -527,6 +611,9 @@ export async function inviteToAjicAction(input: {
   title: string;
 }): Promise<ActionResult> {
   const supabase = await createClient();
+  const scopeCheck = await assertTrackChairScope(supabase, input.submissionId);
+  if (!scopeCheck.ok) return scopeCheck;
+
   const { error } = await supabase.rpc("invite_to_ajic", {
     p_submission_id: input.submissionId,
     p_note: input.note,
@@ -842,6 +929,14 @@ export async function updateProgrammeFeeAction(input: {
   amountMajor: number;
   currency: "NGN" | "USD";
 }): Promise<ActionResult> {
+  if (input.programme === "AICIC") {
+    return { ok: false, error: "AICIC 2027 conference fee amount is currently held pending formal approval." };
+  }
+  if (input.programme === "AJIC") {
+    if (input.currency !== "USD" || Number(input.amountMajor) !== 150) {
+      return { ok: false, error: "AJIC Article Processing Charge (APC) is fixed by policy at USD 150 (payable after acceptance only)." };
+    }
+  }
   if (input.feeRequired && input.amountMajor <= 0) {
     return { ok: false, error: "Fee amount must be greater than zero when payment is required." };
   }
@@ -860,6 +955,9 @@ export async function updateProgrammeFeeAction(input: {
 
 export async function runOriginalityCheckAction(submissionId: string): Promise<ActionResult<{ flags_found: number }>> {
   const supabase = await createClient();
+  const scopeCheck = await assertTrackChairScope(supabase, submissionId);
+  if (!scopeCheck.ok) return scopeCheck;
+
   const { data: sub } = await supabase
     .from("submissions")
     .select("reference, title")
@@ -871,7 +969,7 @@ export async function runOriginalityCheckAction(submissionId: string): Promise<A
   const { data, error } = await supabase.rpc("run_originality_check", {
     p_submission_id: submissionId,
   });
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: friendlyWorkflowError(error.message, "Could not run originality check.") };
   revalidatePortal(submissionId);
   const count = (data as { flags_found?: number } | null)?.flags_found ?? 0;
   return {
@@ -892,12 +990,20 @@ export async function resolveSimilarityFlagAction(input: {
   editorialNote: string;
 }): Promise<ActionResult> {
   const supabase = await createClient();
+  const scopeCheck = await assertTrackChairScope(supabase, input.submissionId);
+  if (!scopeCheck.ok) return scopeCheck;
+
+  const cleanNote = (input.editorialNote || "").trim();
+  if (cleanNote.length < 10) {
+    return { ok: false, error: "An editorial explanation of at least 10 characters is required to record an overlap disposition." };
+  }
+
   const { error } = await supabase.rpc("resolve_similarity_flag", {
     p_flag_id: input.flagId,
     p_status: input.status,
-    p_editorial_note: input.editorialNote,
+    p_editorial_note: cleanNote,
   });
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: friendlyWorkflowError(error.message, "Could not record overlap disposition.") };
   revalidatePortal(input.submissionId);
   return { ok: true, message: `Overlap flag marked as "${input.status}".` };
 }

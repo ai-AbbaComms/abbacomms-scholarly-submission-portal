@@ -247,6 +247,70 @@ export function formatAuditEventSummary(
   return parts.length ? parts.join(" · ") : `Workflow action recorded (${action})`;
 }
 
+export function getRedactedAuditEntries(
+  action: string,
+  details: Record<string, unknown> | null | undefined,
+): { label: string; value: string }[] {
+  if (!details || typeof details !== "object") {
+    return [];
+  }
+  if (action === "file.uploaded") {
+    const kind = String(details.kind || details.file_kind || "manuscript");
+    return [{ label: "File kind", value: kind }];
+  }
+  const entries: { label: string; value: string }[] = [];
+  for (const [key, value] of Object.entries(details)) {
+    const lower = key.toLowerCase();
+    if (
+      REDACTED_KEYS.has(lower) ||
+      lower.includes("filename") ||
+      lower.includes("file_name") ||
+      lower.includes("path") ||
+      lower.includes("secret") ||
+      lower.includes("token") ||
+      lower.includes("password")
+    ) {
+      continue;
+    }
+    if (value === null || value === undefined || value === "") continue;
+
+    if (lower.includes("email") || lower.includes("recipient")) {
+      entries.push({ label: formatKeyLabel(key), value: maskEmail(String(value)) });
+      continue;
+    }
+    if (lower.includes("failure_code") || lower === "error" || lower.includes("delivery note")) {
+      entries.push({ label: formatKeyLabel(key), value: redactAuditFailure(String(value)) });
+      continue;
+    }
+    if (Array.isArray(value)) {
+      const cleaned = value
+        .slice(0, 6)
+        .map((v) =>
+          String(v)
+            .replace(EMAIL_REGEX, (m) => maskEmail(m))
+            .replace(FILENAME_REGEX, "[manuscript file]"),
+        )
+        .join(", ");
+      entries.push({
+        label: formatKeyLabel(key),
+        value: value.length > 6 ? `${cleaned} (+${value.length - 6} more)` : cleaned || "0 items",
+      });
+      continue;
+    }
+    if (typeof value === "object") {
+      continue;
+    }
+    const text = String(value)
+      .replace(EMAIL_REGEX, (m) => maskEmail(m))
+      .replace(FILENAME_REGEX, "[manuscript file]");
+    entries.push({
+      label: formatKeyLabel(key),
+      value: text.length > 240 ? `${text.slice(0, 237)}…` : text,
+    });
+  }
+  return entries;
+}
+
 /**
  * Validates an ORCID identifier against the standard format and ISO 7064 (MOD 11-2) check digit.
  * Format: 0000-0000-0000-000[0-9X]

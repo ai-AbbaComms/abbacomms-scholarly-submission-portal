@@ -13,7 +13,22 @@ export const metadata: Metadata = {
   description: "Manage your researcher display name, institutional affiliation, country, and authenticated ORCID iD.",
 };
 
-type RoleRow = { programme_code: ProgrammeCode; role: PortalRole; track_id: string | null };
+type RoleRow = {
+  programme_code: ProgrammeCode;
+  role: PortalRole;
+  track_id: string | null;
+  suspended_at?: string | null;
+};
+
+const WORKSPACE_LABELS: Record<PortalRole, string> = {
+  author: "Author workspace",
+  reviewer: "Reviewer workspace",
+  chair: "Track Chair workspace",
+  editor: "Journal Editor workspace",
+  committee: "Scientific Committee workspace",
+  production: "Production Desk",
+  admin: "Portal Administration",
+};
 
 export default async function AccountPage({
   searchParams,
@@ -27,11 +42,13 @@ export default async function AccountPage({
 
   const [{ data: profile }, { data: roleRows }] = await Promise.all([
     supabase.from("profiles").select("display_name, affiliation, country, orcid").eq("user_id", user.id).maybeSingle(),
-    supabase.from("programme_roles").select("programme_code, role, track_id").eq("user_id", user.id),
+    supabase.from("programme_roles").select("programme_code, role, track_id, suspended_at").eq("user_id", user.id),
   ]);
 
-  const roles = (roleRows || []) as RoleRow[];
-  const availableRoles = Array.from(new Set(roles.map((r) => r.role)));
+  const allRoles = (roleRows || []) as RoleRow[];
+  const activeRoles = allRoles.filter((r) => !r.suspended_at);
+  const suspendedRoles = allRoles.filter((r) => Boolean(r.suspended_at));
+  const availableRoles = Array.from(new Set(activeRoles.map((r) => r.role)));
   if (!availableRoles.length) availableRoles.push("author");
 
   const displayName = profile?.display_name?.trim() || user.email?.split("@")[0] || "Researcher";
@@ -76,23 +93,14 @@ export default async function AccountPage({
       <section className="app-card">
         <div className="app-card-head">
           <div>
-            <h2>Assigned workspaces</h2>
-            <p>Use the role switcher in the left sidebar or select a workspace below.</p>
+            <h2>Assigned workspaces ({availableRoles.length})</h2>
+            <p>Use the role switcher in the left sidebar or open an active workspace directly below.</p>
           </div>
         </div>
         <div className="account-staff-links">
           {availableRoles.map((roleKey) => {
-            const progs = Array.from(new Set(roles.filter((r) => r.role === roleKey).map((r) => r.programme_code))).join(" · ");
-            const label =
-              roleKey === "author"
-                ? "Author workspace"
-                : roleKey === "reviewer"
-                  ? "Reviewer workspace"
-                  : roleKey === "chair"
-                    ? "Track Chair workspace"
-                    : roleKey === "editor"
-                      ? "Journal Editor workspace"
-                      : "Portal Administration";
+            const progs = Array.from(new Set(activeRoles.filter((r) => r.role === roleKey).map((r) => r.programme_code))).join(" · ");
+            const label = WORKSPACE_LABELS[roleKey] || "Workspace";
             return (
               <Link className="account-staff-link" href={`/workspace/${roleKey}`} key={roleKey}>
                 <span>
@@ -104,6 +112,13 @@ export default async function AccountPage({
             );
           })}
         </div>
+        {suspendedRoles.length > 0 && (
+          <p className="muted-note" style={{ marginTop: 12 }}>
+            Suspended role assignment(s):{" "}
+            {suspendedRoles.map((r) => `${r.programme_code} ${WORKSPACE_LABELS[r.role] || r.role}`).join(", ")}.
+            Contact an Administrator if this requires review.
+          </p>
+        )}
       </section>
     </AppShell>
   );

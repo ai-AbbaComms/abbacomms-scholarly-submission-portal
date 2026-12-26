@@ -97,7 +97,6 @@ export default async function PoliciesPage() {
     <>
       <Header initialUserEmail={userEmail} />
       <main id="main-content" tabIndex={-1} className="section policies-page">
-        <Link className="back-link" href="/">← Back to AbbaComms Scholarly Portal (ASP)</Link>
         <div className="overline">GOVERNANCE &amp; TRANSPARENCY</div>
         <h1>Publication Ethics &amp; Policies</h1>
         <p className="lead">

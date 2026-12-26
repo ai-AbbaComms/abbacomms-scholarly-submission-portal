@@ -19,24 +19,34 @@ export type EditorialAppealRow = {
 export function AppealsPanel({
   programme,
   appeals,
+  submissions = [],
 }: {
   programme: ProgrammeCode;
   appeals: EditorialAppealRow[];
+  submissions?: { id: string; reference: string; title: string }[];
 }) {
   const router = useRouter();
   const [recordType, setRecordType] = useState<"Appeal" | "Correction" | "Retraction">("Appeal");
+  const [selectedSubmissionId, setSelectedSubmissionId] = useState("");
   const [summary, setSummary] = useState("");
   const [notice, setNotice] = useState<{ type: "ok" | "error"; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
 
   function handleCreate(e: FormEvent) {
     e.preventDefault();
+    if (summary.trim().length < 10) return;
     setNotice(null);
     startTransition(async () => {
-      const res = await createEditorialAppealAction({ programme, recordType, summary });
+      const res = await createEditorialAppealAction({
+        programme,
+        submissionId: selectedSubmissionId || null,
+        recordType,
+        summary,
+      });
       setNotice(res.ok ? { type: "ok", text: res.message || "Record logged." } : { type: "error", text: res.error });
       if (res.ok) {
         setSummary("");
+        setSelectedSubmissionId("");
         router.refresh();
       }
     });
@@ -67,27 +77,45 @@ export function AppealsPanel({
           </div>
         </div>
         <form className="portal-form" onSubmit={handleCreate}>
+          <div className="form-grid-2">
+            <label className="form-field">
+              <span>Record type</span>
+              <select value={recordType} onChange={(e) => setRecordType(e.target.value as typeof recordType)}>
+                <option value="Appeal">Author Appeal</option>
+                <option value="Correction">Published Correction / Corrigendum</option>
+                <option value="Retraction">Retraction / Expression of Concern</option>
+              </select>
+            </label>
+            <label className="form-field">
+              <span>Linked manuscript (optional)</span>
+              <select value={selectedSubmissionId} onChange={(e) => setSelectedSubmissionId(e.target.value)}>
+                <option value="">General / not linked to a specific manuscript</option>
+                {submissions.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.reference} — {s.title.slice(0, 68)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
           <label className="form-field">
-            <span>Record type</span>
-            <select value={recordType} onChange={(e) => setRecordType(e.target.value as typeof recordType)}>
-              <option value="Appeal">Author Appeal</option>
-              <option value="Correction">Published Correction / Corrigendum</option>
-              <option value="Retraction">Retraction / Expression of Concern</option>
-            </select>
-          </label>
-          <label className="form-field">
-            <span>Case summary &amp; manuscript reference</span>
+            <span>Case summary &amp; grounds (required, min 10 characters)</span>
             <textarea
               required
               minLength={10}
               rows={3}
               value={summary}
               onChange={(e) => setSummary(e.target.value)}
-              placeholder="Include manuscript reference, grounds for appeal or correction, and supporting evidence…"
+              placeholder="Include grounds for appeal or correction and supporting evidence…"
             />
           </label>
           <div className="form-actions">
-            <button type="submit" className="button primary" disabled={pending}>
+            <button
+              type="submit"
+              className="button primary"
+              disabled={pending || summary.trim().length < 10}
+              title={summary.trim().length < 10 ? "Enter at least 10 characters to log a record" : undefined}
+            >
               {pending ? "Logging…" : "Log formal record"}
             </button>
           </div>

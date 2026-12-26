@@ -80,12 +80,19 @@ export function ProfileEditor({
     });
   }
 
+  const isDirty =
+    displayName.trim() !== initial.display_name.trim() ||
+    affiliation.trim() !== initial.affiliation.trim() ||
+    country !== initial.country ||
+    orcid.trim() !== initial.orcid.trim();
+  const isValid = displayName.trim().length >= 2;
+
   return (
     <form className="profile-form" onSubmit={onSubmit}>
       <div className="profile-grid">
         <label className="form-field">
           <span>Full display name</span>
-          <input required maxLength={120} value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
+          <input required minLength={2} maxLength={120} value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
         </label>
         <label className="form-field">
           <span>Institution / Affiliation</span>
@@ -151,7 +158,12 @@ export function ProfileEditor({
         </p>
       )}
       <div className="form-actions">
-        <button type="submit" className="button primary" disabled={pending}>
+        <button
+          type="submit"
+          className="button primary"
+          disabled={pending || !isDirty || !isValid}
+          title={!isDirty ? "Modify a profile field to save changes" : !isValid ? "Display name must be at least 2 characters" : undefined}
+        >
           {pending ? "Saving profile…" : "Save researcher profile"}
         </button>
       </div>

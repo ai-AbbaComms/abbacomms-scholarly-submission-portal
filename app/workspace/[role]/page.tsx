@@ -159,6 +159,8 @@ export default async function WorkspacePage({
   if (!VALID_ROLES.has(rawRole as PortalRole)) notFound();
   const role = rawRole as PortalRole;
   const section = resolveSection(role, query.section, query.new);
+  const rawSectionParam = query.section?.trim() || "";
+  const unknownSectionNotice = rawSectionParam && rawSectionParam !== section ? rawSectionParam : null;
   const programme = query.programme === "AICIC" || query.programme === "AJIC" ? query.programme : null;
 
   const supabase = await createClient();
@@ -168,11 +170,12 @@ export default async function WorkspacePage({
   }
 
   const [{ data: allRoles }, { data: profile }] = await Promise.all([
-    supabase.from("programme_roles").select("programme_code, role, track_id").eq("user_id", user.id),
+    supabase.from("programme_roles").select("programme_code, role, track_id, suspended_at").eq("user_id", user.id),
     supabase.from("profiles").select("display_name").eq("user_id", user.id).maybeSingle(),
   ]);
 
-  const userRoles = (allRoles || []) as { programme_code: ProgrammeCode; role: PortalRole; track_id: string | null }[];
+  const userRoles = ((allRoles || []) as { programme_code: ProgrammeCode; role: PortalRole; track_id: string | null; suspended_at?: string | null }[])
+    .filter((r) => !r.suspended_at);
   if (!userRoles.some((r) => r.role === role)) redirect("/account");
 
   const availableRoles = Array.from(new Set(userRoles.map((r) => r.role)));
@@ -298,32 +301,52 @@ export default async function WorkspacePage({
         submissions = (papers || []).map((row) => ({ ...row, track_name: trackMap.get(row.track_id) || "" })) as TableSubmissionItem[];
       }
     }
-  } else if (role === "chair" || role === "editor" || role === "committee" || role === "production" || (role === "admin" && section === "submissions")) {
-    let q = supabase
-      .from("submissions")
-      .select("id, reference, programme_code, track_id, category, title, stage, current_round, updated_at")
-      .order("updated_at", { ascending: false })
-      .limit(200);
-    if (role === "chair" || role === "committee") q = q.eq("programme_code", "AICIC");
-    if (role === "editor") q = q.eq("programme_code", "AJIC");
-    if (role === "production") {
-      q = q.in("stage", ["Accepted", "Final files received"]);
-      if (section === "ajic") q = q.eq("programme_code", "AJIC");
-      if (section === "aicic") q = q.eq("programme_code", "AICIC");
-    }
-    const { data } = await q;
-    submissions = (data || []).map((row) => ({ ...row, track_name: trackMap.get(row.track_id) || "" })) as TableSubmissionItem[];
-    if ((role === "chair" || role === "editor") && section === "ready") {
-      submissions = submissions.filter((s) => s.stage === "Recommendation");
-    }
-    if (role === "chair" && section === "overdue") {
-      submissions = submissions.filter((s) => s.stage === "In review");
-    }
-    if (role === "committee" && section === "decisions") {
-      submissions = submissions.filter((s) => s.stage === "Decision recorded");
-    }
-    if (role === "committee" && section === "final") {
-      submissions = submissions.filter((s) => ["Accepted", "Final files received"].includes(s.stage));
+  } else if (role === "chair" || role === "editor" || role === "committee" || role === "production" || (role === "admin" && (section === "submissions" || section === "editions"))) {
+    const chairTrackIds =
+      role === "chair"
+        ? Array.from(
+            new Set(
+              userRoles
+                .filter((r) => r.role === "chair" && r.programme_code === "AICIC" && r.track_id)
+                .map((r) => r.track_id as string),
+            ),
+          )
+        : [];
+
+    if (role === "chair" && chairTrackIds.length === 0) {
+      // Fail closed: a Track Chair without an assigned track_id sees no unassigned/other-track papers
+      submissions = [];
+    } else {
+      let q = supabase
+        .from("submissions")
+        .select("id, reference, programme_code, track_id, category, title, stage, current_round, updated_at")
+        .order("updated_at", { ascending: false })
+        .limit(200);
+      if (role === "chair") {
+        q = q.eq("programme_code", "AICIC").in("track_id", chairTrackIds);
+      } else if (role === "committee") {
+        q = q.eq("programme_code", "AICIC");
+      }
+      if (role === "editor") q = q.eq("programme_code", "AJIC");
+      if (role === "production") {
+        q = q.in("stage", ["Accepted", "Final files received"]);
+        if (section === "ajic") q = q.eq("programme_code", "AJIC");
+        if (section === "aicic") q = q.eq("programme_code", "AICIC");
+      }
+      const { data } = await q;
+      submissions = (data || []).map((row) => ({ ...row, track_name: trackMap.get(row.track_id) || "" })) as TableSubmissionItem[];
+      if ((role === "chair" || role === "editor") && section === "ready") {
+        submissions = submissions.filter((s) => s.stage === "Recommendation");
+      }
+      if (role === "chair" && section === "overdue") {
+        submissions = submissions.filter((s) => s.stage === "In review");
+      }
+      if (role === "committee" && section === "decisions") {
+        submissions = submissions.filter((s) => s.stage === "Decision recorded");
+      }
+      if (role === "committee" && section === "final") {
+        submissions = submissions.filter((s) => ["Accepted", "Final files received"].includes(s.stage));
+      }
     }
   }
 
@@ -362,7 +385,15 @@ export default async function WorkspacePage({
     review_policy: ReviewPolicyConfig;
     notification_templates: Record<string, string>;
   }[] = [];
-  let auditEvents: { id: number; programme_code: string | null; action: string; details: Record<string, unknown>; created_at: string }[] = [];
+  let auditEvents: {
+    id: number;
+    actor_id?: string | null;
+    actor_name?: string | null;
+    programme_code: string | null;
+    action: string;
+    details: Record<string, unknown>;
+    created_at: string;
+  }[] = [];
   let outboxRows: { id: string; programme_code: string; recipient: string; template_key: string; status: string; created_at: string; sent_at?: string | null; failure_code?: string | null }[] = [];
   let supportTickets: AdminSupportTicket[] = [];
   let scopusMetrics: ScopusMetrics | null = null;
@@ -371,6 +402,7 @@ export default async function WorkspacePage({
   const editionItemsByEdition: Record<string, EditionItemRecord[]> = {};
   let eligibleEditionSubmissions: EligibleEditionSubmission[] = [];
   let allowedEditionProgrammes: ProgrammeCode[] = [];
+  let exportableSubmissionsCount = submissions.length;
   const adminEditionProgrammes: ProgrammeCode[] = Array.from(
     new Set(userRoles.filter((r) => r.role === "admin").map((r) => r.programme_code)),
   );
@@ -457,7 +489,7 @@ export default async function WorkspacePage({
   }
 
   if (role === "admin" && section !== "submissions" && section !== "editions" && section !== "scopus") {
-    const [usersRes, settingsRes, auditRes, outboxRes, ticketsRes, rolesStatusRes] = await Promise.all([
+    const [usersRes, settingsRes, auditRes, outboxRes, ticketsRes, rolesStatusRes, totalSubCountRes] = await Promise.all([
       section === "people" ? supabase.rpc("list_portal_users") : Promise.resolve({ data: [] }),
       section === "settings"
         ? (async () => {
@@ -472,10 +504,10 @@ export default async function WorkspacePage({
           })()
         : Promise.resolve({ data: [] }),
       section === "audit"
-        ? supabase.from("audit_events").select("id, programme_code, action, details, created_at").order("created_at", { ascending: false }).limit(50)
+        ? supabase.from("audit_events").select("id, actor_id, programme_code, action, details, created_at").order("created_at", { ascending: false }).limit(150)
         : Promise.resolve({ data: [] }),
       section === "audit"
-        ? supabase.from("notification_outbox").select("id, programme_code, recipient, template_key, status, created_at, sent_at, failure_code").order("created_at", { ascending: false }).limit(30)
+        ? supabase.from("notification_outbox").select("id, programme_code, recipient, template_key, status, created_at, sent_at, failure_code").order("created_at", { ascending: false }).limit(50)
         : Promise.resolve({ data: [] }),
       section === "support"
         ? supabase.from("support_tickets").select("*").order("created_at", { ascending: false }).limit(50)
@@ -483,7 +515,14 @@ export default async function WorkspacePage({
       section === "people"
         ? supabase.from("programme_roles").select("id, suspended_at")
         : Promise.resolve({ data: [] }),
+      section === "audit"
+        ? supabase.from("submissions").select("id", { count: "exact", head: true })
+        : Promise.resolve({ count: null }),
     ]);
+
+    if (section === "audit" && typeof totalSubCountRes?.count === "number") {
+      exportableSubmissionsCount = totalSubCountRes.count;
+    }
 
     const suspendedRoleMap = new Map<string, boolean>();
     if (Array.isArray(rolesStatusRes?.data)) {
@@ -502,7 +541,31 @@ export default async function WorkspacePage({
       })),
     }));
     settingsRows = (settingsRes.data as typeof settingsRows) || [];
-    auditEvents = (auditRes.data as typeof auditEvents) || [];
+    const rawAuditEvents = (auditRes.data as typeof auditEvents) || [];
+    if (section === "audit" && rawAuditEvents.length > 0) {
+      const actorIds = Array.from(
+        new Set(rawAuditEvents.map((ev) => ev.actor_id).filter((id): id is string => Boolean(id))),
+      );
+      const actorNameMap = new Map<string, string>();
+      if (actorIds.length > 0) {
+        const { data: actorProfiles } = await supabase
+          .from("profiles")
+          .select("user_id, display_name")
+          .in("user_id", actorIds);
+        for (const p of (actorProfiles as { user_id: string; display_name: string | null }[]) || []) {
+          const cleanName = (p.display_name || "").trim();
+          if (cleanName && !cleanName.includes("@")) {
+            actorNameMap.set(p.user_id, cleanName);
+          }
+        }
+      }
+      auditEvents = rawAuditEvents.map((ev) => ({
+        ...ev,
+        actor_name: ev.actor_id ? actorNameMap.get(ev.actor_id) || "Portal staff" : "System",
+      }));
+    } else {
+      auditEvents = rawAuditEvents;
+    }
     outboxRows = (outboxRes.data as typeof outboxRows) || [];
     supportTickets = (ticketsRes.data as AdminSupportTicket[]) || [];
   }
@@ -519,16 +582,29 @@ export default async function WorkspacePage({
         ).length;
 
   const meta = sectionMeta(role, section);
+  const showCsvExport =
+    (role === "admin" && (section === "submissions" || section === "audit")) || role === "committee" || role === "chair";
   const headerAction =
     role === "author" && section === "submissions" ? (
       <Link href="/workspace/author?section=new" className="button primary">+ New submission</Link>
-    ) : (role === "admin" && (section === "submissions" || section === "audit")) || role === "committee" || role === "chair" ? (
-      <a
-        href={`/api/reports/csv${role === "chair" || role === "committee" ? "?programme=AICIC" : ""}`}
-        className="button outline"
-      >
-        Export CSV ↓
-      </a>
+    ) : showCsvExport ? (
+      exportableSubmissionsCount > 0 ? (
+        <a
+          href={`/api/reports/csv${role === "chair" || role === "committee" ? "?programme=AICIC" : ""}`}
+          className="button outline"
+        >
+          Export CSV ↓
+        </a>
+      ) : (
+        <button
+          type="button"
+          className="button outline"
+          disabled
+          title="No submissions available to export"
+        >
+          Export CSV ↓
+        </button>
+      )
     ) : undefined;
 
   return (
@@ -542,6 +618,17 @@ export default async function WorkspacePage({
       userEmail={user.email || ""}
       headerAction={headerAction}
     >
+      {unknownSectionNotice && (
+        <div className="bad-section-notice" role="status">
+          <span>
+            Section <code>{unknownSectionNotice}</code> is not available in this workspace. Showing the default view.
+          </span>
+          <Link href={`/workspace/${role}`} className="btn-subtle">
+            Dismiss
+          </Link>
+        </div>
+      )}
+
       {role === "author" && section === "new" && (
         <LiveSubmissionWizard
           defaultProgramme={programme || "AICIC"}
@@ -576,6 +663,7 @@ export default async function WorkspacePage({
             <LiveSubmissionsTable
               role="author"
               items={submissions}
+              allowedProgrammes={["AICIC", "AJIC"]}
               emptyTitle="No submissions yet"
               emptyDescription="Use the + New submission button above to submit a paper to AICIC 2027 or AJIC."
             />
@@ -613,6 +701,7 @@ export default async function WorkspacePage({
               <LiveSubmissionsTable
                 role="reviewer"
                 items={submissions.filter((item) => !["In review", "Screening"].includes(item.stage))}
+                allowedProgrammes={["AICIC", "AJIC"]}
                 emptyTitle="No completed reviews yet"
                 emptyDescription="Completed and submitted peer reviews will appear in your review history archive."
               />
@@ -628,6 +717,7 @@ export default async function WorkspacePage({
               <LiveSubmissionsTable
                 role="reviewer"
                 items={submissions}
+                allowedProgrammes={["AICIC", "AJIC"]}
                 emptyTitle="No accepted assignments yet"
                 emptyDescription="Accept a review invitation to unlock the manuscript file and review form."
               />
@@ -660,6 +750,7 @@ export default async function WorkspacePage({
             <LiveSubmissionsTable
               role={role}
               items={submissions}
+              allowedProgrammes={role === "chair" ? ["AICIC"] : ["AJIC"]}
               emptyTitle={section === "ready" ? "No manuscripts awaiting decision" : "No submissions in your queue"}
               emptyDescription="Submissions matching your assigned programme and track will appear here automatically."
             />
@@ -668,7 +759,11 @@ export default async function WorkspacePage({
       )}
 
       {role === "editor" && section === "appeals" && (
-        <AppealsPanel programme="AJIC" appeals={appealsList} />
+        <AppealsPanel
+          programme="AJIC"
+          appeals={appealsList}
+          submissions={submissions.map((s) => ({ id: s.id, reference: s.reference, title: s.title }))}
+        />
       )}
 
       {(role === "editor" || role === "admin") && section === "scopus" && (
@@ -694,37 +789,44 @@ export default async function WorkspacePage({
             <article className="app-kpi"><span>Accepted / Final Ready</span><strong>{productionSubmissions.filter((s) => ["Accepted", "Final files received"].includes(s.stage)).length}</strong><small>For AICIC 2027 proceedings</small></article>
           </section>
 
-          {section === "overview" && submissions.length > 0 && (
+          {section === "overview" && (
             <section className="app-card">
               <div className="app-card-head">
                 <div>
                   <h2>Submission totals by track &amp; category</h2>
-                  <p>Consolidated AICIC 2027 distribution across academic tracks and paper categories.</p>
+                  <p>Consolidated AICIC 2027 distribution across all 4 official academic tracks and paper categories.</p>
                 </div>
               </div>
               <div className="disclosure-summary">
                 <div>
-                  <span>By Academic Track</span>
+                  <span>By Official Academic Track (All 4 Tracks)</span>
                   {Object.entries(
-                    submissions.reduce<Record<string, number>>((acc, s) => {
-                      const key = s.track_name || "Unassigned";
-                      acc[key] = (acc[key] || 0) + 1;
-                      return acc;
-                    }, {})
+                    submissions.reduce<Record<string, number>>(
+                      (acc, s) => {
+                        const key = s.track_name || "Unassigned";
+                        acc[key] = (acc[key] || 0) + 1;
+                        return acc;
+                      },
+                      Object.fromEntries(OFFICIAL_AICIC_TRACKS.map((name) => [name, 0])),
+                    ),
                   ).map(([trackName, count]) => (
                     <strong key={trackName}>{trackName}: {count}</strong>
                   ))}
                 </div>
                 <div>
                   <span>By Category</span>
-                  {Object.entries(
-                    submissions.reduce<Record<string, number>>((acc, s) => {
-                      acc[s.category] = (acc[s.category] || 0) + 1;
-                      return acc;
-                    }, {})
-                  ).map(([cat, count]) => (
-                    <strong key={cat}>{cat}: {count}</strong>
-                  ))}
+                  {submissions.length > 0 ? (
+                    Object.entries(
+                      submissions.reduce<Record<string, number>>((acc, s) => {
+                        acc[s.category] = (acc[s.category] || 0) + 1;
+                        return acc;
+                      }, {}),
+                    ).map(([cat, count]) => (
+                      <strong key={cat}>{cat}: {count}</strong>
+                    ))
+                  ) : (
+                    <strong className="muted-note">No submissions recorded yet (0)</strong>
+                  )}
                 </div>
               </div>
             </section>
@@ -740,6 +842,7 @@ export default async function WorkspacePage({
             <LiveSubmissionsTable
               role="committee"
               items={submissions}
+              allowedProgrammes={["AICIC"]}
               emptyTitle="No AICIC 2027 submissions in this view"
               emptyDescription="Submissions across all four official AICIC 2027 tracks appear here."
             />
@@ -758,6 +861,7 @@ export default async function WorkspacePage({
           <LiveSubmissionsTable
             role="production"
             items={submissions}
+            allowedProgrammes={section === "ajic" ? ["AJIC"] : section === "aicic" ? ["AICIC"] : ["AICIC", "AJIC"]}
             emptyTitle="No accepted manuscripts in this production queue"
             emptyDescription="Accepted AICIC 2027 papers and AJIC articles enter production automatically upon formal acceptance."
           />
@@ -782,6 +886,7 @@ export default async function WorkspacePage({
             <LiveSubmissionsTable
               role="admin"
               items={submissions}
+              allowedProgrammes={["AICIC", "AJIC"]}
               emptyTitle="No submissions yet"
               emptyDescription="Manuscripts submitted to AICIC 2027 or AJIC will appear here."
             />
@@ -792,6 +897,7 @@ export default async function WorkspacePage({
       {role === "admin" && section !== "submissions" && section !== "scopus" && section !== "editions" && (
         <LiveAdminPanel
           section={section as "people" | "tracks" | "settings" | "audit" | "support"}
+          currentUserId={user.id}
           users={portalUsers}
           tracks={(allTracks || []) as any}
           settings={settingsRows}

@@ -335,6 +335,7 @@ export function StaffWorkflowPanels({
   reviewers,
   assignedReviewerIds,
   hasDisagreement,
+  unresolvedFlagCount = 0,
   correspondingAuthorEmail,
 }: {
   role: PortalRole;
@@ -351,6 +352,7 @@ export function StaffWorkflowPanels({
   reviewers: ReviewerDirectoryItem[];
   assignedReviewerIds: string[];
   hasDisagreement: boolean;
+  unresolvedFlagCount?: number;
   correspondingAuthorEmail?: string;
 }) {
   const router = useRouter();
@@ -360,6 +362,8 @@ export function StaffWorkflowPanels({
   // Screening
   const [screenOutcome, setScreenOutcome] = useState<"Complete and in scope" | "Return for correction" | "Clarify scope with author">("Complete and in scope");
   const [screenNote, setScreenNote] = useState("");
+  const screeningAdvanceBlocked = unresolvedFlagCount > 0 && screenOutcome === "Complete and in scope";
+  const screeningNoteMissing = screenOutcome !== "Complete and in scope" && screenNote.trim().length < 5;
 
   // Invite reviewer
   const availableReviewers = reviewers.filter((r) => !assignedReviewerIds.includes(r.user_id));
@@ -383,6 +387,7 @@ export function StaffWorkflowPanels({
 
   function handleScreening(e: FormEvent) {
     e.preventDefault();
+    if (screeningAdvanceBlocked || screeningNoteMissing) return;
     setFeedback(null);
     startTransition(async () => {
       const res = await recordScreeningAction({
@@ -479,6 +484,14 @@ export function StaffWorkflowPanels({
               <p>Verify formatting, anonymity, and track fit before assigning independent reviewers.</p>
             </div>
           </div>
+          {unresolvedFlagCount > 0 && (
+            <div className="live-alert" role="alert" style={{ marginBottom: 14 }}>
+              <strong>Screening advance blocked ({unresolvedFlagCount} unresolved overlap flag{unresolvedFlagCount === 1 ? "" : "s"})</strong>
+              <span>
+                Record an editorial disposition with explanation in Originality &amp; Duplicate-Prevention Check above before advancing this manuscript to peer review. Returning for correction or clarifying scope remains available.
+              </span>
+            </div>
+          )}
           <form className="portal-form" onSubmit={handleScreening}>
             <label className="form-field">
               <span>Screening outcome</span>
@@ -486,13 +499,15 @@ export function StaffWorkflowPanels({
                 value={screenOutcome}
                 onChange={(e) => setScreenOutcome(e.target.value as typeof screenOutcome)}
               >
-                <option value="Complete and in scope">Complete and in scope — advance to peer review</option>
+                <option value="Complete and in scope">
+                  Complete and in scope — advance to peer review{unresolvedFlagCount > 0 ? " (blocked: resolve overlap flags first)" : ""}
+                </option>
                 <option value="Return for correction">Return to author for formatting/completeness correction</option>
                 <option value="Clarify scope with author">Clarify scope with author</option>
               </select>
             </label>
             <label className="form-field">
-              <span>{screenOutcome === "Complete and in scope" ? "Screening note (optional)" : "Feedback to author (required)"}</span>
+              <span>{screenOutcome === "Complete and in scope" ? "Screening note (optional)" : "Feedback to author (required, min 5 characters)"}</span>
               <textarea
                 rows={3}
                 required={screenOutcome !== "Complete and in scope"}
@@ -500,8 +515,19 @@ export function StaffWorkflowPanels({
                 onChange={(e) => setScreenNote(e.target.value)}
               />
             </label>
-            <button type="submit" className="button primary" disabled={pending}>
-              {pending ? "Recording…" : "Record screening outcome"}
+            <button
+              type="submit"
+              className="button primary"
+              disabled={pending || screeningAdvanceBlocked || screeningNoteMissing}
+              title={
+                screeningAdvanceBlocked
+                  ? "Resolve all pending overlap flags with explanation before advancing screening"
+                  : screeningNoteMissing
+                    ? "Enter at least 5 characters of feedback for the author"
+                    : undefined
+              }
+            >
+              {pending ? "Recording…" : screeningAdvanceBlocked ? "Resolve overlap flags before advancing" : "Record screening outcome"}
             </button>
           </form>
         </section>
@@ -541,7 +567,7 @@ export function StaffWorkflowPanels({
                 </label>
               </div>
               <label className="form-field">
-                <span>{submission.stage === "Recommendation" ? "Reason for additional review (required)" : "Invitation note (optional)"}</span>
+                <span>{submission.stage === "Recommendation" ? "Reason for additional review (required, min 5 characters)" : "Invitation note (optional)"}</span>
                 <textarea
                   rows={2}
                   required={submission.stage === "Recommendation"}
@@ -549,7 +575,11 @@ export function StaffWorkflowPanels({
                   onChange={(e) => setInviteNote(e.target.value)}
                 />
               </label>
-              <button type="submit" className="button primary" disabled={pending || !reviewerId}>
+              <button
+                type="submit"
+                className="button primary"
+                disabled={pending || !reviewerId || !dueDate || (submission.stage === "Recommendation" && inviteNote.trim().length < 5)}
+              >
                 {pending ? "Sending invitation…" : "Send reviewer invitation"}
               </button>
             </form>
@@ -576,7 +606,7 @@ export function StaffWorkflowPanels({
               </select>
             </label>
             <label className="form-field">
-              <span>Reasoned rationale for committee</span>
+              <span>Reasoned rationale for committee (required, min 10 characters)</span>
               <textarea
                 required
                 minLength={10}
@@ -586,7 +616,7 @@ export function StaffWorkflowPanels({
                 placeholder="Synthesize the reviewer reports and explain your recommendation…"
               />
             </label>
-            <button type="submit" className="button primary" disabled={pending}>
+            <button type="submit" className="button primary" disabled={pending || decisionNote.trim().length < 10}>
               {pending ? "Recording recommendation…" : "Submit Track Chair recommendation"}
             </button>
           </form>
@@ -623,7 +653,7 @@ export function StaffWorkflowPanels({
               </select>
             </label>
             <label className="form-field">
-              <span>Decision letter / message to author</span>
+              <span>Decision letter / message to author (required, min 10 characters)</span>
               <textarea
                 required
                 minLength={10}
@@ -633,7 +663,7 @@ export function StaffWorkflowPanels({
                 placeholder="Write the official decision message and next steps for the author…"
               />
             </label>
-            <button type="submit" className="button primary" disabled={pending}>
+            <button type="submit" className="button primary" disabled={pending || decisionNote.trim().length < 10}>
               {pending ? "Publishing decision…" : "Publish formal decision"}
             </button>
           </form>

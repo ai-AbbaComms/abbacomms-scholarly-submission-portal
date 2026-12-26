@@ -601,7 +601,12 @@ export function EditionsManagerPanel({
             )}
 
             <div className="form-actions">
-              <button type="submit" className="button primary" disabled={pending}>
+              <button
+                type="submit"
+                className="button primary"
+                disabled={pending || createTitle.trim().length < 5}
+                title={createTitle.trim().length < 5 ? "Enter an edition title (at least 5 characters)" : undefined}
+              >
                 {pending ? "Creating…" : "Create open edition"}
               </button>
               <button type="button" className="button outline" onClick={() => setShowCreate(false)}>
@@ -642,6 +647,23 @@ export function EditionsManagerPanel({
             <option value="archived">Archived</option>
           </select>
         </div>
+
+        {(search.trim() || (allowedProgrammes.length > 1 && progFilter !== "ALL") || statusFilter !== "ALL") && (
+          <div className="table-filter-meta">
+            <span>Showing {filteredEditions.length} of {editions.length} edition(s)</span>
+            <button
+              type="button"
+              className="btn-subtle"
+              onClick={() => {
+                setSearch("");
+                setProgFilter(allowedProgrammes.length === 1 ? allowedProgrammes[0] : "ALL");
+                setStatusFilter("ALL");
+              }}
+            >
+              Clear filters
+            </button>
+          </div>
+        )}
 
         {filteredEditions.length ? (
           <>
@@ -747,6 +769,19 @@ export function EditionsManagerPanel({
           <div className="live-empty">
             <strong>No editions match your filters</strong>
             <p>Adjust your search query or create a new edition using the button above.</p>
+            {(search.trim() || (allowedProgrammes.length > 1 && progFilter !== "ALL") || statusFilter !== "ALL") && (
+              <button
+                type="button"
+                className="btn-subtle"
+                onClick={() => {
+                  setSearch("");
+                  setProgFilter(allowedProgrammes.length === 1 ? allowedProgrammes[0] : "ALL");
+                  setStatusFilter("ALL");
+                }}
+              >
+                Clear filters
+              </button>
+            )}
           </div>
         )}
       </section>
@@ -788,7 +823,16 @@ export function EditionsManagerPanel({
                 <button
                   type="button"
                   className="button primary"
-                  disabled={pending}
+                  disabled={pending || !publishReady}
+                  title={
+                    !publishReady
+                      ? selectedItems.length === 0
+                        ? "Bind at least one manuscript before publishing this edition"
+                        : unpublishedBoundItems.length > 0
+                          ? "All bound manuscripts must be marked Published in Production Desk before publishing"
+                          : "Supply all required AICIC edition identifiers (ISBNs, dates, format) before publishing"
+                      : undefined
+                  }
                   onClick={() => handleTransitionStatus("published")}
                 >
                   Publish Edition
@@ -829,6 +873,12 @@ export function EditionsManagerPanel({
             <div className="edition-lock-banner" role="note">
               <strong>Immutable edition ({editionStatusLabel(selectedEdition.status)}):</strong>{" "}
               Direct edits, bindings, reordering, and deletion are locked at the database trigger layer.
+              {selectedItems.length === 0 && (
+                <>
+                  {" "}
+                  This official {selectedEdition.programme_code} edition record currently contains <strong>0 portal-bound manuscripts</strong> (e.g., seeded inaugural issue record — no placeholder items are invented).
+                </>
+              )}
               {canAdminOverride
                 ? " Use the audited Administrative Override section below if an emergency correction is required."
                 : " Contact a programme Administrator if an audited override is required."}

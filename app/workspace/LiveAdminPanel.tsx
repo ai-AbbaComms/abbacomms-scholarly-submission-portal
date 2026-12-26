@@ -24,7 +24,7 @@ import {
   type ProgrammeCode,
   type ReviewPolicyConfig,
 } from "../../lib/portal-types";
-import { formatAuditEventSummary, maskEmail, redactAuditFailure } from "../../lib/privacy";
+import { formatAuditEventSummary, getRedactedAuditEntries, maskEmail, redactAuditFailure } from "../../lib/privacy";
 
 type TrackRow = { id: string; programme_code: ProgrammeCode; name: string; active: boolean; display_order?: number };
 type SettingsRow = {
@@ -37,7 +37,15 @@ type SettingsRow = {
   submission_fee_kobo?: number;
   currency?: string;
 };
-type AuditRow = { id: number; programme_code: string | null; action: string; details: Record<string, unknown>; created_at: string };
+type AuditRow = {
+  id: number;
+  actor_id?: string | null;
+  actor_name?: string | null;
+  programme_code: string | null;
+  action: string;
+  details: Record<string, unknown>;
+  created_at: string;
+};
 type OutboxRow = {
   id: string;
   programme_code: string;
@@ -63,6 +71,8 @@ export type AdminSupportTicket = {
   created_at: string;
   updated_at: string;
 };
+
+const AUDIT_PAGE_SIZE = 15;
 
 const DEFAULT_TEMPLATES: Record<ProgrammeCode, Record<string, string>> = {
   AICIC: {
@@ -91,6 +101,7 @@ const DEFAULT_TEMPLATES: Record<ProgrammeCode, Record<string, string>> = {
 
 export function LiveAdminPanel({
   section,
+  currentUserId = "",
   users,
   tracks,
   settings,
@@ -99,6 +110,7 @@ export function LiveAdminPanel({
   supportTickets = [],
 }: {
   section: "people" | "tracks" | "settings" | "audit" | "support";
+  currentUserId?: string;
   users: PortalUserRecord[];
   tracks: TrackRow[];
   settings: SettingsRow[];
@@ -111,8 +123,8 @@ export function LiveAdminPanel({
   const [pending, startTransition] = useTransition();
   const [localSuspendedOverrides, setLocalSuspendedOverrides] = useState<Record<string, boolean>>({});
 
-  // People: Grant role form state
-  const [selectedUserId, setSelectedUserId] = useState(users[0]?.user_id || "");
+  // People: Grant role form state (no default user selected to prevent accidental grants)
+  const [selectedUserId, setSelectedUserId] = useState("");
   const [grantProg, setGrantProg] = useState<ProgrammeCode>("AICIC");
   const [grantRole, setGrantRole] = useState<PortalRole>("chair");
   const [grantTrackId, setGrantTrackId] = useState(
@@ -137,14 +149,32 @@ export function LiveAdminPanel({
   const [editingTrackId, setEditingTrackId] = useState<string | null>(null);
   const [editingTrackName, setEditingTrackName] = useState("");
 
+  // Settings pristine/dirty state per programme
+  const [dirtySettings, setDirtySettings] = useState<Record<ProgrammeCode, boolean>>({ AICIC: false, AJIC: false });
+
   // Outbox filter state
   const [outboxFilter, setOutboxFilter] = useState<"ALL" | "sent" | "failed" | "queued">("ALL");
 
-  // Audit search state
+  // Audit search & pagination state
   const [auditSearch, setAuditSearch] = useState("");
+  const [auditPage, setAuditPage] = useState(1);
 
-  // Support ticket filter state
+  // Support ticket filter & dirty state
   const [ticketFilter, setTicketFilter] = useState<"ALL" | "Open" | "In Progress" | "Resolved" | "Closed">("ALL");
+  const [dirtyTickets, setDirtyTickets] = useState<Record<string, boolean>>({});
+
+  const activeAdminCounts = useMemo(() => {
+    const counts: Record<ProgrammeCode, number> = { AICIC: 0, AJIC: 0 };
+    for (const u of users) {
+      for (const r of u.roles) {
+        const isSuspended = localSuspendedOverrides[r.id] !== undefined ? localSuspendedOverrides[r.id] : Boolean(r.suspended);
+        if (r.role === "admin" && !isSuspended) {
+          counts[r.programme_code] = (counts[r.programme_code] || 0) + 1;
+        }
+      }
+    }
+    return counts;
+  }, [users, localSuspendedOverrides]);
 
   function handleRetryOutbox(outboxId: string) {
     setNotice(null);
@@ -171,12 +201,16 @@ export function LiveAdminPanel({
         adminResponse,
       });
       setNotice(res.ok ? { type: "ok", text: res.message || "Ticket updated." } : { type: "error", text: res.error });
-      if (res.ok) router.refresh();
+      if (res.ok) {
+        setDirtyTickets((prev) => ({ ...prev, [ticket.id]: false }));
+        router.refresh();
+      }
     });
   }
 
   function handleGrantRole(e: FormEvent) {
     e.preventDefault();
+    if (!selectedUserId) return;
     setNotice(null);
     startTransition(async () => {
       const res = await grantRoleAction({
@@ -186,12 +220,16 @@ export function LiveAdminPanel({
         trackId: (grantRole === "chair" || grantRole === "editor") ? grantTrackId || null : null,
       });
       setNotice(res.ok ? { type: "ok", text: res.message || "Role granted." } : { type: "error", text: res.error });
-      if (res.ok) router.refresh();
+      if (res.ok) {
+        setSelectedUserId("");
+        router.refresh();
+      }
     });
   }
 
   function handleInviteUser(e: FormEvent) {
     e.preventDefault();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(inviteEmail.trim())) return;
     setNotice(null);
     startTransition(async () => {
       const res = await inviteUserByEmailAction({
@@ -239,6 +277,7 @@ export function LiveAdminPanel({
 
   function handleAddTrack(e: FormEvent) {
     e.preventDefault();
+    if (trackName.trim().length < 2) return;
     setNotice(null);
     startTransition(async () => {
       const res = await upsertTrackAction({ programme: trackProg, name: trackName, active: true });
@@ -289,6 +328,7 @@ export function LiveAdminPanel({
 
   function handleSaveSettings(e: FormEvent<HTMLFormElement>, prog: ProgrammeCode, existing: SettingsRow | undefined) {
     e.preventDefault();
+    if (!dirtySettings[prog]) return;
     setNotice(null);
     const fd = new FormData(e.currentTarget);
     const deadlineRaw = String(fd.get("deadline_at") || "").trim();
@@ -303,14 +343,7 @@ export function LiveAdminPanel({
       .filter(Boolean);
     const target = Math.max(1, Math.min(5, Number(fd.get("target")) || 2));
     const anonymity = String(fd.get("anonymity") || "Double-anonymous");
-    const feeRequired = fd.get("fee_required") === "on";
-    const feeMajor = Math.max(0, Number(fd.get("submission_fee_major")) || 0);
-    const currency = (String(fd.get("currency") || "NGN") === "USD" ? "USD" : "NGN") as "NGN" | "USD";
-
-    if (feeRequired && feeMajor <= 0) {
-      setNotice({ type: "error", text: "Fee amount must be greater than zero when payment is required." });
-      return;
-    }
+    const feeRequired = prog === "AJIC" ? fd.get("fee_required") === "on" : false;
 
     // Gather notification templates beyond decision letter
     const notificationTemplates: Record<string, string> = {
@@ -341,18 +374,30 @@ export function LiveAdminPanel({
         setNotice({ type: "error", text: res.error });
         return;
       }
-      const feeRes = await updateProgrammeFeeAction({
-        programme: prog,
-        feeRequired,
-        amountMajor: feeMajor,
-        currency,
-      });
-      setNotice(feeRes.ok ? { type: "ok", text: `${prog} policies and templates saved.` } : { type: "error", text: feeRes.error });
-      if (feeRes.ok) router.refresh();
+      if (prog === "AJIC") {
+        // AJIC APC is strictly fixed at USD 150 by official policy
+        const feeRes = await updateProgrammeFeeAction({
+          programme: "AJIC",
+          feeRequired,
+          amountMajor: 150,
+          currency: "USD",
+        });
+        if (!feeRes.ok) {
+          setNotice({ type: "error", text: feeRes.error });
+          return;
+        }
+      }
+      setDirtySettings((prev) => ({ ...prev, [prog]: false }));
+      setNotice({ type: "ok", text: `${prog} policies and templates saved.` });
+      router.refresh();
     });
   }
 
   // Filtered lists
+  const filteredTickets = useMemo(() => {
+    return supportTickets.filter((t) => ticketFilter === "ALL" || t.status === ticketFilter);
+  }, [supportTickets, ticketFilter]);
+
   const filteredUsers = useMemo(() => {
     const q = userSearch.trim().toLowerCase();
     return users.filter((u) => {
@@ -383,10 +428,42 @@ export function LiveAdminPanel({
       return (
         ev.action.toLowerCase().includes(q) ||
         (ev.programme_code || "").toLowerCase().includes(q) ||
+        (ev.actor_name || "").toLowerCase().includes(q) ||
         formatAuditEventSummary(ev.action, ev.details).toLowerCase().includes(q)
       );
     });
   }, [auditEvents, auditSearch]);
+
+  const totalAuditPages = Math.max(1, Math.ceil(filteredAuditEvents.length / AUDIT_PAGE_SIZE));
+  const safeAuditPage = Math.min(auditPage, totalAuditPages);
+  const pagedAuditEvents = useMemo(() => {
+    const start = (safeAuditPage - 1) * AUDIT_PAGE_SIZE;
+    return filteredAuditEvents.slice(start, start + AUDIT_PAGE_SIZE);
+  }, [filteredAuditEvents, safeAuditPage]);
+
+  const sortedTracks = useMemo(() => {
+    return [...tracks].sort(
+      (a, b) =>
+        a.programme_code.localeCompare(b.programme_code) ||
+        Number(b.active) - Number(a.active) ||
+        (a.display_order ?? 0) - (b.display_order ?? 0) ||
+        a.name.localeCompare(b.name),
+    );
+  }, [tracks]);
+
+  const trackGroupBounds = useMemo(() => {
+    const bounds = new Map<string, { isFirst: boolean; isLast: boolean }>();
+    for (const prog of ["AICIC", "AJIC"] as const) {
+      const group = sortedTracks.filter((t) => t.programme_code === prog);
+      group.forEach((t, idx) => {
+        bounds.set(t.id, { isFirst: idx === 0, isLast: idx === group.length - 1 });
+      });
+    }
+    return bounds;
+  }, [sortedTracks]);
+
+  const inviteEmailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(inviteEmail.trim());
+  const usersFilterActive = Boolean(userSearch.trim() || userRoleFilter !== "ALL");
 
   return (
     <>
@@ -396,39 +473,44 @@ export function LiveAdminPanel({
         <section className="app-card">
           <div className="app-card-head">
             <div>
-              <h2>Human support tickets ({supportTickets.length})</h2>
-              <p>Review escalated user inquiries, inspect attached AI chat context, and publish official resolutions.</p>
+              <h2>Human support tickets ({filteredTickets.length} of {supportTickets.length})</h2>
+              <p>Review escalated user enquiries, inspect attached AI chat context, and publish official resolutions.</p>
             </div>
-            <select
-              aria-label="Filter tickets by status"
-              className="ticket-filter-select"
-              value={ticketFilter}
-              onChange={(e) => setTicketFilter(e.target.value as typeof ticketFilter)}
-            >
-              <option value="ALL">All statuses</option>
-              <option value="Open">Open</option>
-              <option value="In Progress">In Progress</option>
-              <option value="Resolved">Resolved</option>
-              <option value="Closed">Closed</option>
-            </select>
+            <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+              <select
+                aria-label="Filter tickets by status"
+                className="ticket-filter-select"
+                value={ticketFilter}
+                onChange={(e) => setTicketFilter(e.target.value as typeof ticketFilter)}
+              >
+                <option value="ALL">All statuses</option>
+                <option value="Open">Open</option>
+                <option value="In Progress">In Progress</option>
+                <option value="Resolved">Resolved</option>
+                <option value="Closed">Closed</option>
+              </select>
+              {ticketFilter !== "ALL" && (
+                <button type="button" className="btn-subtle" onClick={() => setTicketFilter("ALL")}>
+                  Clear filter
+                </button>
+              )}
+            </div>
           </div>
 
-          {supportTickets.filter((t) => ticketFilter === "ALL" || t.status === ticketFilter).length ? (
+          {filteredTickets.length ? (
             <div className="ticket-admin-list">
-              {supportTickets
-                .filter((t) => ticketFilter === "ALL" || t.status === ticketFilter)
-                .map((ticket) => (
+              {filteredTickets.map((ticket) => (
                   <article key={ticket.id} className="ticket-admin-card">
                     <div className="ticket-admin-head">
-                      <div>
+                      <div style={{ minWidth: 0 }}>
                         <span className="detail-meta-pill">{ticket.reference}</span>
                         <span className="detail-meta-pill">{ticket.category}</span>
                         <span className={`status-pill ${stageTone(ticket.status === "Resolved" ? "Accepted" : ticket.status === "Closed" ? "Completed" : "Screening")}`}>
                           {ticket.status}
                         </span>
-                        <h3>{ticket.subject}</h3>
-                        <p className="muted-note">
-                          From <strong>{ticket.requester_name}</strong> ({ticket.requester_email}) · {formatWatDateTime(ticket.created_at)}
+                        <h3 style={{ overflowWrap: "anywhere" }}>{ticket.subject}</h3>
+                        <p className="muted-note" style={{ overflowWrap: "anywhere" }}>
+                          From <strong>{ticket.requester_name}</strong> ({maskEmail(ticket.requester_email)}) · {formatWatDateTime(ticket.created_at)}
                           {ticket.page_url ? ` · Page: ${ticket.page_url}` : ""}
                         </p>
                       </div>
@@ -436,7 +518,7 @@ export function LiveAdminPanel({
 
                     <div className="callout-box">
                       <strong>User message</strong>
-                      <p>{ticket.message}</p>
+                      <p style={{ overflowWrap: "anywhere" }}>{ticket.message}</p>
                     </div>
 
                     {Array.isArray(ticket.chat_context) && ticket.chat_context.length > 0 && (
@@ -452,7 +534,12 @@ export function LiveAdminPanel({
                       </details>
                     )}
 
-                    <form className="portal-form" style={{ marginTop: 12 }} onSubmit={(e) => handleTicketUpdate(e, ticket)}>
+                    <form
+                      className="portal-form"
+                      style={{ marginTop: 12 }}
+                      onChange={() => setDirtyTickets((prev) => ({ ...prev, [ticket.id]: true }))}
+                      onSubmit={(e) => handleTicketUpdate(e, ticket)}
+                    >
                       <div className="form-grid-2">
                         <label className="form-field">
                           <span>Ticket status</span>
@@ -474,7 +561,12 @@ export function LiveAdminPanel({
                         />
                       </label>
                       <div className="form-actions">
-                        <button type="submit" className="button primary" disabled={pending}>
+                        <button
+                          type="submit"
+                          className="button primary"
+                          disabled={pending || !dirtyTickets[ticket.id]}
+                          title={!dirtyTickets[ticket.id] ? "Change status or response before updating" : undefined}
+                        >
                           {pending ? "Saving…" : "Update ticket"}
                         </button>
                       </div>
@@ -484,8 +576,17 @@ export function LiveAdminPanel({
             </div>
           ) : (
             <div className="live-empty">
-              <strong>No support tickets found</strong>
-              <p>When visitors or researchers escalate an issue from the Portal Assistant, their ticket will appear here.</p>
+              <strong>{supportTickets.length ? "No tickets match this status filter" : "No support tickets found"}</strong>
+              <p>
+                {supportTickets.length
+                  ? "Clear the status filter to view all escalated support tickets."
+                  : "When visitors or researchers escalate an issue from the Portal Assistant, their ticket will appear here."}
+              </p>
+              {ticketFilter !== "ALL" && (
+                <button type="button" className="btn-subtle" onClick={() => setTicketFilter("ALL")}>
+                  Show all tickets
+                </button>
+              )}
             </div>
           )}
         </section>
@@ -497,14 +598,15 @@ export function LiveAdminPanel({
             <div className="app-card-head">
               <div>
                 <h2>Assign committee or staff role</h2>
-                <p>Grant Track Chair, Journal Editor, Administrator, Reviewer, or Committee access to registered accounts.</p>
+                <p>Grant Track Chair, Journal Editor, Production Desk, Administrator, Reviewer, or Committee access to registered accounts.</p>
               </div>
             </div>
             <form className="portal-form" onSubmit={handleGrantRole}>
               <div className="form-grid-3">
                 <label className="form-field">
-                  <span>Registered user</span>
+                  <span>Registered user <span className="req-star" aria-hidden="true">*</span><span className="sr-only"> (required)</span></span>
                   <select value={selectedUserId} onChange={(e) => setSelectedUserId(e.target.value)} required>
+                    <option value="">Select a registered researcher…</option>
                     {users.map((u) => (
                       <option key={u.user_id} value={u.user_id}>
                         {u.display_name} ({u.email})
@@ -520,7 +622,7 @@ export function LiveAdminPanel({
                       const next = e.target.value as ProgrammeCode;
                       setGrantProg(next);
                       if (next === "AJIC") {
-                        if (grantRole === "chair") setGrantRole("editor");
+                        if (grantRole === "chair" || grantRole === "committee") setGrantRole("editor");
                         setGrantTrackId("");
                       } else {
                         if (grantRole === "editor") setGrantRole("chair");
@@ -587,7 +689,12 @@ export function LiveAdminPanel({
               )}
 
               <div className="form-actions">
-                <button type="submit" className="button primary" disabled={pending || !selectedUserId}>
+                <button
+                  type="submit"
+                  className="button primary"
+                  disabled={pending || !selectedUserId}
+                  title={!selectedUserId ? "Select a registered researcher first" : undefined}
+                >
                   {pending ? "Saving…" : "Grant role"}
                 </button>
               </div>
@@ -599,7 +706,7 @@ export function LiveAdminPanel({
             <div className="app-card-head">
               <div>
                 <h2>Invite researcher by email</h2>
-                <p>Send an invitation to join as a Reviewer, Track Chair, Journal Editor, or Committee member.</p>
+                <p>Send an invitation to join as a Reviewer, Track Chair, Journal Editor, Production Desk, or Committee member.</p>
               </div>
             </div>
             <form className="portal-form" onSubmit={handleInviteUser}>
@@ -622,7 +729,7 @@ export function LiveAdminPanel({
                       const next = e.target.value as ProgrammeCode;
                       setInviteProg(next);
                       if (next === "AJIC") {
-                        if (inviteRole === "chair") setInviteRole("editor");
+                        if (inviteRole === "chair" || inviteRole === "committee") setInviteRole("editor");
                         setInviteTrackId("");
                       } else {
                         if (inviteRole === "editor") setInviteRole("chair");
@@ -649,6 +756,7 @@ export function LiveAdminPanel({
                     {inviteProg === "AICIC" && <option value="chair">Track Chair (AICIC)</option>}
                     {inviteProg === "AICIC" && <option value="committee">Scientific Committee (AICIC)</option>}
                     {inviteProg === "AJIC" && <option value="editor">Journal Editor (AJIC)</option>}
+                    <option value="production">Production Desk</option>
                     <option value="author">Author</option>
                     <option value="admin">Administrator</option>
                   </select>
@@ -670,7 +778,12 @@ export function LiveAdminPanel({
               )}
 
               <div className="form-actions">
-                <button type="submit" className="button primary" disabled={pending || !inviteEmail.trim()}>
+                <button
+                  type="submit"
+                  className="button primary"
+                  disabled={pending || !inviteEmailValid}
+                  title={!inviteEmailValid ? "Enter a valid email address" : undefined}
+                >
                   {pending ? "Sending…" : "Send invitation email"}
                 </button>
               </div>
@@ -682,10 +795,10 @@ export function LiveAdminPanel({
             <div className="app-card-head">
               <div>
                 <h2>Registered accounts ({filteredUsers.length} of {users.length})</h2>
-                <p>Filter researchers, manage assignments, suspend or revoke permissions.</p>
+                <p>Filter researchers, manage assignments, suspend or revoke permissions. Self-admin and last-admin lockout guards are enforced.</p>
               </div>
             </div>
-            <div className="table-toolbar" style={{ padding: "0 0 16px" }}>
+            <div className="table-toolbar" style={{ padding: "0 0 12px" }}>
               <input
                 type="search"
                 aria-label="Search researchers"
@@ -703,10 +816,26 @@ export function LiveAdminPanel({
                 <option value="editor">Journal Editors</option>
                 <option value="reviewer">Reviewers</option>
                 <option value="committee">Scientific Committee</option>
+                <option value="production">Production Desk</option>
                 <option value="admin">Administrators</option>
                 <option value="author">Authors</option>
               </select>
             </div>
+            {usersFilterActive && (
+              <div className="table-filter-meta">
+                <span>Showing {filteredUsers.length} of {users.length} account(s)</span>
+                <button
+                  type="button"
+                  className="btn-subtle"
+                  onClick={() => {
+                    setUserSearch("");
+                    setUserRoleFilter("ALL");
+                  }}
+                >
+                  Clear filters
+                </button>
+              </div>
+            )}
             {filteredUsers.length ? (
               <>
                 <div className="live-table-wrap desktop-table-only">
@@ -730,6 +859,14 @@ export function LiveAdminPanel({
                             <div className="role-chip-row">
                               {u.roles.map((r) => {
                                 const isSuspended = localSuspendedOverrides[r.id] !== undefined ? localSuspendedOverrides[r.id] : Boolean(r.suspended);
+                                const isSelfAdmin = Boolean(currentUserId && u.user_id === currentUserId && r.role === "admin");
+                                const isLastAdmin = r.role === "admin" && !isSuspended && (activeAdminCounts[r.programme_code] || 0) <= 1;
+                                const blockDestructive = isSelfAdmin || isLastAdmin;
+                                const blockReason = isSelfAdmin
+                                  ? "Self-action blocked: you cannot suspend or revoke your own administrator role."
+                                  : isLastAdmin
+                                    ? `Last-admin guard: at least one active administrator is required for ${r.programme_code}.`
+                                    : undefined;
                                 return (
                                   <span
                                     className={`role-chip ${isSuspended ? "suspended" : ""}`}
@@ -741,9 +878,9 @@ export function LiveAdminPanel({
                                     {isSuspended ? " [Suspended]" : ""}
                                     <button
                                       type="button"
-                                      title={isSuspended ? "Resume this role" : "Suspend this role"}
+                                      title={blockReason || (isSuspended ? "Resume this role" : "Suspend this role")}
                                       aria-label={isSuspended ? "Resume role" : "Suspend role"}
-                                      disabled={pending}
+                                      disabled={pending || (!isSuspended && blockDestructive)}
                                       onClick={() => handleToggleSuspendRole(r.id, isSuspended)}
                                       style={{ margin: "0 2px", fontSize: 11 }}
                                     >
@@ -751,9 +888,9 @@ export function LiveAdminPanel({
                                     </button>
                                     <button
                                       type="button"
-                                      title={`Revoke ${r.role}`}
+                                      title={blockReason || `Revoke ${r.role}`}
                                       aria-label={`Revoke ${r.role}`}
-                                      disabled={pending}
+                                      disabled={pending || blockDestructive}
                                       onClick={() => handleRevoke(r.id)}
                                     >
                                       ×
@@ -780,6 +917,14 @@ export function LiveAdminPanel({
                       <div className="role-chip-row">
                         {u.roles.map((r) => {
                           const isSuspended = localSuspendedOverrides[r.id] !== undefined ? localSuspendedOverrides[r.id] : Boolean(r.suspended);
+                          const isSelfAdmin = Boolean(currentUserId && u.user_id === currentUserId && r.role === "admin");
+                          const isLastAdmin = r.role === "admin" && !isSuspended && (activeAdminCounts[r.programme_code] || 0) <= 1;
+                          const blockDestructive = isSelfAdmin || isLastAdmin;
+                          const blockReason = isSelfAdmin
+                            ? "Self-action blocked: you cannot suspend or revoke your own administrator role."
+                            : isLastAdmin
+                              ? `Last-admin guard: at least one active administrator is required for ${r.programme_code}.`
+                              : undefined;
                           return (
                             <span
                               className={`role-chip ${isSuspended ? "suspended" : ""}`}
@@ -791,9 +936,9 @@ export function LiveAdminPanel({
                               {isSuspended ? " [Suspended]" : ""}
                               <button
                                 type="button"
-                                title={isSuspended ? "Resume this role" : "Suspend this role"}
+                                title={blockReason || (isSuspended ? "Resume this role" : "Suspend this role")}
                                 aria-label={isSuspended ? "Resume role" : "Suspend role"}
-                                disabled={pending}
+                                disabled={pending || (!isSuspended && blockDestructive)}
                                 onClick={() => handleToggleSuspendRole(r.id, isSuspended)}
                                 style={{ margin: "0 2px", fontSize: 11 }}
                               >
@@ -801,9 +946,9 @@ export function LiveAdminPanel({
                               </button>
                               <button
                                 type="button"
-                                title={`Revoke ${r.role}`}
+                                title={blockReason || `Revoke ${r.role}`}
                                 aria-label={`Revoke ${r.role}`}
-                                disabled={pending}
+                                disabled={pending || blockDestructive}
                                 onClick={() => handleRevoke(r.id)}
                               >
                                 ×
@@ -820,6 +965,18 @@ export function LiveAdminPanel({
               <div className="live-empty">
                 <strong>No accounts match your query</strong>
                 <p>Try adjusting your search query or role filter.</p>
+                {usersFilterActive && (
+                  <button
+                    type="button"
+                    className="btn-subtle"
+                    onClick={() => {
+                      setUserSearch("");
+                      setUserRoleFilter("ALL");
+                    }}
+                  >
+                    Clear filters
+                  </button>
+                )}
               </div>
             )}
           </section>
@@ -850,7 +1007,14 @@ export function LiveAdminPanel({
                 </label>
               </div>
               <div className="form-actions">
-                <button type="submit" className="button primary" disabled={pending}>Add track</button>
+                <button
+                  type="submit"
+                  className="button primary"
+                  disabled={pending || trackName.trim().length < 2}
+                  title={trackName.trim().length < 2 ? "Enter a track name (at least 2 characters)" : undefined}
+                >
+                  Add track
+                </button>
               </div>
             </form>
           </section>
@@ -880,104 +1044,107 @@ export function LiveAdminPanel({
                   </tr>
                 </thead>
                 <tbody>
-                  {[...tracks]
-                    .sort((a, b) => a.programme_code.localeCompare(b.programme_code) || Number(b.active) - Number(a.active) || (a.display_order ?? 0) - (b.display_order ?? 0) || a.name.localeCompare(b.name))
-                    .map((t) => (
-                    <tr key={t.id}>
-                      <td><strong>{t.programme_code}</strong></td>
-                      <td>
-                        {editingTrackId === t.id ? (
-                          <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                            <input
-                              type="text"
-                              value={editingTrackName}
-                              onChange={(e) => setEditingTrackName(e.target.value)}
-                              style={{ padding: "4px 8px", fontSize: 13 }}
-                              autoFocus
-                            />
-                            <button
-                              type="button"
-                              className="btn-subtle"
-                              disabled={pending || !editingTrackName.trim()}
-                              onClick={() => handleSaveTrackName(t)}
-                            >
-                              Save
-                            </button>
-                            <button
-                              type="button"
-                              className="btn-subtle"
+                  {sortedTracks.map((t) => {
+                    const bounds = trackGroupBounds.get(t.id);
+                    return (
+                      <tr key={t.id}>
+                        <td><strong>{t.programme_code}</strong></td>
+                        <td>
+                          {editingTrackId === t.id ? (
+                            <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                              <input
+                                type="text"
+                                value={editingTrackName}
+                                onChange={(e) => setEditingTrackName(e.target.value)}
+                                style={{ padding: "4px 8px", fontSize: 13 }}
+                                autoFocus
+                              />
+                              <button
+                                type="button"
+                                className="btn-subtle"
+                                disabled={pending || editingTrackName.trim().length < 2}
+                                onClick={() => handleSaveTrackName(t)}
+                              >
+                                Save
+                              </button>
+                              <button
+                                type="button"
+                                className="btn-subtle"
+                                onClick={() => {
+                                  setEditingTrackId(null);
+                                  setEditingTrackName("");
+                                }}
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          ) : (
+                            <span
+                              style={{ cursor: "pointer", textDecoration: "underline dotted" }}
+                              title="Click to rename track"
                               onClick={() => {
-                                setEditingTrackId(null);
-                                setEditingTrackName("");
-                              }}
-                            >
-                              Cancel
-                            </button>
-                          </div>
-                        ) : (
-                          <span
-                            style={{ cursor: "pointer", textDecoration: "underline dotted" }}
-                            title="Click to rename track"
-                            onClick={() => {
-                              setEditingTrackId(t.id);
-                              setEditingTrackName(t.name);
-                            }}
-                          >
-                            {t.name}
-                          </span>
-                        )}
-                      </td>
-                      <td><span className={`status-pill ${t.active ? "green" : "red"}`}>{t.active ? "Active" : "Paused (legacy)"}</span></td>
-                      <td>
-                        <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                          <button
-                            type="button"
-                            className="btn-subtle"
-                            title="Move track up"
-                            disabled={pending}
-                            onClick={() => handleReorderTrack(t, "up")}
-                          >
-                            ↑
-                          </button>
-                          <button
-                            type="button"
-                            className="btn-subtle"
-                            title="Move track down"
-                            disabled={pending}
-                            onClick={() => handleReorderTrack(t, "down")}
-                          >
-                            ↓
-                          </button>
-                          <button
-                            type="button"
-                            className="btn-subtle"
-                            disabled={pending}
-                            onClick={() => {
-                              if (editingTrackId === t.id) {
-                                setEditingTrackId(null);
-                              } else {
                                 setEditingTrackId(t.id);
                                 setEditingTrackName(t.name);
-                              }
-                            }}
-                          >
-                            {editingTrackId === t.id ? "Close" : "Rename"}
-                          </button>
-                          <button type="button" className="btn-subtle" disabled={pending} onClick={() => handleToggleTrack(t)}>
-                            {t.active ? "Pause" : "Activate"}
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                              }}
+                            >
+                              {t.name}
+                            </span>
+                          )}
+                        </td>
+                        <td><span className={`status-pill ${t.active ? "green" : "red"}`}>{t.active ? "Active" : "Paused (legacy)"}</span></td>
+                        <td>
+                          <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                            <button
+                              type="button"
+                              className="btn-subtle"
+                              title={bounds?.isFirst ? `Already first in ${t.programme_code}` : "Move track up"}
+                              aria-label={`Move ${t.name} up`}
+                              disabled={pending || Boolean(bounds?.isFirst)}
+                              onClick={() => handleReorderTrack(t, "up")}
+                            >
+                              ↑
+                            </button>
+                            <button
+                              type="button"
+                              className="btn-subtle"
+                              title={bounds?.isLast ? `Already last in ${t.programme_code}` : "Move track down"}
+                              aria-label={`Move ${t.name} down`}
+                              disabled={pending || Boolean(bounds?.isLast)}
+                              onClick={() => handleReorderTrack(t, "down")}
+                            >
+                              ↓
+                            </button>
+                            <button
+                              type="button"
+                              className="btn-subtle"
+                              disabled={pending}
+                              onClick={() => {
+                                if (editingTrackId === t.id) {
+                                  setEditingTrackId(null);
+                                } else {
+                                  setEditingTrackId(t.id);
+                                  setEditingTrackName(t.name);
+                                }
+                              }}
+                            >
+                              {editingTrackId === t.id ? "Close" : "Rename"}
+                            </button>
+                            <button type="button" className="btn-subtle" disabled={pending} onClick={() => handleToggleTrack(t)}>
+                              {t.active ? "Pause" : "Activate"}
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
 
             <div className="mobile-card-list" role="list" aria-label="Configured tracks and focus areas">
-              {[...tracks]
-                .sort((a, b) => a.programme_code.localeCompare(b.programme_code) || Number(b.active) - Number(a.active) || (a.display_order ?? 0) - (b.display_order ?? 0) || a.name.localeCompare(b.name))
-                .map((t) => (
+              {sortedTracks.map((t) => {
+                const bounds = trackGroupBounds.get(t.id);
+                return (
                   <article key={t.id} className="mobile-data-card" role="listitem">
                     <div className="mobile-card-top">
                       <span className={`programme-tag ${t.programme_code.toLowerCase()}`}>{t.programme_code}</span>
@@ -996,7 +1163,7 @@ export function LiveAdminPanel({
                           <button
                             type="button"
                             className="btn-subtle"
-                            disabled={pending || !editingTrackName.trim()}
+                            disabled={pending || editingTrackName.trim().length < 2}
                             onClick={() => handleSaveTrackName(t)}
                           >
                             Save
@@ -1020,9 +1187,9 @@ export function LiveAdminPanel({
                       <button
                         type="button"
                         className="btn-subtle"
-                        title="Move track up"
+                        title={bounds?.isFirst ? `Already first in ${t.programme_code}` : "Move track up"}
                         aria-label={`Move ${t.name} up`}
-                        disabled={pending}
+                        disabled={pending || Boolean(bounds?.isFirst)}
                         onClick={() => handleReorderTrack(t, "up")}
                       >
                         ↑
@@ -1030,9 +1197,9 @@ export function LiveAdminPanel({
                       <button
                         type="button"
                         className="btn-subtle"
-                        title="Move track down"
+                        title={bounds?.isLast ? `Already last in ${t.programme_code}` : "Move track down"}
                         aria-label={`Move ${t.name} down`}
-                        disabled={pending}
+                        disabled={pending || Boolean(bounds?.isLast)}
                         onClick={() => handleReorderTrack(t, "down")}
                       >
                         ↓
@@ -1057,7 +1224,8 @@ export function LiveAdminPanel({
                       </button>
                     </div>
                   </article>
-                ))}
+                );
+              })}
             </div>
           </section>
         </>
@@ -1070,6 +1238,7 @@ export function LiveAdminPanel({
             const watValue = current?.deadline_at
               ? new Date(new Date(current.deadline_at).getTime() + 3600_000).toISOString().slice(0, 16)
               : "";
+            const isDirty = Boolean(dirtySettings[prog]);
             return (
               <section key={prog} className="app-card">
                 <div className="app-card-head">
@@ -1081,6 +1250,11 @@ export function LiveAdminPanel({
                 <form
                   key={`${prog}-${current?.deadline_at || "rolling"}-${Array.isArray(current?.categories) ? current.categories.join("|") : ""}`}
                   className="portal-form"
+                  onChange={() => {
+                    if (!dirtySettings[prog]) {
+                      setDirtySettings((prev) => ({ ...prev, [prog]: true }));
+                    }
+                  }}
                   onSubmit={(e) => handleSaveSettings(e, prog, current)}
                 >
                   <label className="form-field">
@@ -1172,49 +1346,59 @@ export function LiveAdminPanel({
                     )}
                   </fieldset>
 
-                  {/* Fee configuration consistent with public policy */}
+                  {/* Fee configuration strictly aligned with official policy */}
                   <div className="fee-settings-box">
                     <div style={{ marginBottom: 8 }}>
                       <strong>{prog === "AICIC" ? "Conference Registration Fee Policy" : "Journal Article Processing Charge (APC)"}</strong>
                       <p className="muted-note" style={{ margin: "4px 0" }}>
                         {prog === "AICIC"
-                          ? "Policy: Registration fees will be announced (amount held / to be announced; no submission fee required for manuscript intake)."
-                          : "Policy: Article Processing Charge (APC) of USD 150 is payable after acceptance only. There is no submission fee charged upon initial intake."}
+                          ? "Policy: Registration fees will be announced — fee amount is held pending formal approval, and no submission fee is charged on manuscript intake."
+                          : "Policy: Article Processing Charge (APC) is fixed at USD 150 and payable after acceptance only. No submission fee is charged on initial intake."}
                       </p>
                     </div>
-                    <label className="form-check">
-                      <input type="checkbox" name="fee_required" defaultChecked={Boolean(current?.fee_required)} />
-                      <span>Require Paystack fee for {prog}</span>
-                    </label>
-                    <div className="form-grid-2">
-                      <label className="form-field">
-                        <span>Fee amount</span>
-                        <input
-                          type="number"
-                          name="submission_fee_major"
-                          min={0}
-                          step="0.01"
-                          defaultValue={
-                            current?.submission_fee_kobo !== undefined && current?.submission_fee_kobo !== null && current?.submission_fee_kobo > 0
-                              ? ((current.submission_fee_kobo) / 100).toString()
-                              : prog === "AJIC"
-                                ? "150"
-                                : "0"
-                          }
-                        />
-                      </label>
-                      <label className="form-field">
-                        <span>Currency</span>
-                        <select name="currency" defaultValue={current?.currency || (prog === "AJIC" ? "USD" : "NGN")}>
-                          <option value="NGN">NGN (₦)</option>
-                          <option value="USD">USD ($)</option>
-                        </select>
-                      </label>
-                    </div>
+                    {prog === "AJIC" ? (
+                      <>
+                        <label className="form-check">
+                          <input type="checkbox" name="fee_required" defaultChecked={Boolean(current?.fee_required)} />
+                          <span>Require post-acceptance Paystack APC payment for AJIC</span>
+                        </label>
+                        <div className="form-grid-2">
+                          <label className="form-field">
+                            <span>Fixed APC amount (locked by policy)</span>
+                            <input
+                              type="number"
+                              value="150"
+                              readOnly
+                              disabled
+                              aria-label="Fixed AJIC APC amount: 150"
+                            />
+                            <input type="hidden" name="submission_fee_major" value="150" />
+                          </label>
+                          <label className="form-field">
+                            <span>Fixed currency (locked by policy)</span>
+                            <select value="USD" disabled aria-label="Fixed AJIC APC currency: USD">
+                              <option value="USD">USD ($)</option>
+                            </select>
+                            <input type="hidden" name="currency" value="USD" />
+                          </label>
+                        </div>
+                      </>
+                    ) : (
+                      <p className="muted-note" style={{ margin: "6px 0 0", fontWeight: 600 }}>
+                        Fee controls locked — Registration fees will be announced once formally approved.
+                      </p>
+                    )}
                   </div>
 
                   <div className="form-actions">
-                    <button type="submit" className="button primary" disabled={pending}>Save {prog} policy</button>
+                    <button
+                      type="submit"
+                      className="button primary"
+                      disabled={pending || !isDirty}
+                      title={!isDirty ? "Modify any policy field above to enable saving" : undefined}
+                    >
+                      {pending ? "Saving…" : `Save ${prog} policy`}
+                    </button>
                   </div>
                 </form>
               </section>
@@ -1231,17 +1415,28 @@ export function LiveAdminPanel({
                 <h2>Notification outbox ({filteredOutbox.length} of {outbox.length})</h2>
                 <p>Queued and dispatched email notifications across both programmes.</p>
               </div>
-              <select
-                aria-label="Filter outbox by delivery status"
-                className="ticket-filter-select"
-                value={outboxFilter}
-                onChange={(e) => setOutboxFilter(e.target.value as typeof outboxFilter)}
-              >
-                <option value="ALL">All delivery statuses</option>
-                <option value="sent">Delivered (Sent)</option>
-                <option value="failed">Failed delivery</option>
-                <option value="queued">Awaiting delivery</option>
-              </select>
+              <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                <select
+                  aria-label="Filter outbox by delivery status"
+                  className="ticket-filter-select"
+                  value={outboxFilter}
+                  onChange={(e) => setOutboxFilter(e.target.value as typeof outboxFilter)}
+                >
+                  <option value="ALL">All delivery statuses</option>
+                  <option value="sent">Delivered (Sent)</option>
+                  <option value="failed">Failed delivery</option>
+                  <option value="queued">Awaiting delivery</option>
+                </select>
+                {outboxFilter !== "ALL" && (
+                  <button
+                    type="button"
+                    className="btn-subtle"
+                    onClick={() => setOutboxFilter("ALL")}
+                  >
+                    Clear filter
+                  </button>
+                )}
+              </div>
             </div>
             {outbox.some((o) => o.status === "failed") && (
               <div
@@ -1358,7 +1553,12 @@ export function LiveAdminPanel({
             ) : (
               <div className="live-empty">
                 <strong>No notifications match the filter</strong>
-                <p>Try switching the delivery status filter.</p>
+                <p>Try switching or clearing the delivery status filter.</p>
+                {outboxFilter !== "ALL" && (
+                  <button type="button" className="btn-subtle" onClick={() => setOutboxFilter("ALL")}>
+                    Clear filter
+                  </button>
+                )}
               </div>
             )}
           </section>
@@ -1367,64 +1567,158 @@ export function LiveAdminPanel({
             <div className="app-card-head">
               <div>
                 <h2>Audit log ({filteredAuditEvents.length} of {auditEvents.length})</h2>
-                <p>Permanent record of workflow and administrative events.</p>
+                <p>Permanent record of workflow and administrative events (personal emails and manuscript filenames redacted).</p>
               </div>
             </div>
-            <div className="table-toolbar" style={{ padding: "0 0 16px" }}>
+            <div className="table-toolbar" style={{ padding: "0 0 12px" }}>
               <input
                 type="search"
                 aria-label="Search audit log"
-                placeholder="Search event action or details…"
+                placeholder="Search event action, actor, or details…"
                 value={auditSearch}
-                onChange={(e) => setAuditSearch(e.target.value)}
+                onChange={(e) => {
+                  setAuditSearch(e.target.value);
+                  setAuditPage(1);
+                }}
               />
             </div>
-            {filteredAuditEvents.length ? (
+            {auditSearch.trim() && (
+              <div className="table-filter-meta">
+                <span>Showing {filteredAuditEvents.length} of {auditEvents.length} audit event(s)</span>
+                <button
+                  type="button"
+                  className="btn-subtle"
+                  onClick={() => {
+                    setAuditSearch("");
+                    setAuditPage(1);
+                  }}
+                >
+                  Clear search
+                </button>
+              </div>
+            )}
+            {pagedAuditEvents.length ? (
               <>
                 <div className="live-table-wrap desktop-table-only">
                   <table className="live-table">
                     <thead>
                       <tr>
                         <th>Event</th>
+                        <th>Actor</th>
                         <th>Programme</th>
                         <th>Details</th>
                         <th>Timestamp</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {filteredAuditEvents.map((ev) => (
-                        <tr key={ev.id}>
-                          <td><code>{ev.action}</code></td>
-                          <td>{ev.programme_code || "—"}</td>
-                          <td><small>{formatAuditEventSummary(ev.action, ev.details)}</small></td>
-                          <td>{formatWatDateTime(ev.created_at)}</td>
-                        </tr>
-                      ))}
+                      {pagedAuditEvents.map((ev) => {
+                        const redactedEntries = getRedactedAuditEntries(ev.action, ev.details);
+                        return (
+                          <tr key={ev.id}>
+                            <td><code>{ev.action}</code></td>
+                            <td>{ev.actor_name || "System"}</td>
+                            <td>{ev.programme_code || "—"}</td>
+                            <td>
+                              <small>{formatAuditEventSummary(ev.action, ev.details)}</small>
+                              {redactedEntries.length > 0 && (
+                                <details className="audit-details-expand">
+                                  <summary>View details</summary>
+                                  <dl className="audit-details-dl">
+                                    {redactedEntries.map((entry, idx) => (
+                                      <div key={`${ev.id}-${entry.label}-${idx}`}>
+                                        <dt>{entry.label}</dt>
+                                        <dd>{entry.value}</dd>
+                                      </div>
+                                    ))}
+                                  </dl>
+                                </details>
+                              )}
+                            </td>
+                            <td className="num-cell">{formatWatDateTime(ev.created_at)}</td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
 
                 <div className="mobile-card-list" role="list" aria-label="Audit log">
-                  {filteredAuditEvents.map((ev) => (
-                    <article key={ev.id} className="mobile-data-card" role="listitem">
-                      <div className="mobile-card-top">
-                        <code className="mobile-card-code">{ev.action}</code>
-                        {ev.programme_code && (
-                          <span className={`programme-tag ${ev.programme_code.toLowerCase()}`}>{ev.programme_code}</span>
+                  {pagedAuditEvents.map((ev) => {
+                    const redactedEntries = getRedactedAuditEntries(ev.action, ev.details);
+                    return (
+                      <article key={ev.id} className="mobile-data-card" role="listitem">
+                        <div className="mobile-card-top">
+                          <code className="mobile-card-code">{ev.action}</code>
+                          {ev.programme_code && (
+                            <span className={`programme-tag ${ev.programme_code.toLowerCase()}`}>{ev.programme_code}</span>
+                          )}
+                        </div>
+                        <p className="mobile-sub-meta">Actor: {ev.actor_name || "System"}</p>
+                        <p className="mobile-data-detail">{formatAuditEventSummary(ev.action, ev.details)}</p>
+                        {redactedEntries.length > 0 && (
+                          <details className="audit-details-expand">
+                            <summary>View details</summary>
+                            <dl className="audit-details-dl">
+                              {redactedEntries.map((entry, idx) => (
+                                <div key={`${ev.id}-m-${entry.label}-${idx}`}>
+                                  <dt>{entry.label}</dt>
+                                  <dd>{entry.value}</dd>
+                                </div>
+                              ))}
+                            </dl>
+                          </details>
                         )}
-                      </div>
-                      <p className="mobile-data-detail">{formatAuditEventSummary(ev.action, ev.details)}</p>
-                      <div className="mobile-card-foot">
-                        <span className="mobile-card-date num-cell">{formatWatDateTime(ev.created_at)}</span>
-                      </div>
-                    </article>
-                  ))}
+                        <div className="mobile-card-foot">
+                          <span className="mobile-card-date num-cell">{formatWatDateTime(ev.created_at)}</span>
+                        </div>
+                      </article>
+                    );
+                  })}
                 </div>
+
+                {filteredAuditEvents.length > AUDIT_PAGE_SIZE && (
+                  <nav className="audit-pagination" aria-label="Audit log pagination">
+                    <span>
+                      Showing {(safeAuditPage - 1) * AUDIT_PAGE_SIZE + 1}–{Math.min(safeAuditPage * AUDIT_PAGE_SIZE, filteredAuditEvents.length)} of{" "}
+                      {filteredAuditEvents.length} · Page {safeAuditPage} of {totalAuditPages}
+                    </span>
+                    <div className="audit-pagination-btns">
+                      <button
+                        type="button"
+                        className="btn-subtle"
+                        disabled={safeAuditPage <= 1}
+                        onClick={() => setAuditPage((p) => Math.max(1, p - 1))}
+                      >
+                        ← Previous
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-subtle"
+                        disabled={safeAuditPage >= totalAuditPages}
+                        onClick={() => setAuditPage((p) => Math.min(totalAuditPages, p + 1))}
+                      >
+                        Next →
+                      </button>
+                    </div>
+                  </nav>
+                )}
               </>
             ) : (
               <div className="live-empty">
                 <strong>No audit events match your search</strong>
                 <p>Try clearing the audit search query.</p>
+                {auditSearch.trim() && (
+                  <button
+                    type="button"
+                    className="btn-subtle"
+                    onClick={() => {
+                      setAuditSearch("");
+                      setAuditPage(1);
+                    }}
+                  >
+                    Clear search
+                  </button>
+                )}
               </div>
             )}
           </section>

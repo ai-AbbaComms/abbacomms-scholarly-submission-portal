@@ -1834,6 +1834,95 @@ test("A14 WCAG 2.2 AA: contrast >= 4.5:1, skip-link target, focus-not-obscured, 
   }
 });
 
+test("Redundant back link removed on /policies and /privacy", () => {
+  const policiesSrc = fs.readFileSync(path.join(process.cwd(), "app/policies/page.tsx"), "utf8");
+  const privacySrc = fs.readFileSync(path.join(process.cwd(), "app/privacy/page.tsx"), "utf8");
+  assert.equal(policiesSrc.includes('className="back-link"'), false, "/policies must not render redundant back-link");
+  assert.equal(privacySrc.includes('className="back-link"'), false, "/privacy must not render redundant back-link");
+  assert.equal(policiesSrc.includes("← Back to AbbaComms"), false, "/policies must not render redundant back text");
+  assert.equal(privacySrc.includes("← Back to AbbaComms"), false, "/privacy must not render redundant back text");
+});
+
+test("Round 9 critical fixes (items 1-11): overlap gate, APC lock, Chair track scope, Admin guards, Editions, Wizard draft-only, Nav/Table/Audit/Tickets/Profile", () => {
+  const actionsSrc = fs.readFileSync(path.join(process.cwd(), "lib/workflow-actions.ts"), "utf8");
+  const originalitySrc = fs.readFileSync(path.join(process.cwd(), "app/workspace/OriginalityPanel.tsx"), "utf8");
+  const detailActionsSrc = fs.readFileSync(path.join(process.cwd(), "app/workspace/SubmissionDetailActions.tsx"), "utf8");
+  const detailPageSrc = fs.readFileSync(path.join(process.cwd(), "app/workspace/[role]/submissions/[id]/page.tsx"), "utf8");
+  const csvRouteSrc = fs.readFileSync(path.join(process.cwd(), "app/api/reports/csv/route.ts"), "utf8");
+  const workspacePageSrc = fs.readFileSync(path.join(process.cwd(), "app/workspace/[role]/page.tsx"), "utf8");
+  const adminPanelSrc = fs.readFileSync(path.join(process.cwd(), "app/workspace/LiveAdminPanel.tsx"), "utf8");
+  const editionsSrc = fs.readFileSync(path.join(process.cwd(), "app/workspace/EditionsManagerPanel.tsx"), "utf8");
+  const wizardSrc = fs.readFileSync(path.join(process.cwd(), "app/workspace/LiveSubmissionWizard.tsx"), "utf8");
+  const appShellSrc = fs.readFileSync(path.join(process.cwd(), "app/components/AppShell.tsx"), "utf8");
+  const tableSrc = fs.readFileSync(path.join(process.cwd(), "app/workspace/LiveSubmissionsTable.tsx"), "utf8");
+  const appealsSrc = fs.readFileSync(path.join(process.cwd(), "app/workspace/AppealsPanel.tsx"), "utf8");
+  const accountSrc = fs.readFileSync(path.join(process.cwd(), "app/account/page.tsx"), "utf8");
+  const profileEditorSrc = fs.readFileSync(path.join(process.cwd(), "app/account/ProfileEditor.tsx"), "utf8");
+  const privacyLibSrc = fs.readFileSync(path.join(process.cwd(), "lib/privacy.ts"), "utf8");
+
+  // Item 1: Screening blocked on unresolved overlap flags + disposition requires >= 10 char explanation
+  assert.ok(actionsSrc.includes('status", "Pending review"'), "recordScreeningAction must check pending similarity_flags");
+  assert.ok(actionsSrc.includes("cleanNote.length < 10"), "resolveSimilarityFlagAction must require >= 10 char explanation");
+  assert.ok(originalitySrc.includes("noteLen >= 10 && isDirty"), "OriginalityPanel must disable disposition submit when pristine or note < 10 chars");
+  assert.ok(detailActionsSrc.includes("unresolvedFlagCount"), "StaffWorkflowPanels must receive unresolvedFlagCount and gate screening advance");
+  assert.ok(detailPageSrc.includes("unresolvedFlagCount="), "Submission detail page must pass unresolvedFlagCount");
+
+  // Item 2: AJIC APC locked at USD 150, AICIC fee held, pristine save disabled
+  assert.ok(actionsSrc.includes('input.currency !== "USD" || Number(input.amountMajor) !== 150'), "Server must enforce AJIC APC = USD 150");
+  assert.ok(actionsSrc.includes('if (input.programme === "AICIC")'), "Server must block AICIC fee edits while held");
+  assert.ok(adminPanelSrc.includes("dirtySettings"), "Admin settings must track dirty state");
+  assert.ok(adminPanelSrc.includes("disabled={pending || !isDirty}"), "Admin policy save buttons must be disabled when pristine");
+  assert.ok(adminPanelSrc.includes('aria-label="Fixed AJIC APC amount: 150"'), "AJIC APC amount must be read-only 150 in UI");
+  assert.ok(adminPanelSrc.includes("Fee controls locked — Registration fees will be announced"), "AICIC fee controls must remain held in UI");
+
+  // Item 3: Track Chair strictly scoped to own assigned AICIC track(s)
+  assert.ok(actionsSrc.includes("async function assertTrackChairScope("), "Workflow actions must define assertTrackChairScope");
+  assert.ok(workspacePageSrc.includes('.eq("programme_code", "AICIC").in("track_id", chairTrackIds)'), "Chair queue must scope to assigned track_ids");
+  assert.ok(detailPageSrc.includes("chairTrackIds"), "Submission detail page must enforce Chair track_id scope");
+  assert.ok(csvRouteSrc.includes("chairTrackIds"), "CSV export route must enforce Chair track_id scope");
+
+  // Item 4: Role grant no default person, Production Desk catalogue parity, self/last-admin guards
+  assert.ok(adminPanelSrc.includes('const [selectedUserId, setSelectedUserId] = useState("")'), "Role grant must default to empty person selection");
+  assert.ok(adminPanelSrc.includes("Select a registered researcher"), "Role grant must render explicit placeholder option");
+  assert.ok(adminPanelSrc.includes("isSelfAdmin") && adminPanelSrc.includes("isLastAdmin"), "Admin UI must disable self-admin and last-admin suspend/revoke");
+  assert.ok((adminPanelSrc.match(/value="production"/g) || []).length >= 3, "Production Desk must be present across grant, invite, and role filter");
+
+  // Item 5: Published edition 0-item explanation & Publish Edition disabled until publishReady
+  assert.ok(editionsSrc.includes("disabled={pending || !publishReady}"), "Publish Edition button must be disabled until publishReady");
+  assert.ok(editionsSrc.includes("0 portal-bound manuscripts"), "Published edition with 0 items must show clear explanation");
+
+  // Item 6: LiveSubmissionWizard draft-only before 16 Jan 2027 & disabled submit when incomplete
+  assert.ok(wizardSrc.includes('const AICIC_OPENS_AT_ISO = "2027-01-16T00:00:00+01:00"'), "Wizard must check AICIC 16 Jan 2027 opening timestamp");
+  assert.ok(wizardSrc.includes("disabled={aicicDraftOnly || !isFormComplete}"), "Wizard Review button must be disabled in draft-only mode or when incomplete");
+  assert.ok(wizardSrc.includes("disabled={pending || aicicDraftOnly || !file || !originality}"), "Wizard final submit must guard against draft-only and missing file/ethics");
+
+  // Item 7: Workspace nav pending feedback + bad-section notice
+  assert.ok(appShellSrc.includes("pendingHref") && appShellSrc.includes("is-pending"), "AppShell must show pending feedback on nav transitions");
+  assert.ok(workspacePageSrc.includes("unknownSectionNotice") && workspacePageSrc.includes("bad-section-notice"), "Workspace page must show notice for unknown ?section params");
+
+  // Item 8: LiveSubmissionsTable filter counts/clear + programme filter scoped + disabled empty CSV export
+  assert.ok(tableSrc.includes("allowedProgrammes") && tableSrc.includes("showProgrammeFilter"), "Submissions table must scope programme filter by role");
+  assert.ok(tableSrc.includes("Clear filters") && tableSrc.includes("Showing {filtered.length} of {items.length}"), "Submissions table must show filter counts and Clear filters");
+  assert.ok(workspacePageSrc.includes('title="No submissions available to export"'), "Workspace must render disabled Export CSV button when empty");
+
+  // Item 9: Audit pagination (15/page), Actor display name, expandable redacted details
+  assert.ok(adminPanelSrc.includes("const AUDIT_PAGE_SIZE = 15"), "Audit log must paginate 15 rows per page");
+  assert.ok(adminPanelSrc.includes("audit-pagination") && adminPanelSrc.includes("audit-details-expand"), "Audit log must render pagination and expandable details");
+  assert.ok(adminPanelSrc.includes("ev.actor_name || \"System\""), "Audit log must render actor display name");
+  assert.ok(privacyLibSrc.includes("export function getRedactedAuditEntries("), "lib/privacy.ts must export getRedactedAuditEntries");
+
+  // Item 10: Support ticket filter counts, clear filter, pristine Update ticket disabled, safe wrapping
+  assert.ok(adminPanelSrc.includes("dirtyTickets"), "Support tickets must disable Update ticket when pristine");
+  assert.ok(adminPanelSrc.includes("maskEmail(ticket.requester_email)"), "Support tickets must mask requester email");
+
+  // Item 11: Track first/last bounds disabled, Committee all 4 tracks counted, Appeals picker, Profile all 7 labels & suspended separation
+  assert.ok(adminPanelSrc.includes("bounds?.isFirst") && adminPanelSrc.includes("bounds?.isLast"), "Track reorder up/down must disable at group boundaries");
+  assert.ok(workspacePageSrc.includes("OFFICIAL_AICIC_TRACKS.map((name) => [name, 0])"), "Committee overview must count all 4 official AICIC tracks including 0");
+  assert.ok(appealsSrc.includes("Linked manuscript (optional)") && workspacePageSrc.includes("submissions={submissions.map"), "Appeals panel must provide manuscript selector");
+  assert.ok(accountSrc.includes("committee:") && accountSrc.includes("production:") && accountSrc.includes("suspendedRoles"), "Account page must label all 7 roles and separate suspended roles");
+  assert.ok(profileEditorSrc.includes("disabled={pending || !isDirty || !isValid}"), "ProfileEditor save must disable when pristine or invalid");
+});
+
 
 
 

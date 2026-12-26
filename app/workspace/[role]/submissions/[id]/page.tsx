@@ -79,15 +79,34 @@ export default async function SubmissionDetailPage({
 
   const [{ data: submissionData }, { data: allRoles }, { data: profile }] = await Promise.all([
     supabase.from("submissions").select("*").eq("id", id).maybeSingle(),
-    supabase.from("programme_roles").select("programme_code, role").eq("user_id", user.id),
+    supabase.from("programme_roles").select("programme_code, role, track_id, suspended_at").eq("user_id", user.id),
     supabase.from("profiles").select("display_name").eq("user_id", user.id).maybeSingle(),
   ]);
 
   if (!submissionData) notFound();
   const submission = submissionData as SubmissionRow;
-  const userRoles = (allRoles || []) as { programme_code: ProgrammeCode; role: PortalRole }[];
+  const userRoles = ((allRoles || []) as {
+    programme_code: ProgrammeCode;
+    role: PortalRole;
+    track_id: string | null;
+    suspended_at?: string | null;
+  }[]).filter((r) => !r.suspended_at);
   const availableRoles = Array.from(new Set(userRoles.map((r) => r.role)));
   if (!availableRoles.includes(role)) redirect("/account");
+
+  // Enforce strict server-side programme & Track Chair track scoping
+  if (role === "chair") {
+    const chairTrackIds = userRoles
+      .filter((r) => r.role === "chair" && r.programme_code === "AICIC" && Boolean(r.track_id))
+      .map((r) => r.track_id as string);
+    if (submission.programme_code !== "AICIC" || !chairTrackIds.includes(submission.track_id)) {
+      notFound();
+    }
+  } else if (role === "editor" && submission.programme_code !== "AJIC") {
+    notFound();
+  } else if (role === "committee" && submission.programme_code !== "AICIC") {
+    notFound();
+  }
 
   const displayName = profile?.display_name?.trim() || user.email?.split("@")[0] || "Researcher";
   const isStaff = ["chair", "editor", "committee", "production", "admin"].includes(role);
@@ -359,6 +378,7 @@ export default async function SubmissionDetailPage({
                 .filter((a) => ["Invited", "Accepted"].includes(a.response))
                 .map((a) => a.reviewer_id)}
               hasDisagreement={hasDisagreement}
+              unresolvedFlagCount={similarityFlags.filter((f) => f.status === "Pending review").length}
               correspondingAuthorEmail={correspondingAuthorEmail}
             />
           )}

@@ -8,6 +8,7 @@ import type { ProgrammeCode, PublicProgrammeInfo } from "../../lib/portal-types"
 
 type CoauthorInput = { display_name: string; email: string; affiliation: string };
 const DRAFT_KEY = "abbacomms-submission-draft-v2";
+const AICIC_OPENS_AT_ISO = "2027-01-16T00:00:00+01:00";
 
 export function LiveSubmissionWizard({
   defaultProgramme = "AICIC",
@@ -57,6 +58,21 @@ export function LiveSubmissionWizard({
   const [pending, startTransition] = useTransition();
 
   const abstractWords = abstract.trim() ? abstract.trim().split(/\s+/).length : 0;
+  const aicicDraftOnly = programme === "AICIC" && Date.now() < new Date(AICIC_OPENS_AT_ISO).getTime();
+
+  const missingRequiredCount = [
+    !trackId,
+    title.trim().length < 5,
+    abstract.trim().length < 20,
+    !keywords.trim(),
+    !wordCount.trim() || Number(wordCount) < 100,
+    !coiDeclaration.trim(),
+    !aiUseDisclosure.trim(),
+    relatedDisclosed && relatedNote.trim().length < 5,
+    !file,
+    !originality,
+  ].filter(Boolean).length;
+  const isFormComplete = missingRequiredCount === 0;
 
   // Restore saved draft if not starting from an AICIC->AJIC invitation
   useEffect(() => {
@@ -162,6 +178,10 @@ export function LiveSubmissionWizard({
   function handleReview(e: FormEvent) {
     e.preventDefault();
     setError("");
+    if (aicicDraftOnly) {
+      setError("AICIC 2027 formal submissions open on 16 January 2027 (00:00 WAT). Use 'Save draft' now or switch to AJIC Journal for immediate submission.");
+      return;
+    }
     const errs: { id: string; message: string }[] = [];
     if (!trackId) {
       errs.push({ id: "field-track", message: "No active track is selected or configured for this programme." });
@@ -190,6 +210,9 @@ export function LiveSubmissionWizard({
     if (!file) {
       errs.push({ id: "field-file", message: "Anonymized manuscript file (PDF, DOC, or DOCX) must be attached." });
     }
+    if (!originality) {
+      errs.push({ id: "field-originality", message: "Originality & publication ethics confirmation checkbox is required." });
+    }
 
     if (errs.length > 0) {
       setValidationErrors(errs);
@@ -202,7 +225,7 @@ export function LiveSubmissionWizard({
   }
 
   function handleFinalSubmit() {
-    if (!file) return;
+    if (!file || aicicDraftOnly || !originality) return;
     setError("");
     setUploadProgress(25);
     startTransition(async () => {
@@ -327,12 +350,23 @@ export function LiveSubmissionWizard({
 
       {step === "details" && (
         <form onSubmit={handleReview} className="portal-form">
-          {programme === "AICIC" && (
-            <div className="callout-box" style={{ background: "#fef3c7", borderColor: "#f59e0b", color: "#92400e", marginTop: 0, marginBottom: 16 }}>
-              <strong>AICIC 2027 Intake Schedule Notice</strong>
+          {aicicDraftOnly && (
+            <div className="callout-box" role="status" style={{ background: "#fef3c7", borderColor: "#f59e0b", color: "#92400e", marginTop: 0, marginBottom: 16 }}>
+              <strong>AICIC 2027 — Draft-only mode until 16 January 2027 (00:00 WAT)</strong>
               <p style={{ margin: "4px 0 0" }}>
-                Submissions for AICIC 2027 officially open on <strong>16 January 2027</strong>. You are welcome to prepare your manuscript details and use <strong>"Save draft"</strong> now. Submissions will be accepted for formal screening starting 16 Jan 2027 (deadline: 31 March 2027, 23:59 WAT).
+                Formal AICIC 2027 manuscript intake opens on <strong>16 January 2027</strong> (deadline: 31 March 2027, 23:59 WAT). You can prepare your details and click <strong>&ldquo;Save draft&rdquo;</strong> on this device now; final submission is disabled until intake opens.
               </p>
+              {!sourceSubmission && (
+                <div style={{ marginTop: 10 }}>
+                  <button
+                    type="button"
+                    className="btn-subtle"
+                    onClick={() => switchProgramme("AJIC")}
+                  >
+                    Switch to AJIC Journal (Open Year-Round)
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
@@ -546,15 +580,34 @@ export function LiveSubmissionWizard({
             </label>
           </div>
 
-          <label className="form-check">
+          <label className="form-check" id="field-originality">
             <input type="checkbox" required checked={originality} onChange={(e) => setOriginality(e.target.checked)} />
             <span>
               I confirm this manuscript is original work, is not under duplicate review elsewhere, and complies with the AbbaComms Publication Ethics &amp; Transparency Policies.
             </span>
           </label>
 
+          {!aicicDraftOnly && !isFormComplete && (
+            <p className="muted-note" style={{ margin: "0 0 8px" }}>
+              Complete {missingRequiredCount} remaining required field{missingRequiredCount === 1 ? "" : "s"} (including file attachment &amp; ethics confirmation) to enable review &amp; submission, or save a draft now.
+            </p>
+          )}
+
           <div className="form-actions">
-            <button type="submit" className="button primary">Review submission →</button>
+            <button
+              type="submit"
+              className="button primary"
+              disabled={aicicDraftOnly || !isFormComplete}
+              title={
+                aicicDraftOnly
+                  ? "AICIC 2027 formal submission opens on 16 January 2027 (00:00 WAT). Use Save draft now."
+                  : !isFormComplete
+                    ? `Complete ${missingRequiredCount} remaining required field(s) before reviewing`
+                    : undefined
+              }
+            >
+              {aicicDraftOnly ? "AICIC opens 16 Jan 2027 (Draft only)" : "Review submission →"}
+            </button>
             <button type="button" className="button outline" onClick={saveDraft}>Save draft</button>
           </div>
         </form>
@@ -589,8 +642,17 @@ export function LiveSubmissionWizard({
           )}
 
           <div className="form-actions">
-            <button type="button" className="button primary" disabled={pending} onClick={handleFinalSubmit}>
-              {pending ? "Submitting & verifying manuscript…" : "Confirm & submit manuscript"}
+            <button
+              type="button"
+              className="button primary"
+              disabled={pending || aicicDraftOnly || !file || !originality}
+              onClick={handleFinalSubmit}
+            >
+              {pending
+                ? "Submitting & verifying manuscript…"
+                : aicicDraftOnly
+                  ? "AICIC opens 16 Jan 2027 (Draft only)"
+                  : "Confirm & submit manuscript"}
             </button>
             <button type="button" className="button outline" disabled={pending} onClick={() => setStep("details")}>
               ← Back to edit

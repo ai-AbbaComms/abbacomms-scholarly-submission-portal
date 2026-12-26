@@ -21,22 +21,25 @@ export function LiveSubmissionsTable({
   items,
   emptyTitle,
   emptyDescription,
+  allowedProgrammes = ["AICIC", "AJIC"],
 }: {
   role: PortalRole;
   items: TableSubmissionItem[];
   emptyTitle: string;
   emptyDescription: string;
+  allowedProgrammes?: ProgrammeCode[];
 }) {
   const [search, setSearch] = useState("");
   const [programmeFilter, setProgrammeFilter] = useState<"ALL" | ProgrammeCode>("ALL");
   const [stageFilter, setStageFilter] = useState("ALL");
 
+  const showProgrammeFilter = allowedProgrammes.length > 1;
   const stages = useMemo(() => Array.from(new Set(items.map((i) => i.stage))), [items]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return items.filter((item) => {
-      if (programmeFilter !== "ALL" && item.programme_code !== programmeFilter) return false;
+      if (showProgrammeFilter && programmeFilter !== "ALL" && item.programme_code !== programmeFilter) return false;
       if (stageFilter !== "ALL" && item.stage !== stageFilter) return false;
       if (!q) return true;
       return (
@@ -46,7 +49,17 @@ export function LiveSubmissionsTable({
         (item.track_name || "").toLowerCase().includes(q)
       );
     });
-  }, [items, search, programmeFilter, stageFilter]);
+  }, [items, search, programmeFilter, showProgrammeFilter, stageFilter]);
+
+  const filtersActive = Boolean(
+    search.trim() || (showProgrammeFilter && programmeFilter !== "ALL") || stageFilter !== "ALL",
+  );
+
+  function clearFilters() {
+    setSearch("");
+    setProgrammeFilter("ALL");
+    setStageFilter("ALL");
+  }
 
   return (
     <div>
@@ -59,15 +72,17 @@ export function LiveSubmissionsTable({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
-          <select
-            aria-label="Filter by programme"
-            value={programmeFilter}
-            onChange={(e) => setProgrammeFilter(e.target.value as "ALL" | ProgrammeCode)}
-          >
-            <option value="ALL">All programmes</option>
-            <option value="AICIC">AICIC 2027</option>
-            <option value="AJIC">AJIC Journal</option>
-          </select>
+          {showProgrammeFilter && (
+            <select
+              aria-label="Filter by programme"
+              value={programmeFilter}
+              onChange={(e) => setProgrammeFilter(e.target.value as "ALL" | ProgrammeCode)}
+            >
+              <option value="ALL">All programmes</option>
+              {allowedProgrammes.includes("AICIC") && <option value="AICIC">AICIC 2027</option>}
+              {allowedProgrammes.includes("AJIC") && <option value="AJIC">AJIC Journal</option>}
+            </select>
+          )}
           <select
             aria-label="Filter by stage"
             value={stageFilter}
@@ -78,6 +93,17 @@ export function LiveSubmissionsTable({
               <option key={s} value={s}>{s}</option>
             ))}
           </select>
+        </div>
+      )}
+
+      {filtersActive && (
+        <div className="table-filter-meta">
+          <span>
+            Showing {filtered.length} of {items.length} submission{items.length === 1 ? "" : "s"}
+          </span>
+          <button type="button" className="btn-subtle" onClick={clearFilters}>
+            Clear filters
+          </button>
         </div>
       )}
 
@@ -100,7 +126,7 @@ export function LiveSubmissionsTable({
                 {filtered.map((item) => (
                   <tr key={item.id}>
                     <td className="num-cell"><strong>{item.reference}</strong></td>
-                    <td>
+                    <td style={{ maxWidth: 380, overflowWrap: "anywhere" }}>
                       <Link href={`/workspace/${role}/submissions/${item.id}`} className="table-title-link">
                         {item.title}
                       </Link>
@@ -125,7 +151,7 @@ export function LiveSubmissionsTable({
                     </td>
                     <td className="num-cell">R{item.current_round}</td>
                     <td className="num-cell">{formatShortDate(item.updated_at)}</td>
-                    <td>
+                    <td style={{ whiteSpace: "nowrap" }}>
                       <Link href={`/workspace/${role}/submissions/${item.id}`} className="account-text-link">
                         Open →
                       </Link>
@@ -180,7 +206,12 @@ export function LiveSubmissionsTable({
         <div className="live-empty">
           <span className="live-empty-icon" aria-hidden="true">▤</span>
           <strong>{items.length ? "No submissions match your filters" : emptyTitle}</strong>
-          <p>{items.length ? "Try clearing the search query or stage filter." : emptyDescription}</p>
+          <p>{items.length ? "Try clearing your search query or filters to view all submissions." : emptyDescription}</p>
+          {filtersActive && (
+            <button type="button" className="btn-subtle" onClick={clearFilters}>
+              Clear filters
+            </button>
+          )}
         </div>
       )}
     </div>
