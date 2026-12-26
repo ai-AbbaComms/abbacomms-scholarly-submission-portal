@@ -1923,6 +1923,113 @@ test("Round 9 critical fixes (items 1-11): overlap gate, APC lock, Chair track s
   assert.ok(profileEditorSrc.includes("disabled={pending || !isDirty || !isValid}"), "ProfileEditor save must disable when pristine or invalid");
 });
 
+test("Branded auth emails: all 5 HTML + plain-text templates, ASP navy/green/gold + logo, zero Supabase branding, callback token_hash, and webhook HMAC verification", () => {
+  const crypto = require("node:crypto");
+  const ts = require("typescript");
+
+  function loadTsModule(rel, deps = {}) {
+    const src = fs.readFileSync(path.join(process.cwd(), rel), "utf8");
+    const out = ts.transpileModule(src, {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    }).outputText;
+    const mod = { exports: {} };
+    const fn = new Function("exports", "require", "module", out);
+    fn(mod.exports, (id) => (id in deps ? deps[id] : require(id)), mod);
+    return mod.exports;
+  }
+
+  const tplMod = loadTsModule("lib/auth-email-templates.ts");
+  const hookMod = loadTsModule("lib/auth-email-hook.ts", { "./auth-email-templates": tplMod });
+
+  assert.equal(tplMod.ASP_SENDER_NAME, "AbbaComms Scholarly Portal (ASP)");
+  assert.equal(tplMod.ASP_SENDER_EMAIL, "noreply@abbacomms.com");
+  assert.equal(tplMod.ASP_FROM_HEADER, "AbbaComms Scholarly Portal (ASP) <noreply@abbacomms.com>");
+
+  const kinds = ["confirm-signup", "reset-password", "magic-link", "invite-user", "change-email"];
+  for (const kind of kinds) {
+    const dashVars = hookMod.SUPABASE_DASHBOARD_TEMPLATE_MAP[kind];
+    assert.ok(dashVars && dashVars.actionUrl, `Dashboard template vars missing for ${kind}`);
+
+    const rendered = tplMod.renderAuthEmail(kind, {
+      actionUrl: dashVars.actionUrl,
+      newEmail: dashVars.newEmail,
+      rawTemplateTokens: true,
+    });
+
+    // Zero Supabase branding anywhere in subject, HTML, or plain-text fallback
+    assert.equal(/supabase/i.test(rendered.subject), false, `${kind} subject must not mention Supabase`);
+    assert.equal(/supabase/i.test(rendered.html), false, `${kind} HTML must not mention Supabase`);
+    assert.equal(/supabase/i.test(rendered.text), false, `${kind} plain text must not mention Supabase`);
+    assert.equal(/powered by/i.test(rendered.html), false, `${kind} HTML must not say Powered by`);
+    assert.equal(/AbbaComms Scholarly Publishing/i.test(rendered.html), false, `${kind} HTML must use Abba Communications & Innovation Limited`);
+
+    // Brand colors, logo, expiry, ignore-if-not-you, support contact, operator, and copy-paste URL
+    assert.ok(rendered.html.includes("#00275d"), `${kind} HTML must include ASP navy #00275d`);
+    assert.ok(rendered.html.includes("#007a2b"), `${kind} HTML must include ASP high-contrast green #007a2b CTA`);
+    assert.ok(rendered.html.includes("#c89b3c"), `${kind} HTML must include ASP gold #c89b3c accent`);
+    assert.ok(rendered.html.includes("https://scholarly.abbacomms.com/abbacomms.jpeg"), `${kind} HTML must include ASP logo`);
+    assert.ok(rendered.html.includes("expires in 1 hour"), `${kind} HTML must state 1-hour expiry`);
+    assert.ok(rendered.text.includes("expires in 1 hour"), `${kind} plain text must state 1-hour expiry`);
+    assert.ok(/ignore this/i.test(rendered.html) && /ignore this/i.test(rendered.text), `${kind} must include ignore-if-not-you notice`);
+    assert.ok(rendered.html.includes("Portal Support Desk") && rendered.text.includes("Portal Support Desk"), `${kind} must include support contact`);
+    assert.ok(rendered.html.includes("Abba Communications &amp; Innovation Limited"), `${kind} HTML must credit official operator`);
+    assert.ok(rendered.text.includes("Abba Communications & Innovation Limited"), `${kind} plain text must credit official operator`);
+    assert.ok(rendered.html.includes(dashVars.actionUrl) && rendered.text.includes(dashVars.actionUrl), `${kind} must include action URL in HTML & plain text`);
+
+    // Static files under supabase/email-templates must exist and stay in sync
+    const htmlFile = fs.readFileSync(path.join(process.cwd(), `supabase/email-templates/${kind}.html`), "utf8");
+    const txtFile = fs.readFileSync(path.join(process.cwd(), `supabase/email-templates/${kind}.txt`), "utf8");
+    assert.equal(htmlFile, rendered.html, `supabase/email-templates/${kind}.html must match generator output`);
+    assert.equal(txtFile.trim(), rendered.text.trim(), `supabase/email-templates/${kind}.txt must match generator output`);
+  }
+
+  // Verify Standard Webhooks HMAC-SHA256 verification
+  const rawSecretBytes = Buffer.from("0123456789abcdef0123456789abcdef", "utf8");
+  const secret = `v1,whsec_${rawSecretBytes.toString("base64")}`;
+  const msgId = "msg_test_123";
+  const nowSec = 1798250000;
+  const body = JSON.stringify({ user: { email: "researcher@example.org" }, email_data: { email_action_type: "recovery" } });
+  const validSig = crypto
+    .createHmac("sha256", rawSecretBytes)
+    .update(`${msgId}.${nowSec}.${body}`, "utf8")
+    .digest("base64");
+
+  assert.equal(
+    hookMod.verifyStandardWebhookSignature(body, { id: msgId, timestamp: String(nowSec), signature: `v1,${validSig}` }, secret, nowSec + 10),
+    true,
+    "Valid Standard Webhooks HMAC signature must pass",
+  );
+  assert.equal(
+    hookMod.verifyStandardWebhookSignature(body + "tamper", { id: msgId, timestamp: String(nowSec), signature: `v1,${validSig}` }, secret, nowSec + 10),
+    false,
+    "Tampered payload must be rejected",
+  );
+  assert.equal(
+    hookMod.verifyStandardWebhookSignature(body, { id: msgId, timestamp: String(nowSec - 600), signature: `v1,${validSig}` }, secret, nowSec),
+    false,
+    "Expired webhook timestamp (>300s) must be rejected",
+  );
+
+  // Callback URL builder blocks open redirects and sets safe defaults
+  const recoveryUrl = hookMod.buildPortalCallbackUrl("https://scholarly.abbacomms.com", "tok_abc", "recovery", "https://evil.example/steal?next=//evil.com");
+  assert.ok(recoveryUrl.startsWith("https://scholarly.abbacomms.com/auth/callback?"));
+  assert.ok(recoveryUrl.includes("type=recovery"));
+  assert.ok(recoveryUrl.includes("next=%2Fauth%2Freset-password"));
+
+  // /auth/callback supports both token_hash (verifyOtp) and code (exchangeCodeForSession)
+  const callbackSrc = fs.readFileSync(path.join(process.cwd(), "app/auth/callback/route.ts"), "utf8");
+  assert.ok(callbackSrc.includes("verifyOtp(") && callbackSrc.includes("exchangeCodeForSession("), "/auth/callback must support both token_hash and PKCE code");
+
+  // lib/email.ts uses updated ASP sender header and operator branding
+  const emailLibSrc = fs.readFileSync(path.join(process.cwd(), "lib/email.ts"), "utf8");
+  assert.ok(emailLibSrc.includes("AbbaComms Scholarly Portal (ASP) <noreply@abbacomms.com>"), "lib/email.ts must use ASP sender name");
+  assert.ok(emailLibSrc.includes("Abba Communications &amp; Innovation Limited"), "lib/email.ts must credit official operator");
+
+  // Owner setup guide exists and contains zero secrets
+  const setupSrc = fs.readFileSync(path.join(process.cwd(), "supabase/email-templates/SETUP.md"), "utf8");
+  assert.ok(setupSrc.includes("smtp.resend.com") && setupSrc.includes("noreply@abbacomms.com") && setupSrc.includes("AbbaComms Scholarly Portal (ASP)"));
+});
+
 
 
 

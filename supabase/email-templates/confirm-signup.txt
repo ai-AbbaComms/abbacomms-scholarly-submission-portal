@@ -1,0 +1,21 @@
+ABBACOMMS SCHOLARLY PORTAL (ASP)
+Connecting Research. Advancing Knowledge.
+------------------------------------------------------------
+
+CONFIRM YOUR EMAIL ADDRESS
+
+Thank you for registering on the AbbaComms Scholarly Portal (ASP) for the AICIC 2027 Conference and the AbbaComms Journal of Innovation & Communication (AJIC). Use the link below to confirm your email address and activate your workspace.
+
+Confirm Email Address:
+{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=signup&next=%2Fworkspace%2Fauthor
+
+Link expiry: For your security, this verification link expires in 1 hour and can only be used once.
+
+Didn't create this account? If you did not register on the AbbaComms Scholarly Portal (ASP), you can safely ignore this email. No account will be activated without confirmation.
+
+------------------------------------------------------------
+Need help? Contact Programme Administration via the Portal Support Desk at https://scholarly.abbacomms.com (typical response within 2 working days, WAT). Replies to noreply@abbacomms.com are not monitored.
+Publication Ethics & Policies: https://scholarly.abbacomms.com/policies
+Privacy Policy & Confidentiality: https://scholarly.abbacomms.com/privacy
+
+Operated by Abba Communications & Innovation Limited — Born in Africa. Built for the World.

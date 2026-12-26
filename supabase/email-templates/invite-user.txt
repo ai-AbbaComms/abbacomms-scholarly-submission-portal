@@ -1,0 +1,21 @@
+ABBACOMMS SCHOLARLY PORTAL (ASP)
+Connecting Research. Advancing Knowledge.
+------------------------------------------------------------
+
+ACCEPT YOUR SCHOLARLY PORTAL INVITATION
+
+You have been invited to join the AbbaComms Scholarly Portal (ASP), the unified double-anonymous submission and peer-review platform for the AICIC 2027 Conference and the AbbaComms Journal of Innovation & Communication (AJIC). Use the link below to accept your invitation and set your password.
+
+Accept Invitation:
+{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=invite&next=%2Fauth%2Freset-password
+
+Link expiry: For your security, this invitation link expires in 1 hour and can only be used once. If it expires, ask Programme Administration to send a fresh invitation.
+
+Not expecting this invitation? If you were not expecting an invitation from Abba Communications & Innovation Limited, you may safely ignore this email and no account will be activated.
+
+------------------------------------------------------------
+Need help? Contact Programme Administration via the Portal Support Desk at https://scholarly.abbacomms.com (typical response within 2 working days, WAT). Replies to noreply@abbacomms.com are not monitored.
+Publication Ethics & Policies: https://scholarly.abbacomms.com/policies
+Privacy Policy & Confidentiality: https://scholarly.abbacomms.com/privacy
+
+Operated by Abba Communications & Innovation Limited — Born in Africa. Built for the World.

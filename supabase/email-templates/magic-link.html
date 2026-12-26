@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light" />
+  <meta name="supported-color-schemes" content="light" />
+  <title>Your sign-in link — AbbaComms Scholarly Portal (ASP)</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f4f7fa;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#142a45;-webkit-font-smoothing:antialiased;">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">One-time sign-in link for your AbbaComms Scholarly Portal (ASP) workspace.</div>
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#f4f7fa;padding:32px 14px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:600px;background-color:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #dce5ed;">
+          <!-- Gold top bar -->
+          <tr>
+            <td style="height:4px;background-color:#c89b3c;font-size:0;line-height:0;">&nbsp;</td>
+          </tr>
+
+          <!-- Navy Brand Header with Logo -->
+          <tr>
+            <td style="background-color:#00275d;background-image:linear-gradient(135deg,#001b40,#00275d);padding:24px 28px;border-bottom:3px solid #c89b3c;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                <tr>
+                  <td valign="middle" style="width:116px;padding-right:16px;">
+                    <a href="https://scholarly.abbacomms.com" target="_blank" style="display:inline-block;background-color:#ffffff;padding:6px 10px;border-radius:8px;text-decoration:none;">
+                      <img src="https://scholarly.abbacomms.com/abbacomms.jpeg" alt="AbbaComms" width="96" height="32" style="display:block;width:96px;height:32px;object-fit:contain;border:0;" />
+                    </a>
+                  </td>
+                  <td valign="middle">
+                    <div style="font-size:11px;font-weight:800;letter-spacing:1.4px;text-transform:uppercase;color:#e5c26b;margin:0 0 4px;">
+                      SECURE SIGN-IN
+                    </div>
+                    <div style="font-size:19px;font-weight:700;color:#ffffff;line-height:1.25;margin:0;">
+                      AbbaComms Scholarly Portal (ASP)
+                    </div>
+                    <div style="font-size:12px;color:#cbd8e8;margin:3px 0 0;">
+                      Connecting Research. Advancing Knowledge.
+                    </div>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Main Content -->
+          <tr>
+            <td style="padding:32px 28px 26px;">
+              <h1 style="margin:0 0 14px;font-size:22px;line-height:1.28;color:#00275d;font-weight:700;">
+                Sign in to your workspace
+              </h1>
+              <p style="margin:0 0 22px;font-size:15px;line-height:1.65;color:#273b53;">
+                Use the secure one-time button below to sign in to your <strong>AbbaComms Scholarly Portal (ASP)</strong> account without entering a password.
+              </p>
+
+              <!-- High-contrast Green Primary CTA Button -->
+              <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 22px;">
+                <tr>
+                  <td align="center" bgcolor="#007a2b" style="border-radius:9px;background-color:#007a2b;">
+                    <a href="{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=magiclink&next=%2Faccount" target="_blank" style="display:inline-block;padding:14px 28px;font-size:15px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:9px;border:1px solid #006624;">
+                      Sign In to ASP &rarr;
+                    </a>
+                  </td>
+                </tr>
+              </table>
+
+              <!-- Expiry notice -->
+              <p style="margin:0 0 20px;font-size:13.5px;line-height:1.55;color:#475569;">
+                <strong style="color:#00275d;">Link expiry:</strong> For your security, this sign-in link expires in 1 hour and can only be used once.
+              </p>
+
+              <!-- Copy-paste fallback URL -->
+              <div style="margin:0 0 20px;padding:12px 14px;background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:12.5px;line-height:1.55;color:#475569;">
+                <div style="margin:0 0 4px;font-weight:600;color:#00275d;">Button not working? Copy and paste this link into your browser:</div>
+                <div style="word-break:break-all;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;color:#1e3a5f;">
+                  <a href="{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=magiclink&next=%2Faccount" target="_blank" style="color:#00275d;text-decoration:underline;">{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=magiclink&next=%2Faccount</a>
+                </div>
+              </div>
+
+              <!-- Ignore-if-not-you security notice -->
+              <div style="padding:14px 16px;background-color:#fdf8ec;border:1px solid #ead49b;border-left:4px solid #c89b3c;border-radius:8px;font-size:13px;line-height:1.55;color:#4a3c1b;">
+                <strong style="color:#00275d;">Didn&#39;t request this sign-in link?</strong> If you did not request a sign-in link for the AbbaComms Scholarly Portal (ASP), you can safely ignore this email. Nobody can access your account without clicking this link.
+              </div>
+            </td>
+          </tr>
+
+          <!-- Footer & Support Contact -->
+          <tr>
+            <td style="padding:20px 28px;background-color:#f8fafc;border-top:1px solid #e2e8f0;font-size:12px;line-height:1.65;color:#52667c;">
+              <div style="margin:0 0 8px;">
+                <strong style="color:#00275d;">Need help?</strong> Contact Programme Administration via the
+                <a href="https://scholarly.abbacomms.com" target="_blank" style="color:#00275d;font-weight:600;text-decoration:underline;">Portal Support Desk</a>
+                (bottom-right Support button · typical response within 2 working days, WAT). Please do not reply directly to this automated address.
+              </div>
+              <div style="margin:0 0 8px;">
+                <a href="https://scholarly.abbacomms.com/policies" target="_blank" style="color:#00275d;text-decoration:underline;">Publication Ethics &amp; Policies</a>
+                &nbsp;&middot;&nbsp;
+                <a href="https://scholarly.abbacomms.com/privacy" target="_blank" style="color:#00275d;text-decoration:underline;">Privacy Policy &amp; Confidentiality</a>
+                &nbsp;&middot;&nbsp;
+                <a href="https://scholarly.abbacomms.com/catalogue" target="_blank" style="color:#00275d;text-decoration:underline;">Published Catalogue</a>
+              </div>
+              <div style="color:#64748b;">
+                <strong style="color:#00275d;">AbbaComms Scholarly Portal (ASP)</strong> &middot; AICIC 2027 Conference &amp; AJIC Journal<br />
+                Operated by Abba Communications &amp; Innovation Limited &middot; Born in Africa. Built for the World.<br />
+                &copy; 2026 Abba Communications &amp; Innovation Limited. All rights reserved.
+              </div>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

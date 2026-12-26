@@ -36,8 +36,8 @@ function escapeHtml(value: string): string {
 
 export async function dispatchPortalEmail(payload: EmailPayload): Promise<{ sent: boolean; skipped?: boolean; error?: string }> {
   const apiKey = process.env.RESEND_API_KEY;
-  const from = process.env.EMAIL_FROM || "AbbaComms Scholarly Portal <noreply@abbacomms.com>";
-  const origin = process.env.NEXT_PUBLIC_SITE_URL || "https://scholarly.abbacomms.com";
+  const from = process.env.EMAIL_FROM || "AbbaComms Scholarly Portal (ASP) <noreply@abbacomms.com>";
+  const origin = (process.env.NEXT_PUBLIC_SITE_URL || "https://scholarly.abbacomms.com").replace(/\/+$/, "");
 
   if (!apiKey) {
     return { sent: false, skipped: true };
@@ -45,10 +45,12 @@ export async function dispatchPortalEmail(payload: EmailPayload): Promise<{ sent
 
   const subjectFn = SUBJECTS[payload.templateKey];
   const subject = subjectFn ? subjectFn(payload.programme, payload.reference) : `[${payload.programme}] Portal notification`;
-  const body = payload.customMessage?.trim() || DEFAULT_BODIES[payload.templateKey] || "You have a new update in your AbbaComms Scholarly Portal workspace.";
+  const body = payload.customMessage?.trim() || DEFAULT_BODIES[payload.templateKey] || "You have a new update in your AbbaComms Scholarly Portal (ASP) workspace.";
+  const year = new Date().getUTCFullYear();
 
   const text = [
-    `AbbaComms Scholarly Portal — ${payload.programme}`,
+    `AbbaComms Scholarly Portal (ASP) — ${payload.programme === "AICIC" ? "AICIC 2027 Conference" : "AJIC Journal"}`,
+    "Connecting Research. Advancing Knowledge.",
     "",
     payload.reference ? `Reference: ${payload.reference}` : "",
     payload.title ? `Title: ${payload.title}` : "",
@@ -57,28 +59,64 @@ export async function dispatchPortalEmail(payload: EmailPayload): Promise<{ sent
     "",
     `Open your portal: ${origin}/account`,
     "",
-    "Note: AICIC conference proceedings and the AJIC journal pathway remain separate.",
+    "Note: AICIC conference proceedings and the AJIC journal pathway remain independent; conference acceptance does not guarantee AJIC publication or indexing.",
+    `Need help? Contact Programme Administration via the Portal Support Desk at ${origin}.`,
+    `Operated by Abba Communications & Innovation Limited — Born in Africa. Built for the World.`,
   ]
     .filter(Boolean)
     .join("\n");
 
-  const html = `
-    <div style="font-family:Inter,Arial,sans-serif;max-width:600px;margin:0 auto;color:#142a45;line-height:1.6;">
-      <div style="background:#00275d;color:#ffffff;padding:20px 24px;border-radius:10px 10px 0 0;">
-        <div style="font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:#c89b3c;font-weight:700;">AbbaComms Scholarly Portal</div>
-        <div style="font-size:20px;font-weight:700;margin-top:4px;">${payload.programme === "AICIC" ? "AICIC 2027 Conference" : "AJIC Journal"}</div>
-      </div>
-      <div style="border:1px solid #dce5ed;border-top:0;padding:24px;border-radius:0 0 10px 10px;background:#ffffff;">
-        ${payload.reference ? `<p style="margin:0 0 6px;font-size:13px;color:#52667c;"><strong>Reference:</strong> ${escapeHtml(payload.reference)}</p>` : ""}
-        ${payload.title ? `<p style="margin:0 0 16px;font-size:15px;font-weight:700;color:#00275d;">${escapeHtml(payload.title)}</p>` : ""}
-        <p style="margin:0 0 20px;">${escapeHtml(body).replaceAll("\n", "<br/>")}</p>
-        <a href="${escapeHtml(origin)}/account" style="display:inline-block;background:#00275d;color:#ffffff;text-decoration:none;font-weight:700;padding:11px 18px;border-radius:8px;">Open Scholarly Portal &rarr;</a>
-        <p style="margin:24px 0 0;font-size:12px;color:#52667c;border-top:1px solid #edf1f5;padding-top:14px;">
-          AICIC conference decisions and AJIC editorial review remain independent pathways.
-        </p>
-      </div>
-    </div>
-  `;
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width,initial-scale=1.0" /></head>
+<body style="margin:0;padding:0;background-color:#f4f7fa;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#142a45;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#f4f7fa;padding:28px 14px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:600px;background-color:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #dce5ed;">
+          <tr><td style="height:4px;background-color:#c89b3c;font-size:0;line-height:0;">&nbsp;</td></tr>
+          <tr>
+            <td style="background-color:#00275d;background-image:linear-gradient(135deg,#001b40,#00275d);padding:22px 26px;border-bottom:3px solid #c89b3c;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                <tr>
+                  <td valign="middle" style="width:112px;padding-right:14px;">
+                    <a href="${escapeHtml(origin)}" target="_blank" style="display:inline-block;background-color:#ffffff;padding:5px 9px;border-radius:8px;text-decoration:none;">
+                      <img src="${escapeHtml(origin)}/abbacomms.jpeg" alt="AbbaComms" width="90" height="30" style="display:block;width:90px;height:30px;object-fit:contain;border:0;" />
+                    </a>
+                  </td>
+                  <td valign="middle">
+                    <div style="font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:#e5c26b;font-weight:800;">AbbaComms Scholarly Portal (ASP)</div>
+                    <div style="font-size:19px;font-weight:700;color:#ffffff;margin-top:4px;">${payload.programme === "AICIC" ? "AICIC 2027 Conference" : "AJIC Journal"}</div>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:26px;">
+              ${payload.reference ? `<p style="margin:0 0 6px;font-size:13px;color:#52667c;"><strong>Reference:</strong> ${escapeHtml(payload.reference)}</p>` : ""}
+              ${payload.title ? `<p style="margin:0 0 16px;font-size:16px;font-weight:700;color:#00275d;">${escapeHtml(payload.title)}</p>` : ""}
+              <p style="margin:0 0 22px;font-size:15px;line-height:1.65;color:#273b53;">${escapeHtml(body).replaceAll("\n", "<br/>")}</p>
+              <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 22px;">
+                <tr>
+                  <td align="center" bgcolor="#007a2b" style="border-radius:8px;background-color:#007a2b;">
+                    <a href="${escapeHtml(origin)}/account" target="_blank" style="display:inline-block;color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;padding:12px 22px;border-radius:8px;">Open Scholarly Portal &rarr;</a>
+                  </td>
+                </tr>
+              </table>
+              <p style="margin:0;font-size:12px;line-height:1.6;color:#52667c;border-top:1px solid #e2e8f0;padding-top:14px;">
+                AICIC conference proceedings and the AJIC journal pathway remain independent; conference acceptance does not guarantee AJIC publication or indexing.<br />
+                Need help? Contact Programme Administration via the <a href="${escapeHtml(origin)}" target="_blank" style="color:#00275d;text-decoration:underline;">Portal Support Desk</a>.<br />
+                &copy; ${year} Abba Communications &amp; Innovation Limited &middot; Born in Africa. Built for the World.
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
 
   try {
     const response = await fetch("https://api.resend.com/emails", {

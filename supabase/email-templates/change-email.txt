@@ -1,0 +1,21 @@
+ABBACOMMS SCHOLARLY PORTAL (ASP)
+Connecting Research. Advancing Knowledge.
+------------------------------------------------------------
+
+CONFIRM YOUR NEW EMAIL ADDRESS
+
+We received a request to update the email address on your AbbaComms Scholarly Portal (ASP) account to {{ .NewEmail }}. Use the link below to confirm this change.
+
+Confirm Email Change:
+{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=email_change&next=%2Faccount
+
+Link expiry: For your security, this confirmation link expires in 1 hour and can only be used once.
+
+Didn't request this email change? If you did not request an email change, do not click the link above. Safely ignore this email and sign in to change your password or contact Programme Administration via the Portal Support Desk.
+
+------------------------------------------------------------
+Need help? Contact Programme Administration via the Portal Support Desk at https://scholarly.abbacomms.com (typical response within 2 working days, WAT). Replies to noreply@abbacomms.com are not monitored.
+Publication Ethics & Policies: https://scholarly.abbacomms.com/policies
+Privacy Policy & Confidentiality: https://scholarly.abbacomms.com/privacy
+
+Operated by Abba Communications & Innovation Limited — Born in Africa. Built for the World.
