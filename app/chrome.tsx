@@ -152,7 +152,7 @@ export function Footer() {
           <div className="footer-brand-name">AbbaComms Scholarly Portal (ASP)</div>
           <div className="footer-tagline">Connecting Research. Advancing Knowledge.</div>
           <p className="footer-desc">
-            The unified scholarly submission and independent peer-review platform for the AICIC 2027 Conference and the AbbaComms Journal of Innovation &amp; Communication (AJIC).
+            The unified scholarly publishing and independent peer-review platform for the AbbaComms International Conference on Innovation and Communication (AICIC 2027) and the AbbaComms Journal of Innovation and Communication (AJIC).
           </p>
           <div className="footer-promise">Born in Africa. Built for the World.</div>
         </div>
@@ -163,7 +163,7 @@ export function Footer() {
             <li><Link href="/aicic">AICIC 2027 Conference</Link></li>
             <li><Link href="/ajic">AJIC Journal</Link></li>
             <li><Link href="/catalogue">Published Catalogue</Link></li>
-            <li><Link href="/workspace/author?section=new">Start a Draft / Submission</Link></li>
+            <li><Link href="/workspace/author?section=new">Prepare a Draft</Link></li>
             <li><Link href="/policies#charges-waivers">Fee Waivers &amp; APC Policy</Link></li>
           </ul>
         </div>

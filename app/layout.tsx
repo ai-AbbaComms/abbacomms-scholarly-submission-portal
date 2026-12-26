@@ -10,7 +10,7 @@ export const metadata: Metadata = {
     template: "%s | AbbaComms Scholarly Portal (ASP)",
   },
   description:
-    "AbbaComms Scholarly Portal (ASP) — Connecting Research. Advancing Knowledge. Born in Africa. Built for the World. Official submission and peer-review portal for AICIC 2027 and AJIC.",
+    "AbbaComms Scholarly Portal (ASP) — Connecting Research. Advancing Knowledge. Born in Africa. Built for the World. Official scholarly portal for AICIC 2027 and AJIC.",
   openGraph: {
     type: "website",
     locale: "en_GB",
@@ -18,13 +18,13 @@ export const metadata: Metadata = {
     url: "https://scholarly.abbacomms.com",
     title: "AbbaComms Scholarly Portal (ASP)",
     description:
-      "Official scholarly submission and double-anonymous peer-review portal for the AICIC 2027 Conference and the AbbaComms Journal of Innovation & Communication (AJIC).",
+      "Official scholarly portal and double-anonymous peer-review platform for the AICIC 2027 Conference and the AbbaComms Journal of Innovation and Communication (AJIC).",
   },
   twitter: {
     card: "summary_large_image",
     title: "AbbaComms Scholarly Portal (ASP)",
     description:
-      "Official submission and double-anonymous peer-review portal for AICIC 2027 and AJIC.",
+      "Official scholarly portal and double-anonymous peer-review platform for AICIC 2027 and AJIC.",
   },
 };
 

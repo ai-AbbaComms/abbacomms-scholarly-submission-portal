@@ -6,6 +6,7 @@ import { dispatchPortalEmail } from "./email";
 import { isValidOrcid } from "./privacy";
 import type { AcademicDecision, EditionStatus, PortalRole, ProgrammeCode, ReviewPolicyConfig } from "./portal-types";
 import {
+  AICIC_OFFICIAL_OPENS_AT_ISO,
   computeWordCount,
   getCategoryWordCountLimit,
   isTestProfile,
@@ -189,8 +190,11 @@ export async function createSubmissionAction(input: {
   }
 
   const now = Date.now();
-  if (progSetting.opens_at) {
-    const openTime = new Date(progSetting.opens_at).getTime();
+  const effectiveOpensAt =
+    progSetting.opens_at ||
+    (input.programme === "AICIC" && intakeMode === "scheduled" ? AICIC_OFFICIAL_OPENS_AT_ISO : null);
+  if (effectiveOpensAt) {
+    const openTime = new Date(effectiveOpensAt).getTime();
     if (Number.isNaN(openTime)) {
       return {
         ok: false,
@@ -200,7 +204,7 @@ export async function createSubmissionAction(input: {
     if (now < openTime) {
       return {
         ok: false,
-        error: `Manuscript intake for ${input.programme} is not yet open (opens ${progSetting.opens_at}).`,
+        error: `Manuscript intake for ${input.programme} is not yet open (opens ${effectiveOpensAt}).`,
       };
     }
   }

@@ -2186,6 +2186,110 @@ test("Audit 11 P0-P3 & Prof. Abba pre-launch controls: sitemap/robots, pre-launc
   assert.ok(adminPanelSrc.includes("Launch &amp; Intake Status") && adminPanelSrc.includes("intake_mode"), "Admin Deadlines & Policy must expose per-programme intake_mode control");
   assert.ok(cssSrc.includes("max-height:calc(100dvh - 32px)"), "Support drawer must fit cleanly within 100dvh viewports");
   assert.ok(cssSrc.includes(".page-breadcrumb") && cssSrc.includes(".header-menu-backdrop"), "Breadcrumbs and mobile menu backdrop must be styled");
+
+  // 7. Pre-launch closed wording on Home hero, dialog, AJIC page, footer, and metadata
+  const heroCtaSrc = fs.readFileSync(path.join(process.cwd(), "app/components/HeroSubmitCta.tsx"), "utf8");
+  const homeSrc = fs.readFileSync(path.join(process.cwd(), "app/page.tsx"), "utf8");
+  const progSrc = fs.readFileSync(path.join(process.cwd(), "app/[programme]/page.tsx"), "utf8");
+  const chromeSrc = fs.readFileSync(path.join(process.cwd(), "app/chrome.tsx"), "utf8");
+  assert.ok(heroCtaSrc.includes('anyIntakeOpen ? "Submit Your Paper" : "Prepare Your Draft"'), "Home hero CTA must switch to Prepare Your Draft when both programmes are closed");
+  assert.ok(heroCtaSrc.includes("Submissions are currently closed for both programmes"), "Pathway chooser dialog must state submissions are closed when both programmes are closed");
+  assert.ok(homeSrc.includes("Submissions are currently closed for both programmes (draft-only mode)"), "Home hero copy must explicitly state submissions are currently closed");
+  assert.ok(progSrc.includes('intakeOpenNow ? "Submit a Manuscript →" : "Prepare AJIC Draft →"'), "AJIC lower link must use Prepare AJIC Draft when closed");
+  assert.ok(chromeSrc.includes(">Prepare a Draft<"), "Footer pathways link must use Prepare a Draft wording");
+});
+
+test("Server-side createSubmissionAction enforces pre-launch intake gating for both AICIC (scheduled) and AJIC (closed_draft) with zero DB writes", async () => {
+  const ts = require("typescript");
+  const portalTypesMod = loadTs("lib/portal-types.ts");
+  const privacyMod = loadTs("lib/privacy.ts");
+
+  let activeSetting = null;
+  let dbWriteCalls = 0;
+  let rpcCalls = 0;
+
+  const mockSupabase = {
+    auth: {
+      async getUser() {
+        return { data: { user: { id: "user-test-1", email: "author@example.org" } } };
+      },
+    },
+    from(table) {
+      if (table === "programme_settings") {
+        return {
+          select() {
+            return {
+              eq() {
+                return {
+                  async maybeSingle() {
+                    return { data: activeSetting, error: null };
+                  },
+                };
+              },
+            };
+          },
+        };
+      }
+      dbWriteCalls += 1;
+      throw new Error(`Unexpected DB write/query to ${table} while intake is closed`);
+    },
+    async rpc(fn) {
+      rpcCalls += 1;
+      throw new Error(`Unexpected RPC call ${fn} while intake is closed`);
+    },
+  };
+
+  const src = fs.readFileSync(path.join(process.cwd(), "lib/workflow-actions.ts"), "utf8");
+  const out = ts.transpileModule(src, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  const mod = { exports: {} };
+  const deps = {
+    "next/cache": { revalidatePath() {} },
+    "./supabase/server": { async createClient() { return mockSupabase; } },
+    "./email": { async dispatchPortalEmail() { return { ok: true }; } },
+    "./privacy": privacyMod,
+    "./portal-types": portalTypesMod,
+  };
+  const fn = new Function("exports", "require", "module", out);
+  fn(mod.exports, (id) => (id in deps ? deps[id] : require(id)), mod);
+
+  const sampleInput = {
+    programme: "AICIC",
+    trackId: "track-1",
+    category: "Full paper",
+    title: "Test Manuscript Pre-Launch Enforcement",
+    abstract: "This is a twenty word abstract designed solely to verify that server-side intake gating blocks submissions before opening across both programmes cleanly.",
+    keywords: "scholarly, intake, test",
+    wordCount: 4500,
+    originalityDeclared: true,
+    coauthors: [],
+  };
+
+  // Case 1: AICIC scheduled (before 16 January 2027) — both with explicit opens_at and null opens_at fallback
+  activeSetting = { opens_at: "2027-01-16T00:00:00+01:00", deadline_at: "2027-03-31T23:59:00+01:00", review_policy: null };
+  const aicicRes = await mod.exports.createSubmissionAction({ ...sampleInput, programme: "AICIC" });
+  assert.equal(aicicRes.ok, false, "AICIC scheduled before 16 Jan 2027 must be rejected server-side");
+  assert.ok(aicicRes.error.includes("not yet open"), `Expected 'not yet open', got: ${aicicRes.error}`);
+
+  activeSetting = { opens_at: null, deadline_at: "2027-03-31T23:59:00+01:00", review_policy: { intake_mode: "scheduled" } };
+  const aicicNullOpensRes = await mod.exports.createSubmissionAction({ ...sampleInput, programme: "AICIC" });
+  assert.equal(aicicNullOpensRes.ok, false, "AICIC scheduled with null opens_at must fall back to 16 Jan 2027 and reject server-side");
+  assert.ok(aicicNullOpensRes.error.includes("2027-01-16"), `Expected fallback opens date, got: ${aicicNullOpensRes.error}`);
+
+  // Case 2: AJIC closed_draft (default null review_policy and explicit closed_draft)
+  activeSetting = { opens_at: null, deadline_at: null, review_policy: null };
+  const ajicDefaultRes = await mod.exports.createSubmissionAction({ ...sampleInput, programme: "AJIC", category: "Research article" });
+  assert.equal(ajicDefaultRes.ok, false, "AJIC default pre-launch mode must reject server-side");
+  assert.ok(ajicDefaultRes.error.includes("currently closed ahead of launch"), `Expected closed_draft error, got: ${ajicDefaultRes.error}`);
+
+  activeSetting = { opens_at: null, deadline_at: null, review_policy: { intake_mode: "closed_draft" } };
+  const ajicExplicitRes = await mod.exports.createSubmissionAction({ ...sampleInput, programme: "AJIC", category: "Research article" });
+  assert.equal(ajicExplicitRes.ok, false, "AJIC explicit closed_draft must reject server-side");
+  assert.ok(ajicExplicitRes.error.includes("currently closed ahead of launch"), `Expected closed_draft error, got: ${ajicExplicitRes.error}`);
+
+  assert.equal(dbWriteCalls, 0, "Zero submission DB writes must occur while intake is closed");
+  assert.equal(rpcCalls, 0, "Zero submission RPC calls must occur while intake is closed");
 });
 
 

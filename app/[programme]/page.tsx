@@ -445,7 +445,7 @@ export default async function ProgrammePage({ params }: { params: Promise<{ prog
                     Official AJIC Guidelines ↗
                   </a>
                   <Link href="/workspace/author?section=new&programme=AJIC" className="inline-text-link">
-                    Submit a Manuscript →
+                    {intakeOpenNow ? "Submit a Manuscript →" : "Prepare AJIC Draft →"}
                   </Link>
                 </div>
               </div>

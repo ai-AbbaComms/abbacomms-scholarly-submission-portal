@@ -14,11 +14,11 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "AbbaComms Scholarly Portal (ASP) — AICIC 2027 & AJIC",
   description:
-    "Submit conference papers to AICIC 2027 (14–15 August 2027, virtual) or original manuscripts to the AbbaComms Journal of Innovation & Communication (AJIC) with double-anonymous peer review.",
+    "Prepare drafts and review official guidelines for the AbbaComms International Conference on Innovation and Communication (AICIC 2027, 14–15 August 2027, virtual) and the AbbaComms Journal of Innovation and Communication (AJIC) with double-anonymous peer review.",
   openGraph: {
     title: "AbbaComms Scholarly Portal (ASP) — AICIC 2027 & AJIC",
     description:
-      "Connecting Research. Advancing Knowledge. Born in Africa. Built for the World. Official submission and peer-review portal for AICIC 2027 and AJIC.",
+      "Connecting Research. Advancing Knowledge. Born in Africa. Built for the World. Official scholarly portal for AICIC 2027 and AJIC.",
     url: "https://scholarly.abbacomms.com/",
   },
 };
@@ -52,6 +52,7 @@ export default async function Home() {
 
   const aicicOpenNow = isProgrammeIntakeOpen("AICIC", aicic?.review_policy, aicic?.deadline_at);
   const ajicOpenNow = isProgrammeIntakeOpen("AJIC", ajic?.review_policy, ajic?.deadline_at);
+  const anyIntakeOpen = aicicOpenNow || ajicOpenNow;
 
   return (
     <>
@@ -64,7 +65,9 @@ export default async function Home() {
               <h1>Research deserves<br className="desktop-break" /> a clear path.</h1>
               <div className="hero-tagline">Connecting Research. Advancing Knowledge.</div>
               <p>
-                Prepare and submit conference papers to the AbbaComms International Conference on Innovation and Communication (AICIC 2027) or manuscripts to the AbbaComms Journal of Innovation and Communication (AJIC), and follow double-anonymous peer review from one secure workspace.
+                {anyIntakeOpen
+                  ? "Prepare and submit conference papers to the AbbaComms International Conference on Innovation and Communication (AICIC 2027) or manuscripts to the AbbaComms Journal of Innovation and Communication (AJIC), and follow double-anonymous peer review from one secure workspace."
+                  : "Submissions are currently closed for both programmes (draft-only mode). Prepare your AICIC 2027 or AJIC draft for the AbbaComms International Conference on Innovation and Communication (AICIC 2027) or the AbbaComms Journal of Innovation and Communication (AJIC) ahead of official launch."}
               </p>
               <HeroSubmitCta
                 isSignedIn={Boolean(userEmail)}
@@ -115,8 +118,8 @@ export default async function Home() {
 
         <section id="pathways" className="section">
           <div className="section-heading">
-            <div className="overline">SUBMISSION PATHWAYS</div>
-            <h2>Where would you like to submit?</h2>
+            <div className="overline">{anyIntakeOpen ? "SUBMISSION PATHWAYS" : "SCHOLARLY PATHWAYS · SUBMISSIONS CURRENTLY CLOSED"}</div>
+            <h2>{anyIntakeOpen ? "Where would you like to submit?" : "Choose a pathway to prepare your draft"}</h2>
             <p>Choose the programme that matches your work. Each maintains its own editorial standards, review criteria, and decision authority.</p>
           </div>
           <div className="path-grid">
@@ -219,7 +222,7 @@ export default async function Home() {
                 <p>Every manuscript follows a structured, auditable scholarly workflow with clear status tracking at every stage.</p>
               </div>
               <Link className="button primary" href={userEmail ? "/workspace/author?section=new" : "#pathways"}>
-                {userEmail ? "Start a draft / submission" : "Choose a pathway"} <span aria-hidden="true">→</span>
+                {userEmail ? (anyIntakeOpen ? "Start a submission" : "Prepare a draft") : "Choose a pathway"} <span aria-hidden="true">→</span>
               </Link>
             </div>
 

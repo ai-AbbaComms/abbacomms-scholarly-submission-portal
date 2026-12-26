@@ -17,6 +17,7 @@ export function HeroSubmitCta({
   const [open, setOpen] = useState(false);
   const isAicicOpen = Boolean(aicicOpenNow);
   const isAjicOpen = Boolean(ajicOpenNow);
+  const anyIntakeOpen = isAicicOpen || isAjicOpen;
   const triggerRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
@@ -68,7 +69,7 @@ export function HeroSubmitCta({
           aria-controls="hero-pathway-chooser"
           onClick={() => setOpen((prev) => !prev)}
         >
-          <span>Submit Your Paper</span>
+          <span>{anyIntakeOpen ? "Submit Your Paper" : "Prepare Your Draft"}</span>
           <span className="trigger-caret" aria-hidden="true">{open ? "▴" : "▾"}</span>
         </button>
 
@@ -100,11 +101,15 @@ export function HeroSubmitCta({
           >
             <div className="hero-pathway-chooser-head">
               <div>
-                <span id="chooser-title">Select a submission pathway</span>
+                <span id="chooser-title">
+                  {anyIntakeOpen ? "Select a submission pathway" : "Choose a pathway to prepare a draft"}
+                </span>
                 <small>
-                  {isSignedIn
-                    ? "Opens your selected pathway directly in your Author workspace."
-                    : "Your chosen pathway is carried in the link through sign-in or account creation so you land straight in the right form."}
+                  {!anyIntakeOpen
+                    ? "Submissions are currently closed for both programmes (draft-only mode). Select a pathway to prepare your draft ahead of official launch."
+                    : isSignedIn
+                      ? "Opens your selected pathway directly in your Author workspace."
+                      : "Your chosen pathway is carried in the link through sign-in or account creation so you land straight in the right form."}
                 </small>
               </div>
               <button
