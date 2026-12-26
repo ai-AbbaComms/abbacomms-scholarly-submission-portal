@@ -1291,7 +1291,7 @@ export function LiveAdminPanel({
                         ? current.categories
                         : prog === "AICIC"
                           ? ["Full paper", "Short paper", "Extended abstract"]
-                          : ["Research article", "Review paper", "Case study", "Policy brief"]
+                          : ["Research article", "Review paper", "Case study", "Policy brief", "Commentary", "Summit and special report"]
                       ).join(", ")}
                     />
                   </label>

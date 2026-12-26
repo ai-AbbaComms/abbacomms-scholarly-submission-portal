@@ -150,7 +150,12 @@ export function LiveSubmissionWizard({
 
   function pickFile(candidate: File | null) {
     if (!candidate) return;
-    if (!/\.(pdf|doc|docx)$/i.test(candidate.name)) {
+    if (programme === "AJIC") {
+      if (!/\.(doc|docx)$/i.test(candidate.name)) {
+        setError("AJIC manuscripts must be editable Microsoft Word files (.doc or .docx) per official AJIC guidelines.");
+        return;
+      }
+    } else if (!/\.(pdf|doc|docx)$/i.test(candidate.name)) {
       setError("Only PDF, DOC, or DOCX manuscript files are accepted.");
       return;
     }
@@ -217,7 +222,13 @@ export function LiveSubmissionWizard({
       errs.push({ id: "field-related", message: "Related publication details are required when prior related work is indicated." });
     }
     if (!file) {
-      errs.push({ id: "field-file", message: "Anonymized manuscript file (PDF, DOC, or DOCX) must be attached." });
+      errs.push({
+        id: "field-file",
+        message:
+          programme === "AJIC"
+            ? "Anonymised editable Microsoft Word manuscript (.doc or .docx) must be attached."
+            : "Anonymised manuscript file (PDF, DOC, or DOCX) must be attached.",
+      });
     }
     if (!originality) {
       errs.push({ id: "field-originality", message: "Originality & publication ethics confirmation checkbox is required." });
@@ -565,7 +576,12 @@ export function LiveSubmissionWizard({
           </div>
 
           <div className="form-field" id="field-file">
-            <span>Anonymized manuscript file (PDF, DOC, or DOCX · max 25 MB) <span className="req-star" aria-hidden="true">*</span><span className="sr-only"> (required)</span></span>
+            <span>
+              {programme === "AJIC"
+                ? "Anonymised manuscript file (Editable Microsoft Word .doc or .docx · max 25 MB)"
+                : "Anonymised manuscript file (PDF, DOC, or DOCX · max 25 MB)"}{" "}
+              <span className="req-star" aria-hidden="true">*</span><span className="sr-only"> (required)</span>
+            </span>
             <label
               className={`upload-dropzone ${dragOver ? "dragging" : ""} ${file ? "has-file" : ""}`}
               onDragOver={(e) => {
@@ -581,7 +597,7 @@ export function LiveSubmissionWizard({
             >
               <input
                 type="file"
-                accept=".pdf,.doc,.docx"
+                accept={programme === "AJIC" ? ".doc,.docx" : ".pdf,.doc,.docx"}
                 className="sr-only"
                 onChange={(e) => pickFile(e.target.files?.[0] || null)}
               />
@@ -594,8 +610,12 @@ export function LiveSubmissionWizard({
               ) : (
                 <div className="upload-empty">
                   <span className="upload-icon" aria-hidden="true">↑</span>
-                  <strong>Click to upload or drag and drop your anonymized manuscript</strong>
-                  <small>PDF, DOC, or DOCX up to 25 MB · Magic-byte &amp; SHA-256 verified</small>
+                  <strong>Click to upload or drag and drop your anonymised manuscript</strong>
+                  <small>
+                    {programme === "AJIC"
+                      ? "Editable Microsoft Word (.doc or .docx) up to 25 MB · Magic-byte & SHA-256 verified"
+                      : "PDF, DOC, or DOCX up to 25 MB · Magic-byte & SHA-256 verified"}
+                  </small>
                 </div>
               )}
             </label>

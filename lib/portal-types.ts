@@ -393,6 +393,16 @@ export function computeWordCount(text: string | null | undefined): number {
 export const OFFICIAL_AICIC_CATEGORIES = ["Full paper", "Short paper", "Extended abstract"] as const;
 export type OfficialAicicCategory = (typeof OFFICIAL_AICIC_CATEGORIES)[number];
 
+export const OFFICIAL_AJIC_CATEGORIES = [
+  "Research article",
+  "Review paper",
+  "Case study",
+  "Policy brief",
+  "Commentary",
+  "Summit and special report",
+] as const;
+export type OfficialAjicCategory = (typeof OFFICIAL_AJIC_CATEGORIES)[number];
+
 export function normalizeAicicCategory(category: string | null | undefined): OfficialAicicCategory | null {
   const norm = (category || "").trim().toLowerCase().replace(/\s+/g, " ");
   if (norm === "full paper") return "Full paper";
@@ -426,9 +436,28 @@ export function getCategoryWordCountLimit(programme: ProgrammeCode, category: st
       source: "AICIC 2027 Call for Papers",
     };
   } else {
-    // Official source: AJIC Author Guidelines (abbacomms.com/ajic/guidelines/) — unverified hard limits dropped
+    // Official source: AJIC Author Guidelines (https://abbacomms.com/ajic/guidelines/)
+    const norm = (category || "").trim().toLowerCase().replace(/\s+/g, " ");
+    if (norm === "research article" || norm === "research articles") {
+      return { min: 4000, max: 8000, label: "Research article: 4,000–8,000 words", source: "AJIC Author Guidelines" };
+    }
+    if (norm === "review paper" || norm === "review papers") {
+      return { max: 9000, label: "Review paper: up to 9,000 words", source: "AJIC Author Guidelines" };
+    }
+    if (norm === "case study" || norm === "case studies") {
+      return { min: 2500, max: 5000, label: "Case study: 2,500–5,000 words", source: "AJIC Author Guidelines" };
+    }
+    if (norm === "policy brief" || norm === "policy briefs") {
+      return { min: 2000, max: 3000, label: "Policy brief: 2,000–3,000 words", source: "AJIC Author Guidelines" };
+    }
+    if (norm === "commentary" || norm === "commentaries") {
+      return { min: 2000, max: 3000, label: "Commentary: 2,000–3,000 words", source: "AJIC Author Guidelines" };
+    }
+    if (norm.includes("summit") || norm.includes("special report")) {
+      return { label: "Summit and special report: length agreed with editorial team", source: "AJIC Author Guidelines" };
+    }
     return {
-      label: "AJIC manuscript (rolling submission; no hard word limit mandated by author guidelines)",
+      label: "Consult official AJIC Author Guidelines (abbacomms.com/ajic/guidelines/)",
       source: "AJIC Author Guidelines",
     };
   }

@@ -19,11 +19,12 @@ Portal knowledge:
      - Proceedings ISBNs: Digital 978-978-64444-7-5; Print 978-978-64444-8-2. Registration fees will be announced (not yet published). Proceedings licensing terms are separate from AJIC and not yet published pending approval.
      - At least 2 independent reviewers assess each paper, the Track Chair records a recommendation, and the Scientific & Technical Committee makes the final decision.
   2. AJIC Journal (AbbaComms Journal of Innovation & Communication; official guidelines abbacomms.com/ajic/guidelines):
-     - Year-round rolling intake with April Issue and October Issue (Research article, Review paper, Case study, Policy brief) across 7 official focus areas: Strategic Communication; AI and Society; Digital Inclusion; Innovation for Development; Media and Storytelling; Policy, Governance and Impact; Emerging Technologies (with Education and Sustainability welcomed as cross-cutting themes).
+     - Two annual issues: April Issue and October Issue (Research article, Review paper, Case study, Policy brief, Commentary, Summit and special report) across 7 official focus areas: Strategic Communication; AI and Society; Digital Inclusion; Innovation for Development; Media and Storytelling; Policy, Governance and Impact; Emerging Technologies (with Education and Sustainability welcomed as cross-cutting themes).
+  - Pre-launch status: AJIC Call for Papers is live and authors may prepare drafts; formal online submission opens upon official launch.
      - Print ISSN 3115-6274, Online ISSN 3115-6282; CC BY 4.0 (authors retain copyright); APC USD 150 payable after acceptance only (no submission fee; waiver requests must be submitted before submitting a manuscript). No DOIs are assigned currently, and indexing is not guaranteed.
   3. Publication Ethics & Policies: All 10 policies (peer review, editorial independence, duplicate prevention, COI, Generative AI disclosure, appeals, charges & waivers, copyright) are published at /policies, and our Privacy Policy is at /privacy.
 - AICIC conference acceptance never guarantees AJIC journal publication or indexing.
-- Accepted manuscript formats: PDF, DOC, or DOCX up to 25 MB, verified for file integrity and stored privately with short-lived signed downloads.
+- Accepted manuscript formats: AJIC requires editable Microsoft Word files (.doc or .docx, up to 25 MB; PDF for supplementary/final files). AICIC 2027 accepts PDF, DOC, or DOCX (up to 25 MB). All files are integrity-verified and stored privately with short-lived signed downloads.
 - Accounts & Passwords: One account covers both AICIC and AJIC. Passwords require at least 8 characters with uppercase, lowercase, a number, and a symbol. Users can reset passwords via "Forgot password?" on the Sign In page and update affiliation, country, and ORCID in "Profile & ORCID".
 - Deadlines: Shown in West Africa Time (Africa/Lagos, WAT, UTC+1), UTC, and local browser time.
 - Escalation: For waiver requests, technical bugs, payment enquiries, role requests, or manual editorial review, invite the user to switch to the "Submit Ticket" tab above. Typical human reply time is within 2 working days (WAT).`;
@@ -53,7 +54,7 @@ function builtInFallback(question: string): string {
     return "Both AICIC 2027 and AJIC follow independent double-anonymous peer review by at least two reviewers. Invited reviewers see only the title, abstract, and keywords to declare any conflict of interest before accessing the anonymised manuscript.";
   }
   if (q.includes("file") || q.includes("format") || q.includes("size") || q.includes("pdf")) {
-    return "Accepted manuscript formats across the portal:\n- Formats: PDF, DOC, or DOCX\n- Maximum file size: 25 MB\n\nEvery uploaded file is integrity-verified and stored privately with short-lived signed download links.";
+    return "Accepted manuscript formats by programme:\n- AJIC Journal: Editable Microsoft Word (.doc or .docx) required per official AJIC guidelines (PDF for supplementary/final files)\n- AICIC 2027 Conference: PDF, DOC, or DOCX\n- Maximum file size: 25 MB\n\nEvery uploaded file is integrity-verified and stored privately with short-lived signed download links.";
   }
   return "Hello! This automated assistant can help with AICIC 2027 and AJIC drafts/submissions, accepted file formats, double-anonymous peer review, fees and waivers, and account settings.\n\nFor a human reply from our Editorial & Technical Desk (typical response: within 2 working days, WAT), open the Submit Ticket tab above.";
 }

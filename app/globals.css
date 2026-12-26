@@ -2009,18 +2009,45 @@ main#main-content:focus:not(:focus-visible) {
   bottom: max(20px, env(safe-area-inset-bottom));
 }
 
-.back-to-top-btn {
-  bottom: max(20px, env(safe-area-inset-bottom));
-  max-width: calc(100vw - 108px);
+.policy-back-top-row {
+  display: flex;
+  justify-content: flex-start;
+  padding-top: 8px;
+}
+
+.policy-inline-top-btn {
+  min-height: 44px;
+}
+
+/* Guarantee floating Support FAB never obscures focused elements, anchor targets, or footer links */
+a[href],
+button,
+[id],
+section[id] {
+  scroll-margin-bottom: 112px;
 }
 
 .policies-page,
 .programme-page {
-  padding-bottom: max(96px, calc(84px + env(safe-area-inset-bottom)));
+  padding-bottom: max(112px, calc(96px + env(safe-area-inset-bottom)));
 }
 
 .footer-bottom {
-  padding-bottom: max(92px, calc(84px + env(safe-area-inset-bottom)));
+  padding-bottom: max(108px, calc(92px + env(safe-area-inset-bottom)));
+}
+
+@media (max-width: 640px) {
+  .support-root {
+    right: 16px;
+    bottom: max(16px, env(safe-area-inset-bottom));
+  }
+  .support-fab {
+    width: 50px;
+    height: 50px;
+  }
+  .footer-main {
+    padding-bottom: 24px;
+  }
 }
 
 

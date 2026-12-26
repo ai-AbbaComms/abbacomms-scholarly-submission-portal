@@ -98,19 +98,20 @@ export function PolicyNavigator({
               )}
             </section>
           ))}
+          {showTop && (
+            <div className="policy-back-top-row">
+              <button
+                type="button"
+                className="button outline policy-inline-top-btn"
+                aria-label="Back to top"
+                onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+              >
+                ↑ Back to top
+              </button>
+            </div>
+          )}
         </div>
       </div>
-
-      {showTop && (
-        <button
-          type="button"
-          className="back-to-top-btn"
-          aria-label="Back to top"
-          onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-        >
-          ↑ Back to top
-        </button>
-      )}
     </div>
   );
 }

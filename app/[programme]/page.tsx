@@ -11,6 +11,7 @@ import {
   formatLongWatDateTime,
   isProgrammeIntakeOpen,
   OFFICIAL_AICIC_TRACKS,
+  OFFICIAL_AJIC_CATEGORIES,
   OFFICIAL_AJIC_SECTIONS,
   type ProgrammeCode,
   type PublicCatalogueEdition,
@@ -103,14 +104,14 @@ const PROGRAMME_CONTENT = {
       "AJIC is a peer-reviewed, open-access scholarly journal published twice annually (April Issue & October Issue) by Abba Communications & Innovation Limited. All manuscripts undergo independent double-anonymous peer review and editorial board decision.",
     steps: [
       "Review the official AJIC author guidelines (abbacomms.com/ajic/guidelines/) and Publication Ethics & Policies. Submit any fee waiver request before submitting your manuscript.",
-      "Select one of the seven official AJIC focus areas (with Education and Sustainability welcomed as cross-cutting themes) and your article category.",
-      "Upload an anonymised manuscript (PDF, DOC, or DOCX up to 25 MB) with full originality, related-work, and funding declarations.",
+      "Select one of the seven official AJIC focus areas (with Education and Sustainability welcomed as cross-cutting themes) and your article type (Research article, Review paper, Case study, Policy brief, Commentary, or Summit and special report).",
+      "Prepare an anonymised editable Microsoft Word manuscript (.doc or .docx, up to 25 MB; separate title page per official AJIC guidelines) with full originality, related-work, and funding declarations.",
       "Track editorial screening, independent double-anonymous peer review, revision rounds, proof approval, and April Issue or October Issue publication in your workspace.",
     ],
     externalUrl: "https://abbacomms.com/ajic/guidelines/",
     externalLabel: "Official AJIC author guidelines",
     fallbackTracks: [...OFFICIAL_AJIC_SECTIONS],
-    fallbackCategories: ["Research article", "Review paper", "Case study", "Policy brief"],
+    fallbackCategories: [...OFFICIAL_AJIC_CATEGORIES],
   },
 } as const;
 
@@ -143,7 +144,12 @@ export default async function ProgrammePage({ params }: { params: Promise<{ prog
   const rawCategories = Array.isArray(info?.categories)
     ? info.categories.map((c) => String(c || "").trim()).filter((c) => c.length >= 3)
     : [];
-  const categories = rawCategories.length ? rawCategories : [...item.fallbackCategories];
+  const categories =
+    item.code === "AJIC"
+      ? Array.from(new Set([...(rawCategories.length ? rawCategories : []), ...OFFICIAL_AJIC_CATEGORIES]))
+      : rawCategories.length
+        ? rawCategories
+        : [...item.fallbackCategories];
   const policy = info?.review_policy;
   const liveDeadlineAt = info ? info.deadline_at : (item.code === "AICIC" ? "2027-03-31T23:59:00+01:00" : null);
   const intakeOpenNow = isProgrammeIntakeOpen(item.code, info?.review_policy, liveDeadlineAt);
@@ -402,7 +408,14 @@ export default async function ProgrammePage({ params }: { params: Promise<{ prog
               <div><dt>Independent reviews</dt><dd>At least {policy?.target || 2} per manuscript (+ 3rd review when assessments disagree)</dd></div>
               <div><dt>Originality check</dt><dd>Mandatory cross-programme duplicate &amp; overlap screening</dd></div>
               <div><dt>Evaluation criteria</dt><dd>{(policy?.criteria?.length ? policy.criteria : ["Originality", "Relevance", "Methodology", "Clarity", "Contribution"]).join(" · ")}</dd></div>
-              <div><dt>Accepted formats</dt><dd>PDF, DOC, DOCX (max 25 MB, magic-byte &amp; SHA-256 verified)</dd></div>
+              <div>
+                <dt>Accepted formats</dt>
+                <dd>
+                  {item.code === "AJIC"
+                    ? "Editable Microsoft Word (.doc, .docx) required per official AJIC guidelines (max 25 MB, magic-byte & SHA-256 verified; PDF for supplementary/final files)"
+                    : "PDF, DOC, or DOCX (max 25 MB, magic-byte & SHA-256 verified)"}
+                </dd>
+              </div>
               <div><dt>Governance</dt><dd>COPE-aligned ethics · <Link href="/policies" className="inline-text-link">Read all 10 published policies</Link></dd></div>
             </dl>
           </section>

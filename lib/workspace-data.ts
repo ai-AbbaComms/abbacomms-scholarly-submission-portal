@@ -37,7 +37,7 @@ export function initialData(): WorkspaceData {
   seedRevision:4,
   programmeOptions:{
    AICIC:{topics:[...OFFICIAL_AICIC_TRACKS],categories:["Full paper","Short paper","Extended abstract"]},
-   AJIC:{topics:[...OFFICIAL_AJIC_SECTIONS],categories:["Research article","Review paper","Case study","Policy brief"]}
+   AJIC:{topics:[...OFFICIAL_AJIC_SECTIONS],categories:["Research article","Review paper","Case study","Policy brief","Commentary","Summit and special report"]}
   },
   deadlineTimes:{AICIC:"17:00",AJIC:"17:00"},adminEvents:[],
   templates:{AICIC:"Your AICIC decision is available in your workspace.",AJIC:"Your AJIC editorial decision is available in your workspace."},

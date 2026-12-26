@@ -416,7 +416,14 @@ test("OFFICIAL_AJIC_SECTIONS contains exactly the official 7 focus areas and exc
   assert.deepEqual(data.programmeOptions.AICIC.topics, expectedAicic);
   assert.deepEqual(data.programmeOptions.AJIC.topics, expectedAjic);
   assert.deepEqual(data.programmeOptions.AICIC.categories, ["Full paper", "Short paper", "Extended abstract"]);
-  assert.deepEqual(data.programmeOptions.AJIC.categories, ["Research article", "Review paper", "Case study", "Policy brief"]);
+  assert.deepEqual(data.programmeOptions.AJIC.categories, [
+    "Research article",
+    "Review paper",
+    "Case study",
+    "Policy brief",
+    "Commentary",
+    "Summit and special report",
+  ]);
 });
 
 test("AJIC Journal Editor role assignment defaults strictly to All sections / General Editor", () => {
@@ -835,10 +842,30 @@ test("computeWordCount and getCategoryWordCountLimit validate official AICIC lim
   assert.equal(aicicExt.max, 1500, "Official verified limit for Extended abstract is 1,500 words");
   assert.equal(aicicExt.source, "AICIC 2027 Call for Papers");
 
-  // AJIC category word count guidance (unverified hard limits dropped)
+  // AJIC official category word count limits (source: abbacomms.com/ajic/guidelines/)
   const ajicResearch = getCategoryWordCountLimit("AJIC", "Research article");
-  assert.equal(ajicResearch.max, undefined, "Unverified AJIC hard limits are dropped");
+  assert.equal(ajicResearch.min, 4000);
+  assert.equal(ajicResearch.max, 8000);
   assert.equal(ajicResearch.source, "AJIC Author Guidelines");
+
+  const ajicReview = getCategoryWordCountLimit("AJIC", "Review paper");
+  assert.equal(ajicReview.max, 9000);
+
+  const ajicCase = getCategoryWordCountLimit("AJIC", "Case study");
+  assert.equal(ajicCase.min, 2500);
+  assert.equal(ajicCase.max, 5000);
+
+  const ajicPolicy = getCategoryWordCountLimit("AJIC", "Policy brief");
+  assert.equal(ajicPolicy.min, 2000);
+  assert.equal(ajicPolicy.max, 3000);
+
+  const ajicCommentary = getCategoryWordCountLimit("AJIC", "Commentary");
+  assert.equal(ajicCommentary.min, 2000);
+  assert.equal(ajicCommentary.max, 3000);
+
+  const ajicSummit = getCategoryWordCountLimit("AJIC", "Summit and special report");
+  assert.equal(ajicSummit.max, undefined);
+  assert.ok(ajicSummit.label.includes("agreed with editorial team"));
 });
 
 test("Intake gating fails closed and rejects before opens_at and after deadline_at", () => {
@@ -2094,9 +2121,9 @@ test("UI Tour 10 refinements: catalogue URL state, floating clearance, unified A
   assert.ok(cataloguePageSrc.includes("initialQuery={initialQuery}"), "/catalogue must pass initialQuery from ?q= searchParam");
   assert.ok(catalogueViewSrc.includes("window.history.replaceState") && catalogueViewSrc.includes('addEventListener("popstate"'), "PublicCatalogueView must sync filters with URL and popstate");
 
-  // 2. Floating support / back-top safe clearance down to 320px
-  assert.ok(cssSrc.includes("max-width: calc(100vw - 108px)"), "Back-to-top button must reserve safe clearance from Support FAB");
-  assert.ok(cssSrc.includes("padding-bottom: max(96px, calc(84px + env(safe-area-inset-bottom)))"), "Pages must reserve safe bottom clearance for floating buttons");
+  // 2. Floating support clearance & inline back-to-top (zero fixed bottom-left overlap)
+  assert.ok(cssSrc.includes(".policy-back-top-row") && cssSrc.includes("scroll-margin-bottom: 112px;"), "Inline back-to-top and scroll-margin-bottom must prevent floating overlap");
+  assert.ok(cssSrc.includes("padding-bottom: max(112px, calc(96px + env(safe-area-inset-bottom)))"), "Pages must reserve safe bottom clearance for Support FAB");
 
   // 3. Unified AICIC / AJIC hero pattern & full-month en-GB date format (zero fee invention)
   assert.ok(progPageSrc.includes("CONFERENCE MASTHEAD &amp; TRUST") && progPageSrc.includes("JOURNAL MASTHEAD &amp; TRUST"), "Both AICIC and AJIC must render matching masthead trust cards");
@@ -2290,6 +2317,31 @@ test("Server-side createSubmissionAction enforces pre-launch intake gating for b
 
   assert.equal(dbWriteCalls, 0, "Zero submission DB writes must occur while intake is closed");
   assert.equal(rpcCalls, 0, "Zero submission RPC calls must occur while intake is closed");
+});
+
+test("Official AJIC guidelines alignment (8094321597): Word .doc/.docx formats, all 6 AJIC article types, 7 focus areas, and non-obscuring floating controls", () => {
+  const portalTypes = loadTs("lib/portal-types.ts");
+  assert.deepEqual([...portalTypes.OFFICIAL_AJIC_CATEGORIES], [
+    "Research article",
+    "Review paper",
+    "Case study",
+    "Policy brief",
+    "Commentary",
+    "Summit and special report",
+  ]);
+  assert.equal(portalTypes.OFFICIAL_AJIC_SECTIONS.length, 7);
+
+  const progSrc = fs.readFileSync(path.join(process.cwd(), "app/[programme]/page.tsx"), "utf8");
+  const wizardSrc = fs.readFileSync(path.join(process.cwd(), "app/workspace/LiveSubmissionWizard.tsx"), "utf8");
+  const policyNavSrc = fs.readFileSync(path.join(process.cwd(), "app/components/PolicyNavigator.tsx"), "utf8");
+  const chatSrc = fs.readFileSync(path.join(process.cwd(), "app/api/support/chat/route.ts"), "utf8");
+
+  assert.ok(progSrc.includes("Editable Microsoft Word (.doc, .docx) required per official AJIC guidelines"), "/ajic must specify editable Word (.doc, .docx)");
+  assert.ok(progSrc.includes("PDF, DOC, or DOCX (max 25 MB, magic-byte & SHA-256 verified)"), "/aicic must keep PDF, DOC, or DOCX");
+  assert.ok(wizardSrc.includes('accept={programme === "AJIC" ? ".doc,.docx" : ".pdf,.doc,.docx"}'), "Author wizard must scope accept attribute by programme");
+  assert.ok(chatSrc.includes("Editable Microsoft Word (.doc or .docx)"), "Support assistant must distinguish AJIC editable Word format");
+  assert.equal(policyNavSrc.includes('className="back-to-top-btn"'), false, "PolicyNavigator must not render fixed floating bottom-left back-to-top button");
+  assert.ok(policyNavSrc.includes("policy-back-top-row"), "PolicyNavigator must render inline back-to-top button");
 });
 
 
