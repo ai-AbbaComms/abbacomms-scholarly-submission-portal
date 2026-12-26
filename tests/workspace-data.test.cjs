@@ -2117,6 +2117,30 @@ test("UI Tour 10 refinements: catalogue URL state, floating clearance, unified A
   assert.ok(cssSrc.includes("::-webkit-search-cancel-button"), "CSS must suppress redundant native search cancel icon alongside custom Clear button");
 });
 
+test("Sanusi design refinements (26 Dec): editorial Born in Africa treatment (no pill), auth shared top Header (no back link), and scholarly AI-pattern cleanup", () => {
+  const cssSrc = fs.readFileSync(path.join(process.cwd(), "app/globals.css"), "utf8");
+  const chromeSrc = fs.readFileSync(path.join(process.cwd(), "app/chrome.tsx"), "utf8");
+  const authFormSrc = fs.readFileSync(path.join(process.cwd(), "app/auth/AuthForm.tsx"), "utf8");
+  const authLayoutSrc = fs.readFileSync(path.join(process.cwd(), "app/auth/layout.tsx"), "utf8");
+  const authCssSrc = fs.readFileSync(path.join(process.cwd(), "app/auth/auth.css"), "utf8");
+  const supportSrc = fs.readFileSync(path.join(process.cwd(), "app/components/SupportWidget.tsx"), "utf8");
+
+  // 1. Born in Africa wording preserved with refined editorial rule, no rounded pill or green dot
+  assert.ok(chromeSrc.includes("Born in Africa. Built for the World."), "Footer must preserve Born in Africa wording");
+  assert.ok(cssSrc.includes(".footer-promise{margin-top:8px;padding:2px 0 2px 12px;border-left:2px solid #c89b3c;border-radius:0;background:none;"), ".footer-promise must use editorial rule with border-radius:0 and no pill background");
+  assert.equal(cssSrc.includes(".footer-promise::before"), false, ".footer-promise must not render green status dot");
+
+  // 2. Auth back link removed; shared Header top banner navigation used across all auth pages
+  assert.equal(authFormSrc.includes("auth-top-back"), false, "AuthForm must not render redundant auth-top-back link");
+  assert.equal(authFormSrc.includes("← Back to AbbaComms"), false, "AuthForm must not render redundant Back to AbbaComms text");
+  assert.ok(authLayoutSrc.includes("<Header />"), "AuthLayout must render shared Header top navigation banner");
+
+  // 3. AI-template SaaS patterns cleaned up (no step pill bubble, no dot-grid texture, no fake online dot)
+  assert.ok(cssSrc.includes(".guide-step-pill{font-size:11px;font-weight:800;letter-spacing:1.1px;text-transform:uppercase;color:#6f5212;background:transparent;border:0;border-bottom:1.5px solid #c89b3c;padding:0 0 3px;border-radius:0}"), "Workflow step labels must use scholarly hairline rule, not rounded pill");
+  assert.equal(authCssSrc.includes("radial-gradient(rgba(255,255,255,.07)"), false, "Auth aside must not use SaaS dot-grid texture");
+  assert.equal(supportSrc.includes("support-fab-dot"), false, "Support FAB must not render fake green online status dot");
+});
+
 
 
 

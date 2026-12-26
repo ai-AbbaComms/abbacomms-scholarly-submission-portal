@@ -401,10 +401,6 @@ export function AuthForm({
 
   return (
     <section className="auth-card">
-      <Link href="/" className="auth-top-back">
-        ← Back to AbbaComms Scholarly Portal
-      </Link>
-
       {(mode === "sign-in" || mode === "sign-up") && pathwayContext && (
         <div className="auth-context-banner" role="region" aria-label="Selected submission pathway">
           <div className="auth-context-head">

@@ -99,20 +99,20 @@
 .auth-secondary-btn:disabled{opacity:.6;cursor:not-allowed}
 
 
-/* 2027 Architectural Grid Texture on Auth Brand Panel */
-.auth-aside{position:relative;overflow:hidden}
-.auth-aside:before{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.07) 1px,transparent 1px);background-size:24px 24px;pointer-events:none}
+/* Institutional Navy Auth Brand Panel & Editorial Typography */
+.auth-page-shell{min-height:100vh;display:flex;flex-direction:column;background:#f4f7fa}
+.auth-split{flex:1;min-height:calc(100vh - 76px)}
+.auth-aside{position:relative;overflow:hidden;background:linear-gradient(160deg,#001b40 0%,#00275d 100%)}
 .auth-aside-inner{position:relative;z-index:1}
+.auth-aside-promise{margin:16px 0 0;padding:2px 0 2px 12px;border-left:2px solid #c89b3c;font-size:13px;font-style:italic;color:#dce8f5;letter-spacing:.15px}
 
 /* UX Rounds 6-8: Pathway Context Banner, Inline Errors, 44px Touch Targets & Contrast */
 .auth-aside-footer{color:#c2d6ec}
 .auth-kicker{color:#046c4e}
 .auth-intro{color:#475569}
-.auth-top-back{display:inline-flex;align-items:center;min-height:44px;margin:-10px 0 8px;font-size:13px;font-weight:700;color:#334e68;text-decoration:none}
-.auth-top-back:hover{color:#00275d;text-decoration:underline}
 .auth-context-banner{display:grid;gap:4px;margin:0 0 18px;padding:12px 14px;border:1px solid #c5dcf2;border-left:4px solid #00275d;border-radius:10px;background:#f4f8fd}
 .auth-context-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-.auth-context-pill{display:inline-block;padding:2px 8px;border-radius:999px;background:#00275d;color:#ffffff;font-size:10.5px;font-weight:800;letter-spacing:.6px;text-transform:uppercase}
+.auth-context-pill{display:inline-block;padding:0;border-radius:0;background:transparent;color:#00275d;font-size:11px;font-weight:800;letter-spacing:.9px;text-transform:uppercase}
 .auth-change-pathway{font-size:12.5px;font-weight:750;color:#00275d;text-decoration:underline;text-underline-offset:3px;min-height:32px;display:inline-flex;align-items:center}
 .auth-change-pathway:hover{color:#046c4e}
 .auth-context-banner strong{font-size:14px;color:var(--navy)}

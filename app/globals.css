@@ -503,7 +503,7 @@ h3{color:var(--navy)}
 .guide-item:hover{transform:translateY(-2px);box-shadow:0 14px 32px #00275d12}
 .guide-item-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:4px}
 .guide-icon{width:42px;height:42px;border-radius:11px;background:#eef4fb;color:#00275d;display:grid;place-items:center;flex:none}
-.guide-step-pill{font-size:11px;font-weight:800;letter-spacing:.9px;text-transform:uppercase;color:#896519;background:#fbf3de;border:1px solid #eed9a2;padding:4px 10px;border-radius:999px}
+.guide-step-pill{font-size:11px;font-weight:800;letter-spacing:1.1px;text-transform:uppercase;color:#6f5212;background:transparent;border:0;border-bottom:1.5px solid #c89b3c;padding:0 0 3px;border-radius:0}
 .guide-item h3{margin:2px 0 0;font-size:18px;letter-spacing:-.3px;color:var(--navy)}
 .guide-item p{margin:0;font-size:14px;line-height:1.6;color:#52667c}
 
@@ -708,8 +708,7 @@ body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-r
 .hero-tagline::before{content:"";width:18px;height:2px;background:#c89b3c;border-radius:2px;flex:none}
 .footer-brand-name{margin-top:12px;font-size:15px;font-weight:800;color:#ffffff;letter-spacing:-.2px}
 .footer-tagline{margin-top:4px;font-size:13px;font-weight:700;color:#e8c776}
-.footer-promise{margin-top:12px;display:inline-flex;align-items:center;gap:8px;padding:5px 11px;border-radius:999px;border:1px solid rgba(200,155,60,.45);background:rgba(0,170,60,.12);color:#eef8f1;font-size:12px;font-weight:700;letter-spacing:.2px}
-.footer-promise::before{content:"";width:6px;height:6px;border-radius:50%;background:#00aa3c;flex:none}
+.footer-promise{margin-top:8px;padding:2px 0 2px 12px;border-left:2px solid #c89b3c;border-radius:0;background:none;color:#e4eef8;font-size:13px;font-weight:500;font-style:italic;letter-spacing:.15px;line-height:1.5}
 
 /* A4: Hero Primary Submit Your Paper CTA + Pathway Chooser + Secondary Sign In + Tertiary Create Account */
 .hero-cta-wrap{position:relative;margin-top:24px}
